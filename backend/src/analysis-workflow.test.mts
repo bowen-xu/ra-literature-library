@@ -87,6 +87,9 @@ test('analysis workflow decodes candidate JSON and retains candidate wire policy
   const prepared = decideCandidate({kind: 'finalize', payloadCborBase64: decoded.payloadCborBase64, matrix: null});
   assert.equal(prepared.kind, 'prepared');
   if (prepared.kind === 'prepared') assert.equal(JSON.parse(prepared.canonicalJson).kind, 'paper_overview_unit_v1');
+  const templatePayload = {kind: 'paper_overview_unit_v1', schemaVersion: 1, profileId: 'paper_template_v1', paperTemplate: {templateResourceId: 'resource', templateResourceRevision: 2, fields: [{id: 'question', title: 'Question', question: 'What?', claimIds: []}]}, fields: [{field: 'question', status: 'not_found', statements: []}]};
+  const templateDecoded = decideCandidate({kind: 'decode', content: JSON.stringify(templatePayload), evidenceKeys: []}); assert.equal(templateDecoded.kind, 'decoded');
+  if (templateDecoded.kind === 'decoded') {const templateWire = (decodePayload(templateDecoded.payloadCborBase64, CandidatePayloadSerde) as any).PaperOverview; assert.deepEqual(decideCandidate({kind: 'profile', payloadCborBase64: templateDecoded.payloadCborBase64, profile: {paperTemplate: templateWire.paperTemplate, paperId: 'paper', selectionRevision: 3n, profileRefs: [], fieldKinds: ['question']}}), {kind: 'validated'});}
 });
 
 test('analysis workflow preserves template availability and binding gates', () => {
