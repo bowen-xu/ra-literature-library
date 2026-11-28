@@ -8,8 +8,6 @@ import {prepareBibtex} from './import-jobs.mts';
 import {prepareLifecycle, type LifecycleRequest} from './literature-lifecycle.mts';
 import {prepareNalAnnotationLink, planNalAnnotation, type NalAnnotationRequest, type NalAnnotationSnapshot, type NalAnnotation} from './nal-annotation.mts';
 import {prepareNalQuerySave, projectNalQueryRow, validateNalQueryContent, type NalContent} from './nal-query.mts';
-import {evaluatePaperPreparation, type PaperPreparationInput} from './paper-context-prepare.mts';
-import {evaluate as evaluatePaperContextPreview, type PaperContextPreviewInput} from './paper-context-preview.mts';
 import {prepareReferenceRecord, type ReferenceRecordDraft} from './reference-records.mts';
 import {prepareTrashCleanup} from './trash-cleanup.mts';
 import {prepareConceptRetrieval, type ConceptRetrievalInput} from './concept-retrieval-prepare.mts';
@@ -43,6 +41,8 @@ import {decideDoiPreview} from './doi-preview.mts';
 import type {DoiPreviewInputV1} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/src/doi-metadata.js';
 import {decideAnalysisWorkflow} from './analysis-workflow.mts';
 import type {WorkflowWireInputV1} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/src/analysis-workflow/wire.js';
+import {preparePaperContext} from './paper-context.mts';
+import type {PaperContextInputV1} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/src/paper-context-wire.js';
 
 export interface CatalogDispatchRequest {readonly operation: string; readonly input: unknown}
 export interface CatalogDispatchResult {readonly operation: CatalogOperation; readonly input: unknown; readonly result: unknown}
@@ -110,19 +110,12 @@ export function dispatchCatalog(request: CatalogDispatchRequest): CatalogDispatc
     case 'validateStructured': result = validateStructured(request.input as StructuredValidationInput); break;
     case 'selectUnreviewedFields': {const input = request.input as {readonly resourceId: string; readonly resourceRevision: number; readonly pendingFieldIds: readonly string[]; readonly protectedFieldIds: readonly string[]; readonly reviewedFieldIds: readonly string[]}; result = {input, selectedFieldIds: selectUnreviewedFields(input.pendingFieldIds, input.protectedFieldIds, input.reviewedFieldIds)}; break;}
     case 'validateEditableTemplate': result = {input: request.input, decision: validateEditableTemplate(request.input as EditableTemplateInput)}; break;
-    case 'preparePaperContext': result = dispatchPaperContext(request.input as PaperContextDispatchInput); break;
+    case 'preparePaperContext': result = preparePaperContext(request.input as PaperContextInputV1); break;
     default: throw new Error(`literature_catalog_operation_unimplemented:${operation}`);
   }
   return {operation, input: structuredClone(request.input), result};
 }
 
-
-type PaperContextDispatchInput = PaperPreparationInput | PaperContextPreviewInput;
-function dispatchPaperContext(input: PaperContextDispatchInput): unknown {
-  return 'kind' in input && ['header', 'preflight', 'snapshot'].includes(input.kind)
-    ? evaluatePaperContextPreview(input as PaperContextPreviewInput)
-    : evaluatePaperPreparation(input as PaperPreparationInput);
-}
 
 function validateNalAnnotationRequest(request: NalAnnotationRequest): 'invalidRequest' | null {
   return request.targetKind === 'concept' || request.targetKind === 'statement' ? (request.targetId.trim() !== '' && request.title.trim() !== '' ? null : 'invalidRequest') : 'invalidRequest';

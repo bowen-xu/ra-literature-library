@@ -5,7 +5,7 @@ import {imageIdentity, imageSet, snapshotReady as snapshotReadyFromSnapshot, typ
 export interface PaperAiReadingSessionSummary {
   readonly id: string; readonly paperId: string; readonly contextSnapshotId: string | null; readonly attachmentIds: readonly string[]; readonly parseRunIds: readonly string[]; readonly providerId: string; readonly modelId: string; readonly reasoningEffort: string | null; readonly bootstrapKind: string; readonly sourceWorkflowId: string | null; readonly sourceWorkflowRevision: bigint | null; readonly bootstrapHash: string | null; readonly conceptRetrievalDefault: boolean; readonly title: string; readonly status: string; readonly createdAt: string; readonly updatedAt: string;
 }
-export interface ReadingSessionRow extends PaperAiReadingSessionSummary {readonly attachmentIdsJson: string; readonly parseRunIdsJson: string}
+export interface ReadingSessionRow extends Omit<PaperAiReadingSessionSummary, 'attachmentIds' | 'parseRunIds'> {readonly attachmentIdsJson?: string; readonly parseRunIdsJson?: string; readonly attachmentIds?: readonly string[]; readonly parseRunIds?: readonly string[]}
 export type PaperPreparationInput =
   | {readonly kind: 'analysisSources'; readonly statuses: readonly string[]; readonly pictureCount: number | bigint}
   | {readonly kind: 'session'; readonly row: ReadingSessionRow | null}
@@ -21,8 +21,8 @@ export type PaperPreparationDecision =
 function listOrEmpty(value: string): readonly string[] {try {const parsed: unknown = JSON.parse(value); return Array.isArray(parsed) && parsed.every(item => typeof item === 'string') ? parsed : [];} catch {return [];}}
 export function sessionSummary(row: ReadingSessionRow | null): PaperAiReadingSessionSummary | string {
   if (row === null) return '找不到 AI 阅读会话';
-  const {attachmentIdsJson, parseRunIdsJson, ...summary} = row;
-  return {...summary, attachmentIds: listOrEmpty(attachmentIdsJson), parseRunIds: listOrEmpty(parseRunIdsJson)};
+  const {attachmentIdsJson, parseRunIdsJson, attachmentIds, parseRunIds, ...summary} = row;
+  return {...summary, attachmentIds: attachmentIdsJson === undefined ? attachmentIds ?? [] : listOrEmpty(attachmentIdsJson), parseRunIds: parseRunIdsJson === undefined ? parseRunIds ?? [] : listOrEmpty(parseRunIdsJson)};
 }
 export function validateAnalysisSources(statuses: readonly string[], pictureCount: number | bigint): string | null {if (statuses.some(status => status !== 'available')) return '部分 PDF 尚未完成 Docling 结构化解析'; return Number(pictureCount) > 128 ? `图片结构块数量为 ${pictureCount}，超过本轮上限 128` : null;}
 
