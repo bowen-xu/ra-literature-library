@@ -18,7 +18,7 @@ import {decideDerivedView, type DerivedViewInput} from './derived-view.mts';
 import {decideSemanticIndex, decideSemanticIndexWire, type SemanticIndexInput} from './semantic-index.mts';
 import {finishDuplicateDecision, prepareDuplicateDecision, prepareDuplicateMerge, type DuplicateDecisionRequest, type FinishDuplicateDecisionInput, type MergePrepareInput} from './duplicate-decisions.mts';
 import {decodePdfImportCandidate, preparePdfImportHeader, type PdfImportCandidate} from './pdf-import.mts';
-import {preparePaperConfirmation, type PaperConfirmationInput} from './paper-confirmation.mts';
+import {preparePaperConfirmationWire} from './paper-confirmation.mts';
 import {prepareAttachment, type AttachmentInput} from './attachments.mts';
 import {projectReadingHistory, type ReadingHistoryInput} from './reading-history.mts';
 import {prepareConcept, type ConceptRequest} from './concepts.mts';
@@ -98,7 +98,7 @@ export function dispatchCatalog(request: CatalogDispatchRequest): CatalogDispatc
     case 'prepareDuplicateMerge': result = prepareDuplicateMerge(request.input as MergePrepareInput); break;
     case 'preparePdfImportHeader': result = preparePdfImportHeader((request.input as {readonly candidates: readonly PdfImportCandidate[]}).candidates); break;
     case 'decodePdfImportCandidate': result = decodePdfImportCandidate((request.input as {readonly rawInput: string}).rawInput); break;
-    case 'preparePaperConfirmation': result = preparePaperConfirmation(request.input as PaperConfirmationInput); break;
+    case 'preparePaperConfirmation': result = preparePaperConfirmationWire(request.input as Parameters<typeof preparePaperConfirmationWire>[0]); break;
     case 'prepareLiteratureAttachment': result = prepareAttachment(request.input as AttachmentInput); break;
     case 'projectReadingHistory': result = projectReadingHistory(request.input as ReadingHistoryInput); break;
     case 'prepareResearchConcept': result = prepareConcept(request.input as ConceptRequest); break;

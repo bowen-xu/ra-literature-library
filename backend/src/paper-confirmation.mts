@@ -8,6 +8,9 @@
  */
 
 import {createHash} from 'node:crypto';
+import {decodePayload, encodePayload} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/paper-context-wire/codec.js';
+import {PaperConfirmationInputV1Serde, PaperConfirmationResultV1Serde, type PaperConfirmationDecisionV1, type PaperConfirmationResultV1, type PaperConfirmationWireInputV1, type PaperConfirmationWireOutcomeV1} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/paper-confirmation/wire.js';
+import type {UnitDecisionV1, UnitProblemV1} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/paper-confirmation/unit.js';
 import {
   decodeAiCandidatePayload,
   overviewFieldTitle,
@@ -69,18 +72,18 @@ export interface QualifiedOverview {
 }
 
 export type UnitInput =
-  | {readonly kind: 'validate'; readonly title: string; readonly body: string; readonly unitKind: string; readonly provenanceKind: string; readonly epistemicRole: string; readonly anchorCount: number}
-  | {readonly kind: 'revision'; readonly currentRevision: number | null; readonly expectedRevision: number}
+  | {readonly kind: 'validate'; readonly title: string; readonly body: string; readonly unitKind: string; readonly provenanceKind: string; readonly epistemicRole: string; readonly anchorCount: number | bigint}
+  | {readonly kind: 'revision'; readonly currentRevision: number | bigint | null; readonly expectedRevision: number | bigint}
   | {readonly kind: 'restore'; readonly snapshot: unknown};
 
 export type UnitProblem =
   | {readonly kind: 'invalidInput'; readonly message: string}
   | {readonly kind: 'notFound'}
-  | {readonly kind: 'revisionConflict'; readonly currentRevision: number};
+  | {readonly kind: 'revisionConflict'; readonly currentRevision: number | bigint};
 
 export type UnitDecision =
   | {readonly kind: 'validated'; readonly rejection: UnitProblem | null}
-  | {readonly kind: 'revision'; readonly result: {readonly ok: true; readonly value: number} | {readonly ok: false; readonly error: UnitProblem}}
+  | {readonly kind: 'revision'; readonly result: {readonly ok: true; readonly value: number | bigint} | {readonly ok: false; readonly error: UnitProblem}}
   | {readonly kind: 'restore'; readonly header: {readonly ok: true; readonly value: RestoredUnit} | {readonly ok: false; readonly error: UnitProblem}; readonly links: {readonly ok: true; readonly value: readonly ({readonly ok: true; readonly value: RestoredEvidence} | {readonly ok: false; readonly error: UnitProblem})[]} | {readonly ok: false; readonly error: UnitProblem}};
 
 export interface RestoredUnit {readonly projectId: string | null; readonly paperId: string | null; readonly unitKind: string; readonly title: string; readonly body: string; readonly provenanceKind: string; readonly epistemicRole: string}
@@ -208,11 +211,12 @@ function overviewFieldRole(field: PaperOverviewFieldV1): string {
 export function fieldPlan(candidate: AiCandidate, overview: PaperOverviewUnitCandidateV1, field: PaperOverviewFieldV1): FieldPlan {
   const decision = latestFieldEditor(candidate, field.field);
   const body = field.statements.map(statement => statement.text.trim()).filter(Boolean).join('\n\n');
-  const template = overview.paperTemplate?.fields.find(value => value.id === field.field);
+  const paperTemplate = overview.paperTemplate ?? undefined;
+  const template = paperTemplate?.fields.find(value => value.id === field.field);
   const unit: ConfirmedField | PaperConfirmationError = typeof decision === 'string' ? {
     title: `结构化阅读 · ${overviewFieldTitle(overview, field.field)}`, body,
-    unitKind: overview.paperTemplate === undefined ? field.field : 'other',
-    templateField: overview.paperTemplate === undefined ? null : [paperTemplateIdentity(overview.paperTemplate), field.field],
+    unitKind: paperTemplate === undefined ? field.field : 'other',
+    templateField: paperTemplate === undefined ? null : [paperTemplateIdentity(paperTemplate), field.field],
     decisionKind: decision,
     provenanceKind: decision === 'human_edited' ? 'ai_accepted_after_edit' : 'ai_accepted_unchanged',
     epistemicRole: overviewFieldRole(field),
@@ -230,7 +234,14 @@ export function qualifyOverview(candidate: AiCandidate, draft: AiOverviewFieldCo
   const revision = candidate.revisions.find(value => value.revision === candidate.currentRevision);
   if (revision === undefined) return rejected('找不到候选当前版本');
   try {
-    const overview = decodeAiCandidatePayload(revision.payload, {allowedEvidenceItemIds: new Set(candidate.evidenceBundle.items.map(item => item.citationKey))});
+    // Core stores the public CandidatePayload enum (`{PaperOverview: ...}`),
+    // while the schema decoder consumes the inner JSON candidate object.
+    // Keep the unwrap at this domain boundary so old and current revisions
+    // use the same validation path.
+    const stored = revision.payload;
+    const raw = stored !== null && typeof stored === 'object' && !Array.isArray(stored)
+      && 'PaperOverview' in stored ? stored.PaperOverview : stored;
+    const overview = decodeAiCandidatePayload(raw, {allowedEvidenceItemIds: new Set(candidate.evidenceBundle.items.map(item => item.citationKey))});
     if (overview.kind !== 'paper_overview_unit_v1') return rejected('候选概要格式无效');
     const populated = new Set(overview.fields.filter(field => field.statements.length > 0 && field.status !== 'not_found').map(field => field.field));
     return ready({paperId: first.paperId, overview, populatedFieldCount: populated.size});
@@ -256,7 +267,7 @@ export function selectFields(overview: PaperOverviewUnitCandidateV1, requestedFi
 
 export function prepareUnit(input: UnitInput): UnitDecision {
   if (input.kind === 'validate') {
-    const invalidInput = input.title.trim().length > 240 || input.body.trim() === '' || input.anchorCount === 0
+    const invalidInput = input.title.trim().length > 240 || input.body.trim() === '' || input.anchorCount === 0 || input.anchorCount === 0n
       || !UNIT_KINDS.includes(input.unitKind as typeof UNIT_KINDS[number])
       || !['ai_accepted_unchanged', 'ai_accepted_after_edit'].includes(input.provenanceKind)
       || !EPISTEMIC_ROLES.includes(input.epistemicRole as typeof EPISTEMIC_ROLES[number]);
@@ -265,7 +276,8 @@ export function prepareUnit(input: UnitInput): UnitDecision {
   if (input.kind === 'revision') {
     if (input.currentRevision === null) return {kind: 'revision', result: {ok: false, error: {kind: 'notFound'}}};
     if (input.currentRevision !== input.expectedRevision) return {kind: 'revision', result: {ok: false, error: {kind: 'revisionConflict', currentRevision: input.currentRevision}}};
-    return {kind: 'revision', result: {ok: true, value: input.currentRevision + 1}};
+    const currentRevision = input.currentRevision;
+    return {kind: 'revision', result: {ok: true, value: typeof currentRevision === 'bigint' ? currentRevision + 1n : currentRevision + 1}};
   }
   const invalidSnapshot = (message: string): {ok: false; error: UnitProblem} => ({ok: false, error: {kind: 'invalidInput', message}});
   const row = input.snapshot !== null && typeof input.snapshot === 'object' && !Array.isArray(input.snapshot) ? input.snapshot as Record<string, unknown> : null;
@@ -347,4 +359,51 @@ export function preparePaperConfirmation(input: PaperConfirmationInput): PaperCo
     case 'paperTarget': {const error = paperTarget(input.candidate, input.paperId); return error === null ? ready({kind: 'paperTarget'}) : {status: 'rejected', error};}
     case 'metadataSource': {const result = metadataSource(input.source); return result.status === 'ready' ? ready({kind: 'metadataSource', apply: result.value}) : result;}
   }
+}
+
+/** The native boundary carries the decision input/result as CBOR. Keep the
+ * pure producer above available to direct backend tests, and perform the
+ * authoritative SDK wire conversion only at the catalog host boundary. */
+export function preparePaperConfirmationWire(input: PaperConfirmationWireInputV1): PaperConfirmationWireOutcomeV1 {
+  const decoded = decodePayload(input.cborBase64, PaperConfirmationInputV1Serde) as unknown as PaperConfirmationInput;
+  const prepared = preparePaperConfirmation(decoded);
+  const result = prepared.status === 'ready'
+    ? {Ok: toWireDecision(prepared.value)}
+    : {Err: {kind: 'invalidInput' as const, detail: prepared.error.message}};
+  return {input, resultCborBase64: encodePayload(result as PaperConfirmationResultV1, PaperConfirmationResultV1Serde)};
+}
+
+function wireError(value: {readonly code: string; readonly message: string}): {readonly kind: 'invalidInput'; readonly detail: string} {
+  return {kind: 'invalidInput', detail: value.message};
+}
+function wireResult<T>(value: T | {readonly code: string; readonly message: string}, map: (value: T) => T = value => value): {readonly Ok: T} | {readonly Err: {readonly kind: 'invalidInput'; readonly detail: string}} {
+  return value !== null && typeof value === 'object' && 'code' in value ? {Err: wireError(value as {readonly code: string; readonly message: string})} : {Ok: map(value as T)};
+}
+function wireUnitProblem(value: any): UnitProblemV1 {
+  return value.kind === 'revisionConflict' ? {kind: 'revisionConflict', currentRevision: BigInt(value.currentRevision)} : value;
+}
+function wireUnitResult(value: any): any {
+  return value.ok === true ? {Ok: value.value} : {Err: wireUnitProblem(value.error)};
+}
+function wireUnitDecision(value: any): UnitDecisionV1 {
+  if (value.kind === 'validated') return {kind: 'validated', rejection: value.rejection === null ? null : wireUnitProblem(value.rejection)};
+  if (value.kind === 'revision') return {kind: 'revision', result: wireUnitResult(value.result)};
+  return {
+    kind: 'restore',
+    header: value.header.ok ? {Ok: value.header.value} : {Err: wireUnitProblem(value.header.error)},
+    links: value.links.ok
+      ? {Ok: value.links.value.map((item: any) => item.ok ? {Ok: item.value} : {Err: wireUnitProblem(item.error)})}
+      : {Err: wireUnitProblem(value.links.error)},
+  };
+}
+function toWireDecision(value: PaperConfirmationDecision): PaperConfirmationDecisionV1 {
+  if (value.kind === 'overviewField') {
+    return {kind: 'overviewField', plan: {
+      anchors: value.plan.anchors.map(item => wireResult(item as any)),
+      unit: wireResult(value.plan.unit as any),
+      hash: wireResult(value.plan.hash as any),
+    }} as PaperConfirmationDecisionV1;
+  }
+  if (value.kind === 'unit') return {kind: 'unit', decision: wireUnitDecision(value.decision)};
+  return value as unknown as PaperConfirmationDecisionV1;
 }
