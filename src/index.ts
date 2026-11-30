@@ -1,3 +1,4 @@
+import {LibraryBig} from "lucide-react";
 import {createElement} from "react";
 import type {PluginActivationContext} from "@research-assistant/workbench-sdk/activation";
 import {LiteratureWorkspace} from "./public/workspace";
@@ -13,7 +14,7 @@ export {literatureConfiguration as configuration} from "./public/configuration";
 export function activate(context: PluginActivationContext): void {
   context.onDispose(configureLiteratureServices(context.literatureRuntime));
   const view = context.registerView({
-    id: "library", title: "文献", priority: 300, restore: libraryNavigationRestore,
+    id: "library", title: "文献", icon: LibraryBig, priority: 300, restore: libraryNavigationRestore,
     reading: {ReadingActions: ReadingNoteResearchActions, ReadingTemplateDialog, requestPortraitDetail},
     render({active, workspace}) {
       if (!workspace) throw new Error("plugin_workspace_host_unavailable:literature_library/library");
