@@ -2,7 +2,7 @@ import {invoke} from "@research-assistant/workbench-preview/platform-core";
 import type {LiteratureGateway} from "../../../../../src/public/contracts/literatureGateway.ts";
 import type {AttachmentSummary, AttachmentRemovalResult, DuplicateCandidate, ImportJob, LiteratureItem, MergeOperation, MetadataPreview} from "@research-assistant/core/literature";
 import {literatureCommandError as desktopCommandError} from "../../../../../src/public/transportDecoders.ts";
-import {attachmentBytes, readingState, readingStateArguments, type AttachmentByteResponse, type ReadingPositionResponse} from "@research-assistant/workbench-preview/literature-attachment-transport";
+import {attachmentBytes, readingState, readingStateArguments, type AttachmentByteResponse, type ReadingPositionResponse} from "../../../../../src/services/literatureAttachmentTransport.ts";
 
 async function invokeLiterature<T>(
   command: string,

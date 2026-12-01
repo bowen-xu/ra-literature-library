@@ -1,10 +1,10 @@
-import {resolveNalRuntimeGateway} from "@research-assistant/workbench-sdk/literature-runtime";
+import {resolveNalPort} from "./literatureHostPorts";
 import {runtimeNalGateway} from "./configureLiteratureServices";
 import {isDesktopRuntime} from "@research-assistant/workbench-sdk/environment";
 import {validateNalAnnotationRequest} from "./transportValidation";
 import { type NalAnnotation } from "@research-assistant/core/nal";
 import { ensureBrowserAnnotationNote } from "@research-assistant/workbench-sdk/annotation-notes";
-import type { NalGateway } from "@research-assistant/data/nal";
+import type { NalGateway } from "../public/contracts/nalGateway";
 import { NAL_STORAGE_KEY,readBrowserNal,mutateBrowserNal } from "./browserNalStorage";
 import { getAppStorage } from "@research-assistant/workbench-sdk/storage";
 const pending = new WeakMap<Storage,Promise<unknown>>();
@@ -39,8 +39,8 @@ export function createNalGateway(native: NalGateway): NalGateway {
 
 const gateway = createNalGateway({read: () => selectedNative().read(), mutate: (mutation, revision) => selectedNative().mutate(mutation, revision), ensureAnnotation: request => selectedNative().ensureAnnotation(request)});
 function selectedNative(): NalGateway {
-  const selected = resolveNalRuntimeGateway(gateway);
+  const selected = resolveNalPort(gateway);
   if (selected === gateway) throw Object.assign(new Error("literature_gateway_unavailable：领域 native 适配尚未接入。"), {code: "literature_gateway_unavailable"});
   return selected;
 }
-export function getNalGateway(): NalGateway {return runtimeNalGateway() ?? resolveNalRuntimeGateway(gateway);}
+export function getNalGateway(): NalGateway {return runtimeNalGateway() ?? resolveNalPort(gateway);}

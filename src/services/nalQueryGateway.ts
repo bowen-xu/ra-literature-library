@@ -1,9 +1,9 @@
-import {resolveNalQueryRuntimeGateway} from "@research-assistant/workbench-sdk/literature-runtime";
+import {resolveNalQueryPort} from "./literatureHostPorts";
 import {runtimeNalQueryGateway} from "./configureLiteratureServices";
 import {isDesktopRuntime} from "@research-assistant/workbench-sdk/environment";
 import {decodeNalQueryStore as decode} from "./transportValidation";
 import { decodeNalQueryDefinitions } from "@research-assistant/core/nal";
-import type { NalQueryGateway, NalQueryStore } from "@research-assistant/data/nal";
+import type { NalQueryGateway, NalQueryStore } from "../public/contracts/nalGateway";
 import { getAppStorage } from "@research-assistant/workbench-sdk/storage";
 export const NAL_QUERY_STORE_KEY = "research-assistant:nal-query-collections:v1";
 function browserRead(): NalQueryStore {
@@ -32,8 +32,8 @@ export function createNalQueryGateway(native: NalQueryGateway): NalQueryGateway 
 
 const gateway = createNalQueryGateway({read: () => selectedNative().read(), save: (value, revision) => selectedNative().save(value, revision)});
 function selectedNative(): NalQueryGateway {
-  const selected = resolveNalQueryRuntimeGateway(gateway);
+  const selected = resolveNalQueryPort(gateway);
   if (selected === gateway) throw Object.assign(new Error("literature_gateway_unavailable：领域 native 适配尚未接入。"), {code: "literature_gateway_unavailable"});
   return selected;
 }
-export function getNalQueryGateway(): NalQueryGateway { return runtimeNalQueryGateway() ?? resolveNalQueryRuntimeGateway(gateway); }
+export function getNalQueryGateway(): NalQueryGateway { return runtimeNalQueryGateway() ?? resolveNalQueryPort(gateway); }

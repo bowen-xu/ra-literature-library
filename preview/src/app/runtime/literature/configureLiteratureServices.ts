@@ -1,4 +1,5 @@
 import type {AppRuntime} from "@research-assistant/workbench-preview/app-runtime";
+import {LITERATURE_HOST_PORTS as ports} from "../../../../../src/public/hostPorts.ts";
 import {createCollectionGateway, createNalGateway, createNalQueryGateway} from "../../../../../src/public/runtimeAdapters.ts";
 import {electronLiteratureGateway} from "./electronLiteratureGateway";
 import {electronKnowledgeGateway, electronEvidenceGateway, electronEvidenceMatrixGateway, electronDerivedViewGateway, electronReferenceRecordGateway} from "./electronResearchGateways";
@@ -8,14 +9,14 @@ import {electronCollectionGateway, electronNalGateway, electronNalQueryGateway} 
  * receives none of these domain capabilities implicitly. */
 export function configureLiteratureServices(runtime: AppRuntime): void {
   if (runtime.mode !== "desktop") return;
-  const selected = runtime.gateways;
-  selected.getLiteratureGateway ??= electronLiteratureGateway;
-  selected.getCollectionGateway ??= createCollectionGateway(electronCollectionGateway);
-  selected.getNalGateway ??= createNalGateway(electronNalGateway);
-  selected.getNalQueryGateway ??= createNalQueryGateway(electronNalQueryGateway);
-  selected.getResearchKnowledgeGateway ??= electronKnowledgeGateway;
-  selected.getEvidenceGateway ??= electronEvidenceGateway;
-  selected.getEvidenceMatrixGateway ??= electronEvidenceMatrixGateway;
-  selected.getDerivedResearchViewGateway ??= electronDerivedViewGateway;
-  selected.getReferenceRecordGateway ??= electronReferenceRecordGateway;
+  const selected = runtime.hostPorts ??= {};
+  selected[ports.items] ??= electronLiteratureGateway;
+  selected[ports.collections] ??= createCollectionGateway(electronCollectionGateway);
+  selected[ports.nal] ??= createNalGateway(electronNalGateway);
+  selected[ports.nalQueries] ??= createNalQueryGateway(electronNalQueryGateway);
+  selected[ports.knowledge] ??= electronKnowledgeGateway;
+  selected[ports.evidence] ??= electronEvidenceGateway;
+  selected[ports.evidenceMatrix] ??= electronEvidenceMatrixGateway;
+  selected[ports.derivedViews] ??= electronDerivedViewGateway;
+  selected[ports.referenceRecords] ??= electronReferenceRecordGateway;
 }

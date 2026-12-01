@@ -2,8 +2,8 @@ import {afterEach, expect, it, vi} from "vitest";
 import type {ImportJob, LiteratureItem, MergeOperation, MetadataPreview} from "@research-assistant/core/literature";
 import type {ReferenceRecord, ReferenceRecordDraft} from "@research-assistant/core/synthesis";
 import {emptyNalState} from "@research-assistant/core/nal";
-import type {RuntimeLiteraturePort} from "@research-assistant/workbench-sdk/literature-runtime";
-import type {LiteratureGateway, ResearchKnowledgeGateway} from "@research-assistant/data/literature";
+import type {RuntimeLiteraturePort} from "./literatureRuntime";
+import type {LiteratureGateway, ResearchKnowledgeGateway} from "../public/contracts/domainGateways";
 import type {ReaderViewStateV2} from "@research-assistant/core/reader";
 import type {Concept, ConceptDraft, StructuredReadingUnit, StructuredReadingUnitDraft} from "@research-assistant/core/knowledge";
 import {configureLiteratureServices} from "./configureLiteratureServices";
@@ -15,9 +15,9 @@ import {getResearchKnowledgeGateway} from "./knowledgeGateway";
 import {browserKnowledgeGateway} from "./browserKnowledgeGateway";
 import {DoiPreviewRequest} from "../components/doiPreviewRequest";
 
-const legacy = vi.hoisted(() => ({resolveLiteratureRuntimeGateway: vi.fn(), resolveNalRuntimeGateway: vi.fn(), resolveNalQueryRuntimeGateway: vi.fn(),
-  resolveReferenceRecordRuntimeGateway: vi.fn(), resolveKnowledgeRuntimeGateway: vi.fn()}));
-vi.mock("@research-assistant/workbench-sdk/literature-runtime", () => legacy);
+const legacy = vi.hoisted(() => ({resolveLiteraturePort: vi.fn(), resolveNalPort: vi.fn(), resolveNalQueryPort: vi.fn(),
+  resolveReferenceRecordPort: vi.fn(), resolveKnowledgePort: vi.fn()}));
+vi.mock("./literatureHostPorts", () => legacy);
 const releases: (() => void)[] = [];
 afterEach(() => {for (const release of releases.splice(0).reverse()) release(); vi.clearAllMocks();});
 const item: LiteratureItem = {id: "paper", itemType: "journalArticle", title: "Original", abstractText: "", doi: "10.1000/test",
@@ -90,7 +90,7 @@ const attachmentCalls = [
 
 it("binds all original attachment and PDF import consumers to the injected owner without rewriting their input", async () => {
   const owner = port(); releases.push(configureLiteratureServices(owner));
-  legacy.resolveLiteratureRuntimeGateway.mockImplementation(() => {throw new Error("static gateway must not run");});
+  legacy.resolveLiteraturePort.mockImplementation(() => {throw new Error("static gateway must not run");});
   const gateway = getLiteratureGateway(), actual = [];
   for (const call of attachmentCalls) {
     actual.push(await call.run(gateway));
@@ -98,12 +98,12 @@ it("binds all original attachment and PDF import consumers to the injected owner
   }
   expect(actual).toEqual([attachment, undefined, {fileStatus: "retained", warning: null}, bytes, undefined, undefined, readingState, false, undefined, job]);
   expect(actual[3]).toBe(bytes); expect(actual[6]).toBe(readingState); expect(actual[9]).toBe(job);
-  expect(legacy.resolveLiteratureRuntimeGateway).not.toHaveBeenCalled();
+  expect(legacy.resolveLiteraturePort).not.toHaveBeenCalled();
 });
 
 it("keeps static attachment resolution before activation but refuses every fixed method in an older runtime context", async () => {
   const original = port().literature;
-  legacy.resolveLiteratureRuntimeGateway.mockReturnValue(original);
+  legacy.resolveLiteraturePort.mockReturnValue(original);
   expect(getLiteratureGateway()).toBe(original);
   releases.push(configureLiteratureServices(undefined));
   const gateway = getLiteratureGateway();
@@ -111,16 +111,16 @@ it("keeps static attachment resolution before activation but refuses every fixed
     await expect(call.run(gateway)).rejects.toMatchObject({code: "literature_gateway_unavailable"});
     expect(original[call.method]).not.toHaveBeenCalled();
   }
-  expect(legacy.resolveLiteratureRuntimeGateway).toHaveBeenCalledOnce();
+  expect(legacy.resolveLiteraturePort).toHaveBeenCalledOnce();
 });
 
 it.each(attachmentCalls)("refuses a missing $method on an older supplied port without a static fallback", async call => {
   const owner = port(), original = owner.literature[call.method];
   Reflect.deleteProperty(owner.literature, call.method); releases.push(configureLiteratureServices(owner));
-  legacy.resolveLiteratureRuntimeGateway.mockImplementation(() => {throw new Error("static gateway must not run");});
+  legacy.resolveLiteraturePort.mockImplementation(() => {throw new Error("static gateway must not run");});
   await expect(call.run(getLiteratureGateway())).rejects.toMatchObject({code: "literature_gateway_unavailable"});
   await expect(getLiteratureGateway().list()).resolves.toEqual([item]);
-  expect(original).not.toHaveBeenCalled(); expect(legacy.resolveLiteratureRuntimeGateway).not.toHaveBeenCalled();
+  expect(original).not.toHaveBeenCalled(); expect(legacy.resolveLiteraturePort).not.toHaveBeenCalled();
 });
 
 it("withdraws captured attachment methods without clearing a replacement or abandoning an already accepted byte read", async () => {
@@ -159,7 +159,7 @@ it("binds the original NAL edit, annotation and concept editor methods without c
   expect(owner.knowledge.searchConcepts).toHaveBeenCalledExactlyOnceWith(" Concept\u0000 ");
   expect(owner.knowledge.saveConcept).toHaveBeenCalledExactlyOnceWith(conceptDraft);
   await expect(getResearchKnowledgeGateway().listReadingProfiles()).rejects.toMatchObject({code: "literature_gateway_unavailable"});
-  expect(legacy.resolveKnowledgeRuntimeGateway).not.toHaveBeenCalled(); expect(legacy.resolveNalRuntimeGateway).not.toHaveBeenCalled();
+  expect(legacy.resolveKnowledgePort).not.toHaveBeenCalled(); expect(legacy.resolveNalPort).not.toHaveBeenCalled();
 });
 
 it("binds manual reading-unit list/save to the selected owner without rewriting filters or drafts", async () => {
@@ -171,7 +171,7 @@ it("binds manual reading-unit list/save to the selected owner without rewriting 
   expect(owner.knowledge.listReadingUnits).toHaveBeenNthCalledWith(1, undefined, " paper\u0000 ");
   expect(owner.knowledge.listReadingUnits).toHaveBeenNthCalledWith(2, " project ", undefined);
   expect(owner.knowledge.saveReadingUnit).toHaveBeenCalledExactlyOnceWith(readingDraft);
-  expect(legacy.resolveKnowledgeRuntimeGateway).not.toHaveBeenCalled();
+  expect(legacy.resolveKnowledgePort).not.toHaveBeenCalled();
   for (const method of ["listReadingProfiles", "listDefinitionClaims", "captureConceptUsage"] as const)
     await expect(Reflect.apply(gateway[method], gateway, [])).rejects.toMatchObject({code: "literature_gateway_unavailable"});
 });
@@ -197,7 +197,7 @@ it("refuses absent or withdrawn reading-unit methods without consulting a replac
   await expect(getResearchKnowledgeGateway().listReadingUnits()).rejects.toMatchObject({code: "literature_gateway_unavailable"});
   await expect(getResearchKnowledgeGateway().saveReadingUnit(readingDraft)).rejects.toMatchObject({code: "literature_gateway_unavailable"});
   expect(owner.knowledge.listReadingUnits).not.toHaveBeenCalled(); expect(owner.knowledge.saveReadingUnit).not.toHaveBeenCalled();
-  expect(legacy.resolveKnowledgeRuntimeGateway).not.toHaveBeenCalled();
+  expect(legacy.resolveKnowledgePort).not.toHaveBeenCalled();
 });
 
 it("retains original concept and annotation boundary decoding and refuses mismatched or invalid replies", async () => {
@@ -223,14 +223,14 @@ it("refuses new methods from older contexts and withdraws captured owners withou
   await expect(getResearchKnowledgeGateway().saveConcept(conceptDraft)).resolves.toEqual(concept);
   Reflect.deleteProperty(current, "knowledge");
   await expect(getResearchKnowledgeGateway().searchConcepts("Concept")).rejects.toMatchObject({code: "literature_gateway_unavailable"});
-  expect(original.knowledge.saveConcept).not.toHaveBeenCalled(); expect(legacy.resolveKnowledgeRuntimeGateway).not.toHaveBeenCalled();
+  expect(original.knowledge.saveConcept).not.toHaveBeenCalled(); expect(legacy.resolveKnowledgePort).not.toHaveBeenCalled();
 });
 
 it("keeps the original full browser/static knowledge resolver when activation supplies no runtime port", async () => {
   const knownFailure = new Error("Original unrelated reading-unit gateway failure");
   const original: ResearchKnowledgeGateway = {...browserKnowledgeGateway, ...port().knowledge,
     listReadingUnits: vi.fn(async () => {throw knownFailure;})};
-  legacy.resolveKnowledgeRuntimeGateway.mockReturnValue(original);
+  legacy.resolveKnowledgePort.mockReturnValue(original);
   releases.push(configureLiteratureServices(undefined));
   expect(getResearchKnowledgeGateway()).toBe(original);
   await expect(getResearchKnowledgeGateway().searchConcepts("Concept")).resolves.toEqual([concept]);
@@ -241,7 +241,7 @@ it("keeps the original full browser/static knowledge resolver when activation su
 
 it("retains the existing async unavailable knowledge adapter when an older activation has no selected legacy gateway", async () => {
   const reason = Object.assign(new Error("Original missing knowledge gateway"), {code: "literature_gateway_unavailable"});
-  legacy.resolveKnowledgeRuntimeGateway.mockImplementation(() => {throw reason;});
+  legacy.resolveKnowledgePort.mockImplementation(() => {throw reason;});
   releases.push(configureLiteratureServices(undefined));
   const gateway = getResearchKnowledgeGateway();
   await expect(gateway.searchConcepts("Concept")).rejects.toBe(reason);
@@ -250,13 +250,13 @@ it("retains the existing async unavailable knowledge adapter when an older activ
 
 it("binds the original reference getter to the selected owner and keeps its decoder without consulting static IPC", async () => {
   const owner = port(); releases.push(configureLiteratureServices(owner));
-  legacy.resolveReferenceRecordRuntimeGateway.mockImplementation(() => {throw new Error("static references must not run");});
+  legacy.resolveReferenceRecordPort.mockImplementation(() => {throw new Error("static references must not run");});
   const gateway = getReferenceRecordGateway();
   await expect(gateway.list(" paper\u0000 ")).resolves.toEqual([reference]);
   await expect(gateway.save(referenceDraft)).resolves.toEqual(reference);
   expect(owner.referenceRecords.list).toHaveBeenCalledExactlyOnceWith(" paper\u0000 ");
   expect(owner.referenceRecords.save).toHaveBeenCalledExactlyOnceWith(referenceDraft);
-  expect(legacy.resolveReferenceRecordRuntimeGateway).not.toHaveBeenCalled();
+  expect(legacy.resolveReferenceRecordPort).not.toHaveBeenCalled();
 });
 
 it("keeps the original reference decoder's nullable omission and rejects incompatible fields or revisions", async () => {
@@ -278,13 +278,13 @@ it("keeps the original reference decoder's nullable omission and rejects incompa
 
 it("keeps static resolution without activation but refuses both reference methods from an older runtime context", async () => {
   const original = port().referenceRecords;
-  legacy.resolveReferenceRecordRuntimeGateway.mockReturnValue(original);
+  legacy.resolveReferenceRecordPort.mockReturnValue(original);
   expect(getReferenceRecordGateway()).toBe(original);
   releases.push(configureLiteratureServices(undefined));
   const gateway = getReferenceRecordGateway();
   await expect(gateway.list("paper")).rejects.toMatchObject({code: "literature_gateway_unavailable"});
   await expect(gateway.save(referenceDraft)).rejects.toMatchObject({code: "literature_gateway_unavailable"});
-  expect(legacy.resolveReferenceRecordRuntimeGateway).toHaveBeenCalledOnce();
+  expect(legacy.resolveReferenceRecordPort).toHaveBeenCalledOnce();
   expect(original.list).not.toHaveBeenCalled(); expect(original.save).not.toHaveBeenCalled();
 });
 
@@ -295,7 +295,7 @@ it("refuses missing reference methods in an older supplied port while retaining 
   await expect(getReferenceRecordGateway().list("paper")).resolves.toEqual([reference]);
   await expect(getReferenceRecordGateway().save(referenceDraft)).rejects.toMatchObject({code: "literature_gateway_unavailable"});
   expect(save).not.toHaveBeenCalled();
-  expect(legacy.resolveReferenceRecordRuntimeGateway).not.toHaveBeenCalled();
+  expect(legacy.resolveReferenceRecordPort).not.toHaveBeenCalled();
   Reflect.deleteProperty(owner, "referenceRecords");
   await expect(getReferenceRecordGateway().list("paper")).rejects.toMatchObject({code: "literature_gateway_unavailable"});
 });
@@ -311,12 +311,12 @@ it("withdraws only the original reference owner, rejects its captured methods an
   expect(original.referenceRecords.list).not.toHaveBeenCalled(); expect(original.referenceRecords.save).not.toHaveBeenCalled();
   expect(current.referenceRecords.list).toHaveBeenCalledExactlyOnceWith("paper");
   expect(current.referenceRecords.save).toHaveBeenCalledExactlyOnceWith(referenceDraft);
-  expect(legacy.resolveReferenceRecordRuntimeGateway).not.toHaveBeenCalled();
+  expect(legacy.resolveReferenceRecordPort).not.toHaveBeenCalled();
 });
 
 it("uses the injected owner for startup, DOI confirmation, rejection and task refresh without resolving static IPC", async () => {
   const owner = port(); releases.push(configureLiteratureServices(owner));
-  legacy.resolveLiteratureRuntimeGateway.mockImplementation(() => {throw new Error("static gateway must not run");});
+  legacy.resolveLiteraturePort.mockImplementation(() => {throw new Error("static gateway must not run");});
   const gateway = getLiteratureGateway();
   await expect(gateway.list()).resolves.toEqual([item]); await expect(gateway.get("paper")).resolves.toEqual(item);
   await gateway.listDuplicates(); await gateway.listMergeOperations();
@@ -331,14 +331,14 @@ it("uses the injected owner for startup, DOI confirmation, rejection and task re
   expect(owner.literature.previewDoi).toHaveBeenCalledExactlyOnceWith("10.1000/test");
   expect(owner.literature.applyMetadataCandidate).toHaveBeenCalledExactlyOnceWith("candidate", item);
   expect(owner.queries.save).toHaveBeenCalledExactlyOnceWith({definitions: [], cache: null, legacyImported: true}, 1);
-  expect(legacy.resolveLiteratureRuntimeGateway).not.toHaveBeenCalled();
-  expect(legacy.resolveNalRuntimeGateway).not.toHaveBeenCalled(); expect(legacy.resolveNalQueryRuntimeGateway).not.toHaveBeenCalled();
+  expect(legacy.resolveLiteraturePort).not.toHaveBeenCalled();
+  expect(legacy.resolveNalPort).not.toHaveBeenCalled(); expect(legacy.resolveNalQueryPort).not.toHaveBeenCalled();
   await expect(gateway.setProjects(item.id, [])).rejects.toMatchObject({code: "literature_gateway_unavailable"});
 });
 
 it("uses the same owner for manual save, field editing, confirmation and BibTeX input without a static resolver", async () => {
   const owner = port(); releases.push(configureLiteratureServices(owner));
-  legacy.resolveLiteratureRuntimeGateway.mockImplementation(() => {throw new Error("static gateway must not run");});
+  legacy.resolveLiteraturePort.mockImplementation(() => {throw new Error("static gateway must not run");});
   const gateway = getLiteratureGateway(), patch = {fieldName: "issuedYear" as const, value: null};
   const fieldNames = ["title", "title"], drafts = [{...item, rawBibtex: "@article{original}", tags: ["a", "a"]}];
   await expect(gateway.save(item)).resolves.toBe(item);
@@ -349,12 +349,12 @@ it("uses the same owner for manual save, field editing, confirmation and BibTeX 
   expect(owner.literature.updateMetadataField).toHaveBeenCalledExactlyOnceWith(item.id, patch);
   expect(owner.literature.confirmMetadataFields).toHaveBeenCalledExactlyOnceWith(item.id, fieldNames);
   expect(owner.literature.importBibtex).toHaveBeenCalledExactlyOnceWith(drafts);
-  expect(legacy.resolveLiteratureRuntimeGateway).not.toHaveBeenCalled();
+  expect(legacy.resolveLiteraturePort).not.toHaveBeenCalled();
 });
 
 it("uses the injected owner for all original duplicate and recycle actions without changing arguments or resolving static IPC", async () => {
   const owner = port(); releases.push(configureLiteratureServices(owner));
-  legacy.resolveLiteratureRuntimeGateway.mockImplementation(() => {throw new Error("static gateway must not run");});
+  legacy.resolveLiteraturePort.mockImplementation(() => {throw new Error("static gateway must not run");});
   const gateway = getLiteratureGateway(), ids = ["z", "a", "z"];
   await expect(gateway.listTrash(" query ")).resolves.toEqual([item]);
   await gateway.decideDuplicate("candidate", "keep_both");
@@ -368,7 +368,7 @@ it("uses the injected owner for all original duplicate and recycle actions witho
   expect(owner.literature.undoMerge).toHaveBeenCalledExactlyOnceWith("merge-1");
   for (const method of ["archive", "restore", "trash", "restoreTrash"] as const) expect(owner.literature[method]).toHaveBeenCalledExactlyOnceWith("paper");
   expect(owner.literature.trashMany).toHaveBeenCalledExactlyOnceWith(ids);
-  expect(legacy.resolveLiteratureRuntimeGateway).not.toHaveBeenCalled();
+  expect(legacy.resolveLiteraturePort).not.toHaveBeenCalled();
   await expect(gateway.setProjects(item.id, [])).rejects.toMatchObject({code: "literature_gateway_unavailable"});
 });
 
@@ -376,7 +376,7 @@ it("an older context keeps browsing available but finite input and management ca
   const old = {list: vi.fn(async () => [item]), previewDoi: vi.fn(async () => preview), getImportJob: vi.fn(async () => job),
     save: vi.fn(), updateMetadataField: vi.fn(), confirmMetadataFields: vi.fn(), importBibtex: vi.fn(),
     listTrash: vi.fn(), archive: vi.fn()} as unknown as LiteratureGateway;
-  legacy.resolveLiteratureRuntimeGateway.mockReturnValue(old);
+  legacy.resolveLiteraturePort.mockReturnValue(old);
   expect(getLiteratureGateway()).toBe(old);
   releases.push(configureLiteratureServices(undefined));
   const gateway = getLiteratureGateway();
@@ -440,7 +440,7 @@ it("rejects a new method missing from an older supplied port without breaking it
   // Simulate the actual JavaScript shape supplied by an older host.
   Reflect.deleteProperty(owner.literature, "save");
   releases.push(configureLiteratureServices(owner));
-  legacy.resolveLiteratureRuntimeGateway.mockImplementation(() => {throw new Error("static gateway must not run");});
+  legacy.resolveLiteraturePort.mockImplementation(() => {throw new Error("static gateway must not run");});
   const gateway = getLiteratureGateway();
   await expect(gateway.save(item)).rejects.toMatchObject({code: "literature_gateway_unavailable"});
   await expect(gateway.list()).resolves.toEqual([item]);
@@ -448,7 +448,7 @@ it("rejects a new method missing from an older supplied port without breaking it
   expect(save).not.toHaveBeenCalled();
   expect(owner.literature.list).toHaveBeenCalledExactlyOnceWith();
   expect(owner.literature.previewDoi).toHaveBeenCalledExactlyOnceWith("doi");
-  expect(legacy.resolveLiteratureRuntimeGateway).not.toHaveBeenCalled();
+  expect(legacy.resolveLiteraturePort).not.toHaveBeenCalled();
 });
 
 it("the original request rejects its late candidate once after owner disposal without reopening or dispatching new work", async () => {
@@ -497,7 +497,7 @@ it("binds human capture to the selected owner and decodes the original optional 
   const gateway = getResearchKnowledgeGateway();
   await expect(gateway.captureConceptUsage(draft, source)).resolves.toEqual(result);
   expect(capture).toHaveBeenCalledExactlyOnceWith(draft, source);
-  expect(legacy.resolveKnowledgeRuntimeGateway).not.toHaveBeenCalled();
+  expect(legacy.resolveKnowledgePort).not.toHaveBeenCalled();
   const failure = Object.assign(new Error("Original capture error"), {code: "storage_error", requestId: "capture-request"});
   capture.mockRejectedValueOnce(failure);
   await expect(gateway.captureConceptUsage(draft, source)).rejects.toBe(failure);
@@ -549,5 +549,5 @@ it("routes manual definitions and original history with strict decoding, errors 
   await expect(gateway.saveDefinitionClaim(draft)).rejects.toMatchObject({code: "literature_gateway_unavailable"});
   await expect(gateway.listDefinitionClaims("old-concept")).rejects.toMatchObject({code: "literature_gateway_unavailable"});
   await expect(gateway.listRevisions("definition_claim", "definition")).rejects.toMatchObject({code: "literature_gateway_unavailable"});
-  expect(legacy.resolveKnowledgeRuntimeGateway).not.toHaveBeenCalled();
+  expect(legacy.resolveKnowledgePort).not.toHaveBeenCalled();
 });

@@ -1,1 +1,1 @@
-export type {EvidenceMatrixGateway} from "@research-assistant/data/literature";
+export type {EvidenceMatrixGateway} from "./domainGateways";

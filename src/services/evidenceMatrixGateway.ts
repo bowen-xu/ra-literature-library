@@ -1,4 +1,4 @@
-import {resolveEvidenceMatrixRuntimeGateway} from "@research-assistant/workbench-sdk/literature-runtime";
+import {resolveEvidenceMatrixPort} from "./literatureHostPorts";
 import type { EvidenceMatrixGateway } from "../public/contracts/evidenceMatrixGateway";
 export type { EvidenceMatrixGateway } from "../public/contracts/evidenceMatrixGateway";
 import { getAppStorage } from "@research-assistant/workbench-sdk/storage";
@@ -123,5 +123,5 @@ const browserGateway: EvidenceMatrixGateway = {
 };
 
 export function getEvidenceMatrixGateway(): EvidenceMatrixGateway {
-  return runtimeEvidenceMatrixGateway() ?? resolveEvidenceMatrixRuntimeGateway(browserGateway);
+  return runtimeEvidenceMatrixGateway() ?? resolveEvidenceMatrixPort(browserGateway);
 }

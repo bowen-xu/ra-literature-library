@@ -1,1 +1,1 @@
-export type {ReferenceRecordGateway} from "@research-assistant/data/literature";
+export type {ReferenceRecordGateway} from "./domainGateways";

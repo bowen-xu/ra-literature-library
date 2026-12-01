@@ -1,10 +1,14 @@
 import {LibraryBig} from "lucide-react";
 import {createElement} from "react";
 import type {PluginActivationContext} from "@research-assistant/workbench-sdk/activation";
+import type {LiteratureInteroperability} from "@research-assistant/workbench-sdk/domain-capabilities";
+import type {LiteratureDraft, LiteratureMetadataPatch} from "@research-assistant/core/literature";
 import {LiteratureWorkspace} from "./public/workspace";
 import {ReadingNoteResearchActions} from "./public/research";
 import {ReadingTemplateDialog, requestPortraitDetail, libraryNavigationRestore} from "./public/navigation";
 import {configureLiteratureServices} from "./services/configureLiteratureServices";
+import {createRuntimeLiteraturePort} from "./services/literatureRuntime";
+import {getLiteratureGateway} from "./services/literatureGateway";
 
 export {LiteratureWorkspace};
 export {literatureLibraryManifest} from "./public/manifest";
@@ -12,7 +16,15 @@ export {literatureConfiguration as configuration} from "./public/configuration";
 
 /** Register the original production tree and source actions in the same owner. */
 export function activate(context: PluginActivationContext): void {
-  context.onDispose(configureLiteratureServices(context.literatureRuntime));
+  // Without a packaged host, browser and preview ports keep their own resolution.
+  const {transport} = context;
+  context.onDispose(configureLiteratureServices(transport.packageKey === undefined ? undefined : createRuntimeLiteraturePort(transport)));
+  context.provideCapability({id: "literature.citations", version: 1, service: {
+    list: (query?: string) => getLiteratureGateway().list(query),
+    get: (id: string) => getLiteratureGateway().get(id),
+    save: (draft: LiteratureDraft) => getLiteratureGateway().save(draft),
+    updateMetadataField: (itemId: string, patch: LiteratureMetadataPatch) => getLiteratureGateway().updateMetadataField(itemId, patch),
+  } satisfies LiteratureInteroperability});
   const view = context.registerView({
     id: "library", title: "文献", icon: LibraryBig, priority: 300, restore: libraryNavigationRestore,
     reading: {ReadingActions: ReadingNoteResearchActions, ReadingTemplateDialog, requestPortraitDetail},

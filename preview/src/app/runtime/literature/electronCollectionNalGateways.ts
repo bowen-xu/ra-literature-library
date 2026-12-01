@@ -1,8 +1,8 @@
 import {invoke} from "@research-assistant/workbench-preview/platform-core";
 import {decodeCollectionState} from "@research-assistant/core/collections";
 import {decodeNalState} from "@research-assistant/core/nal";
-import type {CollectionGateway} from "@research-assistant/data/collections";
-import type {NalGateway, NalQueryGateway} from "@research-assistant/data/nal";
+import type {CollectionGateway} from "../../../../../src/public/contracts/collectionGateway.ts";
+import type {NalGateway, NalQueryGateway} from "../../../../../src/public/contracts/nalGateway.ts";
 import {collectionCommandError, decodeNalAnnotationResponse, decodeNalQueryStore} from "../../../../../src/public/transportDecoders.ts";
 
 export const electronCollectionGateway: CollectionGateway = {

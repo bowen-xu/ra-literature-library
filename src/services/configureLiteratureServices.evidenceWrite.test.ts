@@ -1,11 +1,11 @@
 import {afterEach, expect, it, vi} from "vitest";
-import type {RuntimeLiteraturePort} from "@research-assistant/workbench-sdk/literature-runtime";
+import type {RuntimeLiteraturePort} from "./literatureRuntime";
 import type {Claim, ClaimDraft, EvidenceLink, SourceAnchorSummary} from "@research-assistant/core/evidence";
 import {configureLiteratureServices} from "./configureLiteratureServices";
 import {getEvidenceGateway} from "./evidenceGateway";
 
 const fallback = vi.hoisted(() => vi.fn());
-vi.mock("@research-assistant/workbench-sdk/literature-runtime", () => ({resolveEvidenceRuntimeGateway: fallback}));
+vi.mock("./literatureHostPorts", () => ({resolveEvidencePort: fallback}));
 let dispose: (() => void) | undefined;
 afterEach(() => {dispose?.(); dispose = undefined; fallback.mockReset();});
 const source: SourceAnchorSummary = {

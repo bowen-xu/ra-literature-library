@@ -1,5 +1,5 @@
 import type { NalState, NalQueryCollection } from "@research-assistant/core/nal";
-import type { NalQueryGateway } from "@research-assistant/data/nal";
+import type { NalQueryGateway } from "../../../../../src/public/contracts/nalGateway.ts";
 import { nalPreviewDefinitionKey } from "../../../../../src/services/nalLegacyCleanup";
 
 const KEY="nal-query-examples-seeded";

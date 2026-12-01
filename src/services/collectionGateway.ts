@@ -1,9 +1,9 @@
-import {resolveCollectionRuntimeGateway} from "@research-assistant/workbench-sdk/literature-runtime";
+import {resolveCollectionPort} from "./literatureHostPorts";
 import {isDesktopRuntime} from "@research-assistant/workbench-sdk/environment";
 import {collectionCommandError as safeError} from "./transportValidation";
 import { getAppStorage } from "@research-assistant/workbench-sdk/storage";
 import { applyCollectionMutation, type CollectionMutation, type CollectionState } from "@research-assistant/core/collections";
-import type { CollectionGateway } from "@research-assistant/data/collections";
+import type { CollectionGateway } from "../public/contracts/collectionGateway";
 import { getLiteratureGateway } from "./literatureGateway";
 import { getResearchKnowledgeGateway } from "./knowledgeGateway";
 
@@ -41,8 +41,8 @@ export function createCollectionGateway(native: CollectionGateway): CollectionGa
 
 const gateway = createCollectionGateway({read: () => selectedNative().read(), mutate: (mutation, revision) => selectedNative().mutate(mutation, revision)});
 function selectedNative(): CollectionGateway {
-  const selected = resolveCollectionRuntimeGateway(gateway);
+  const selected = resolveCollectionPort(gateway);
   if (selected === gateway) throw Object.assign(new Error("literature_gateway_unavailable：领域 native 适配尚未接入。"), {code: "literature_gateway_unavailable"});
   return selected;
 }
-export function getCollectionGateway(): CollectionGateway { return resolveCollectionRuntimeGateway(gateway); }
+export function getCollectionGateway(): CollectionGateway { return resolveCollectionPort(gateway); }

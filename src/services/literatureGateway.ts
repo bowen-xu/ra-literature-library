@@ -1,4 +1,4 @@
-import {resolveLiteratureRuntimeGateway} from "@research-assistant/workbench-sdk/literature-runtime";
+import {resolveLiteraturePort} from "./literatureHostPorts";
 import {runtimeLiteratureGateway} from "./configureLiteratureServices";
 import type { LiteratureGateway } from "../public/contracts/literatureGateway";
 export type { LiteratureGateway } from "../public/contracts/literatureGateway";
@@ -327,5 +327,5 @@ const browserGateway: LiteratureGateway = {
 };
 
 export function getLiteratureGateway(): LiteratureGateway {
-  return runtimeLiteratureGateway(() => resolveLiteratureRuntimeGateway(browserGateway)) ?? resolveLiteratureRuntimeGateway(browserGateway);
+  return runtimeLiteratureGateway(() => resolveLiteraturePort(browserGateway)) ?? resolveLiteraturePort(browserGateway);
 }

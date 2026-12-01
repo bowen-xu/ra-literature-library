@@ -3,4 +3,4 @@ export type {
   ResearchExportReport,
   ResearchExportGateway,
   ResearchExportTransport,
-} from "@research-assistant/data/literature";
+} from "./domainGateways";

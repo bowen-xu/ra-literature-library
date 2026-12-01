@@ -1,7 +1,7 @@
 import {createResearchExportGateway} from "./researchExportTransport";
-import type {DerivedResearchViewGateway, EvidenceGateway, EvidenceMatrixGateway, LiteratureGateway, ReferenceRecordGateway, ResearchKnowledgeGateway, ResearchExportGateway} from "@research-assistant/data/literature";
-import type {NalGateway, NalQueryGateway} from "@research-assistant/data/nal";
-import type {RuntimeLiteraturePort} from "@research-assistant/workbench-sdk/literature-runtime";
+import type {DerivedResearchViewGateway, EvidenceGateway, EvidenceMatrixGateway, LiteratureGateway, ReferenceRecordGateway, ResearchKnowledgeGateway, ResearchExportGateway} from "../public/contracts/domainGateways";
+import type {NalGateway, NalQueryGateway} from "../public/contracts/nalGateway";
+import type {RuntimeLiteraturePort} from "./literatureRuntime";
 import {decodeEvidenceList, decodeClaim, decodeSourceAnchorSummary, decodeEvidenceLink} from "./evidenceDecoders";
 import {decodeEvidenceMatrix, decodeEvidenceMatrices, decodeEvidenceMatrixCell, decodeEvidenceMatrixCells} from "./evidenceMatrixDecoders";
 import {decodeReferenceRecord, decodeReferenceRecords} from "./referenceRecordDecoders";

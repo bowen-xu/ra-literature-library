@@ -1,5 +1,5 @@
 import {runtimeDerivedViewGateway} from "./configureLiteratureServices";
-import {resolveDerivedViewRuntimeGateway} from "@research-assistant/workbench-sdk/literature-runtime";
+import {resolveDerivedViewPort} from "./literatureHostPorts";
 import type { DerivedResearchViewGateway } from "../public/contracts/derivedViewGateway";
 export type { DerivedResearchViewGateway } from "../public/contracts/derivedViewGateway";
 import { getAppStorage } from "@research-assistant/workbench-sdk/storage";
@@ -105,5 +105,5 @@ const browserGateway: DerivedResearchViewGateway = {
 };
 
 export function getDerivedResearchViewGateway(): DerivedResearchViewGateway {
-  return runtimeDerivedViewGateway() ?? resolveDerivedViewRuntimeGateway(browserGateway);
+  return runtimeDerivedViewGateway() ?? resolveDerivedViewPort(browserGateway);
 }

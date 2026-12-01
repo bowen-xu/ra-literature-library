@@ -19,6 +19,7 @@ export {getNalQueryGateway} from "../src/services/nalQueryGateway";
 export {getReferenceRecordGateway} from "../src/public/referenceRecordGateway.ts";
 export {getResearchKnowledgeGateway} from "../src/public/knowledgeGateway.ts";
 export type {LiteratureGateway} from "../src/public/literatureGateway.ts";
+export {LITERATURE_HOST_PORTS} from "../src/public/hostPorts.ts";
 export {literatureLibraryManifest} from "../src/public/manifest.ts";
 export {mockPaperPortraitGateway} from "./src/app/runtime/mock/mockPaperPortraitGateway.ts";
 export {NalEditorPreview} from "./nal/NalEditorPreview";

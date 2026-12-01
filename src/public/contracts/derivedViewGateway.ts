@@ -1,1 +1,1 @@
-export type {DerivedResearchViewGateway} from "@research-assistant/data/literature";
+export type {DerivedResearchViewGateway} from "./domainGateways";

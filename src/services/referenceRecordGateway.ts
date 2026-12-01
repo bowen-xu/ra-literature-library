@@ -1,4 +1,4 @@
-import {resolveReferenceRecordRuntimeGateway} from "@research-assistant/workbench-sdk/literature-runtime";
+import {resolveReferenceRecordPort} from "./literatureHostPorts";
 import {runtimeReferenceRecordGateway} from "./configureLiteratureServices";
 import type { ReferenceRecordGateway } from "../public/contracts/referenceRecordGateway";
 export type { ReferenceRecordGateway } from "../public/contracts/referenceRecordGateway";
@@ -90,5 +90,5 @@ const browserGateway: ReferenceRecordGateway = {
 };
 
 export function getReferenceRecordGateway(): ReferenceRecordGateway {
-  return runtimeReferenceRecordGateway() ?? resolveReferenceRecordRuntimeGateway(browserGateway);
+  return runtimeReferenceRecordGateway() ?? resolveReferenceRecordPort(browserGateway);
 }

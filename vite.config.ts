@@ -6,7 +6,7 @@ const sdk = "@research-assistant/workbench-sdk";
 const sdkLeaves = new Set([
   "agent-context", "agent-ui", "ai-assistance", "annotation-notes", "block-controls", "concept-retrieval",
   "configuration-hooks", "dictionary", "docling", "document-recovery", "documents", "environment", "feedback",
-  "hbs", "layout", "library-capture", "literature-notes", "literature-runtime", "model-route-picker", "note-resources",
+  "hbs", "host-ports", "layout", "library-capture", "literature-notes", "model-route-picker", "note-resources",
   "overlay", "pdf", "pdf-geometry", "platform", "reorder", "settings", "shortcuts", "source-navigation", "storage",
   "structured-field-colors", "structured-resources", "text-documents", "ui", "workbench", "workspace-state",
 ]);

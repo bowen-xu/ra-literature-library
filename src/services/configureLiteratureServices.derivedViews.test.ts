@@ -1,10 +1,10 @@
 import {afterEach, expect, it, vi} from "vitest";
-import type {RuntimeLiteraturePort} from "@research-assistant/workbench-sdk/literature-runtime";
+import type {RuntimeLiteraturePort} from "./literatureRuntime";
 import type {DerivedResearchView, DerivedResearchViewDraft} from "@research-assistant/core/synthesis";
 import {configureLiteratureServices} from "./configureLiteratureServices";
 import {getDerivedResearchViewGateway} from "./derivedViewGateway";
 const fallback = vi.hoisted(() => vi.fn());
-vi.mock("@research-assistant/workbench-sdk/literature-runtime", () => ({resolveDerivedViewRuntimeGateway: fallback}));
+vi.mock("./literatureHostPorts", () => ({resolveDerivedViewPort: fallback}));
 let dispose: (() => void) | undefined;
 afterEach(() => {dispose?.(); dispose = undefined; fallback.mockReset();});
 const draft: DerivedResearchViewDraft = {projectId: "p", viewKind: "taxonomy", title: "Compare", scopeNote: "Selected", inputs: [{objectKind: "matrix_cell", objectId: "c", objectRevision: 1, selectionReason: "Chosen"}], items: [{id: "i", text: "Provisional", epistemicRole: "synthesis", evidenceAnchorIds: ["a"], hasConflict: true}], reviewState: "accepted", changeReason: "manual"};

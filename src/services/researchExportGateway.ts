@@ -1,4 +1,4 @@
-import {resolveResearchExportRuntimeGateway} from "@research-assistant/workbench-sdk/literature-runtime";
+import {resolveResearchExportPort} from "./literatureHostPorts";
 import {hasPlatformCapabilities} from "@research-assistant/workbench-sdk/environment";
 import type {ResearchExportGateway} from "../public/contracts/researchExportGateway";
 import {ResearchExportGatewayError} from "./researchExportTransport";
@@ -18,5 +18,5 @@ export function getResearchExportGateway(): ResearchExportGateway {
     const runtime = runtimeResearchExportGateway();
     if (runtime) return runtime;
   }
-  return resolveResearchExportRuntimeGateway(browserGateway);
+  return resolveResearchExportPort(browserGateway);
 }

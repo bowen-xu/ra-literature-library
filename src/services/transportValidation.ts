@@ -1,5 +1,5 @@
 import {decodeNalAnnotation, decodeNalQueryDefinitions} from "@research-assistant/core/nal";
-import type {NalGateway, NalQueryStore} from "@research-assistant/data/nal";
+import type {NalGateway, NalQueryStore} from "../public/contracts/nalGateway";
 
 export function literatureAttachmentBytes(value: ArrayBuffer | Uint8Array | readonly number[]): Uint8Array {
   if (value instanceof Uint8Array) return value;

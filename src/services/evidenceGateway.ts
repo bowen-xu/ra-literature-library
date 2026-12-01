@@ -1,5 +1,5 @@
 import {runtimeEvidenceGateway} from "./configureLiteratureServices";
-import {resolveEvidenceRuntimeGateway} from "@research-assistant/workbench-sdk/literature-runtime";
+import {resolveEvidencePort} from "./literatureHostPorts";
 import type { EvidenceGateway } from "../public/contracts/evidenceGateway";
 export type { EvidenceGateway } from "../public/contracts/evidenceGateway";
 import { getAppStorage } from "@research-assistant/workbench-sdk/storage";
@@ -83,5 +83,5 @@ const browserEvidenceGateway: EvidenceGateway = {
 };
 
 export function getEvidenceGateway(): EvidenceGateway {
-  return runtimeEvidenceGateway() ?? resolveEvidenceRuntimeGateway(browserEvidenceGateway);
+  return runtimeEvidenceGateway() ?? resolveEvidencePort(browserEvidenceGateway);
 }

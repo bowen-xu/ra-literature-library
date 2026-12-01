@@ -1,4 +1,4 @@
-import {resolveKnowledgeRuntimeGateway} from "@research-assistant/workbench-sdk/literature-runtime";
+import {resolveKnowledgePort} from "./literatureHostPorts";
 import type { ResearchKnowledgeGateway } from "../public/contracts/knowledgeGateway";
 export type { ConceptCaptureSourcePreview, ResearchKnowledgeGateway } from "../public/contracts/knowledgeGateway";
 
@@ -22,7 +22,7 @@ export function researchKnowledgeErrorMessage(reason: unknown): string {
 export function getResearchKnowledgeGateway(): ResearchKnowledgeGateway {
   const runtime = runtimeKnowledgeGateway();
   if (runtime) return runtime;
-  try {return resolveKnowledgeRuntimeGateway(browserKnowledgeGateway);}
+  try {return resolveKnowledgePort(browserKnowledgeGateway);}
   catch (reason) {
     if (runtimeLiteratureGateway() === undefined || !(reason instanceof Error)
       || !("code" in reason) || reason.code !== "literature_gateway_unavailable") throw reason;

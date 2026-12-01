@@ -1,12 +1,12 @@
 import {afterEach, expect, it, vi} from "vitest";
-import type {RuntimeLiteraturePort} from "@research-assistant/workbench-sdk/literature-runtime";
+import type {RuntimeLiteraturePort} from "./literatureRuntime";
 import type {EvidenceMatrix, EvidenceMatrixCell, EvidenceMatrixDraft, EvidenceMatrixCellDraft} from "@research-assistant/core/synthesis";
 import {configureLiteratureServices} from "./configureLiteratureServices";
 import {getEvidenceMatrixGateway} from "./evidenceMatrixGateway";
 import {getEvidenceGateway} from "./evidenceGateway";
 
 const fallback = vi.hoisted(() => vi.fn());
-vi.mock("@research-assistant/workbench-sdk/literature-runtime", () => ({resolveEvidenceMatrixRuntimeGateway: fallback, resolveEvidenceRuntimeGateway: fallback}));
+vi.mock("./literatureHostPorts", () => ({resolveEvidenceMatrixPort: fallback, resolveEvidencePort: fallback}));
 let dispose: (() => void) | undefined;
 afterEach(() => {dispose?.(); dispose = undefined; fallback.mockReset();});
 const matrix: EvidenceMatrix = {id: "m", projectId: "p", title: "Compare", paperIds: ["a", "b"], dimensions: [{id: "d", label: "Claim"}], revision: 1, createdAt: "before", updatedAt: "before"};
