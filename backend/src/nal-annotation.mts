@@ -40,7 +40,7 @@ export type NalAnnotationLinkPreparation =
 export function validateNalAnnotationRequest(request: NalAnnotationRequest): NalAnnotationError | null {
   if (!['concept', 'statement'].includes(request.targetKind)
     || request.targetId.trim().length === 0
-    || request.targetId.length > 200
+    || utf8Length(request.targetId) > 200
     || request.title.trim().length === 0
     || [...request.title].length > 300) return 'invalidRequest';
   return null;
@@ -57,7 +57,7 @@ export function planNalAnnotation(request: NalAnnotationRequest, snapshot: NalAn
 }
 
 export function validateNalAnnotationLinkId(annotation: NalAnnotation): NalAnnotationBeforeLoadRejection | null {
-  return annotation.id.trim().length === 0 || annotation.id.length > 200 ? 'invalidAnnotationId' : null;
+  return annotation.id.trim().length === 0 || utf8Length(annotation.id) > 200 ? 'invalidAnnotationId' : null;
 }
 
 export function prepareNalAnnotationLink(annotation: NalAnnotation, annotations: readonly NalAnnotation[]): NalAnnotationLinkPreparation {
@@ -82,3 +82,5 @@ function sameAnnotation(left: NalAnnotation, right: NalAnnotation): boolean {
   return left.id === right.id && left.targetKind === right.targetKind
     && left.targetId === right.targetId && left.notePageId === right.notePageId;
 }
+
+function utf8Length(value: string): number {return new TextEncoder().encode(value).byteLength;}

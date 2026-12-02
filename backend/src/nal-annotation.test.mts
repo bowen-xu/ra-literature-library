@@ -19,6 +19,8 @@ test('NAL annotation validates target kind, identity bytes, title and scalar len
   assert.equal(validateNalAnnotationRequest({targetKind: 'concept', targetId: ' ', title: 'title'}), 'invalidRequest');
   assert.equal(validateNalAnnotationRequest({targetKind: 'concept', targetId: 'id', title: ' \u0000 '}), null);
   assert.equal(validateNalAnnotationRequest({targetKind: 'concept', targetId: 'id', title: 'x'.repeat(301)}), 'invalidRequest');
+  assert.equal(validateNalAnnotationRequest({targetKind: 'concept', targetId: '概'.repeat(66), title: 'title'}), null);
+  assert.equal(validateNalAnnotationRequest({targetKind: 'concept', targetId: '概'.repeat(67), title: 'title'}), 'invalidRequest');
 });
 
 test('NAL annotation reuses first matching identity and preserves raw create title', () => {

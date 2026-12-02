@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {decodePayload, encodePayload} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/paper-context-wire/codec.js';
 import {IndexDecisionV1Serde, IndexInputV1Serde} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/semantic-index/rules.js';
+import {ContextMetadataInputV1Serde} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/context-metadata.js';
+import {decodePayload, encodePayload} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/paper-context-wire/codec.js';
 import {dispatchCatalog} from './catalog-dispatch.mts';
 
 test('catalog dispatcher routes migrated operations and echoes the input', () => {
@@ -17,8 +18,8 @@ test('catalog dispatcher rejects unknown and not-yet-migrated operations explici
   assert.equal(prepared.operation, 'prepareMetadata'); assert.equal((prepared.result as any).kind, 'confirm');
   const reading = dispatchCatalog({operation: 'prepareReadingUnit', input: {kind: 'list', projectId: null, paperId: 'paper'}});
   assert.equal(reading.operation, 'prepareReadingUnit'); assert.deepEqual(reading.result, {status: 'ready', plan: {kind: 'list', projectId: null, paperId: 'paper'}});
-  const context = dispatchCatalog({operation: 'projectContextMetadata', input: {paperId: 'paper', base: null, creators: [], identifiers: []}});
-  assert.equal(context.operation, 'projectContextMetadata'); assert.deepEqual(context.result, {status: 'projected', bodyJson: '{"creators":[],"identifiers":[]}'});
+  const context = dispatchCatalog({operation: 'projectContextMetadata', input: {cborBase64: encodePayload({paperId: 'paper', base: null, creators: [], identifiers: []}, ContextMetadataInputV1Serde)}});
+  assert.equal(context.operation, 'projectContextMetadata'); assert.deepEqual((context.result as any).decision, {status: 'projected', bodyJson: '{"creators":[],"identifiers":[]}'});
   const derived = dispatchCatalog({operation: 'decideDerivedView', input: {kind: 'provenance', current: 'ai_suggestion', review: 'accepted'}});
   assert.equal(derived.operation, 'decideDerivedView'); assert.deepEqual(derived.result, {kind: 'provenance', value: 'ai_accepted_after_edit'});
   const semantic = dispatchCatalog({operation: 'prepareSemanticIndex', input: {stage: 'activate', status: 'building', pending: 0n}});

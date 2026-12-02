@@ -19,5 +19,5 @@ test('structured validation returns canonical payload and target mismatch', () =
 test('structured validation preserves quote membership errors', () => {
   const result = validateStructured({target: 'overview', candidateJson: JSON.stringify({...overview, fields: [{...overview.fields[0], statements: [{...overview.fields[0]!.statements[0], evidenceQuotes: [{evidenceItemId: 'ev', quote: 'Absent'}]}]}, ...overview.fields.slice(1)]}), evidence});
   assert.equal(result.status, 'rejected');
-  if (result.status === 'rejected') assert.match(result.error.message, /不是来源/);
+  if (result.status === 'rejected') assert.ok(result.error.kind === 'invalidInput' && /不是来源 ev /u.test(result.error.detail), JSON.stringify(result.error));
 });

@@ -190,7 +190,9 @@ function latestFieldEditor(candidate: AiCandidate, fieldKind: string): 'ai_uncha
   let previousHash: string | undefined;
   let editor: 'ai_unchanged' | 'human_edited' = 'ai_unchanged';
   for (const revision of candidate.revisions) {
-    const fields = revision.payload.kind === 'paper_overview_unit_v1' ? revision.payload.fields : [];
+    // Stored history is opaque JSON; a revision without fields is a domain rejection.
+    const payload = revision.payload as typeof revision.payload | null;
+    const fields = payload?.kind === 'paper_overview_unit_v1' ? payload.fields : [];
     const field = fields.find(value => value.field === fieldKind);
     if (field === undefined) return invalid('候选修订缺少结构化字段');
     const currentHash = confirmationFieldHash(field);

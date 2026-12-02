@@ -16,7 +16,7 @@ test('semantic-index lifecycle and reconciliation preserve original rejection an
   assert.deepEqual(decideSemanticIndex({stage: 'activate', status: 'building', pending: 0n}), {kind: 'flag', value: true});
   assert.deepEqual(decideSemanticIndex({stage: 'space', exists: false}), {kind: 'rejected', message: '找不到 embedding space'});
   assert.deepEqual(decideSemanticIndex({stage: 'reconcileRecord', record: {inputSha256: 'a', status: 'ready'}, stored: null}), {kind: 'reconcile', action: {kind: 'missing', count_repaired: true}});
-  assert.deepEqual(decideSemanticIndex({stage: 'reconcileRecord', record: {inputSha256: 'a', status: 'running'}, stored: {inputSha256: 'a', dataset_version: 3n, vector_norm_bits: 7}}), {kind: 'reconcile', action: {kind: 'complete', dataset_version: 3n, vector_norm_bits: 7}});
+  assert.deepEqual(decideSemanticIndex({stage: 'reconcileRecord', record: {inputSha256: 'a', status: 'running'}, stored: {inputSha256: 'a', datasetVersion: 3n, vectorNormBits: 7}}), {kind: 'reconcile', action: {kind: 'complete', dataset_version: 3n, vector_norm_bits: 7}});
 });
 
 test('semantic-index wire rule decodes the CBOR request and returns a matching decision', () => {

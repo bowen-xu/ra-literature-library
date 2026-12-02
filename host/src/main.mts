@@ -25,13 +25,18 @@ export async function run(root = process.env.RESEARCH_ASSISTANT_PLUGIN_HOST_ROOT
     catalog,
   };
   const lines = createInterface({input: stdin, crlfDelay: Infinity});
-  for await (const line of lines) {
-    if (line.length === 0) throw new Error('literature_host_protocol_invalid');
-    const request = decodeRequest(new TextEncoder().encode(line));
-    const response = await host.handle(request, handlers);
-    stdout.write(`${new TextDecoder().decode(encodeResponse(response))}\n`);
-    if (response.body.kind === 'shutdownComplete') {lines.close(); break;}
-  }
+  // Leaving the loop does not close readline. A failed request must release
+  // stdin so this process exits and Core observes the failure at once instead
+  // of waiting out its request deadline on a host that will never answer.
+  try {
+    for await (const line of lines) {
+      if (line.length === 0) throw new Error('literature_host_protocol_invalid');
+      const request = decodeRequest(new TextEncoder().encode(line));
+      const response = await host.handle(request, handlers);
+      stdout.write(`${new TextDecoder().decode(encodeResponse(response))}\n`);
+      if (response.body.kind === 'shutdownComplete') break;
+    }
+  } finally {lines.close();}
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {

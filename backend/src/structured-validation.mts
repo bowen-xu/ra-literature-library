@@ -1,45 +1,39 @@
 /** Structured candidate validation migrated from native structured_validation.rs. */
 
-import {decodeAiCandidatePayload} from '@research-assistant/core/ai';
+import {AiSchemaError, decodeAiCandidatePayload} from '@research-assistant/core/ai';
+import type {CandidateValidationError, EvidenceQuote} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/candidate-contracts.js';
+import type {StructuredValidationInputV1, StructuredValidationOutcomeV1} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/structured-validation.js';
 
-export interface StructuredEvidenceQuote {readonly citationKey: string; readonly quoteExact: string}
-export interface StructuredValidationInput {readonly target: 'portrait' | 'overview'; readonly candidateJson: string; readonly evidence: readonly StructuredEvidenceQuote[]}
-export type StructuredValidationOutcome =
-  | {readonly status: 'validated'; readonly input: StructuredValidationInput; readonly canonicalJson: string}
-  | {readonly status: 'rejected'; readonly input: StructuredValidationInput; readonly error: {readonly code: 'invalid_input'; readonly message: string}};
+const invalidInput = (detail: string): CandidateValidationError => ({kind: 'invalidInput', detail});
+const invalidAt = (path: string, message: string): CandidateValidationError => ({kind: 'validation', detail: {path, message}});
+const rows = (value: unknown): readonly Record<string, unknown>[] => Array.isArray(value) ? value as readonly Record<string, unknown>[] : [];
 
-function error(message: string): {readonly code: 'invalid_input'; readonly message: string} {return {code: 'invalid_input', message};}
-function validateQuotes(payload: unknown, evidence: readonly StructuredEvidenceQuote[]): string | null {
-  const sources = new Map(evidence.map(item => [item.citationKey, item.quoteExact]));
-  const row = payload as Record<string, unknown>;
-  const fields = Array.isArray(row.fields) ? row.fields : [];
-  for (const field of fields) {
-    if (field === null || typeof field !== 'object' || Array.isArray(field)) continue;
-    const statements: readonly unknown[] = Array.isArray((field as Record<string, unknown>).statements) ? (field as Record<string, unknown>).statements as readonly unknown[] : [];
-    for (const statement of statements) {
-      if (statement === null || typeof statement !== 'object' || Array.isArray(statement)) continue;
-      const value = statement as Record<string, unknown>, id = typeof value.id === 'string' ? value.id : '';
-      const quotes = Array.isArray(value.evidenceQuotes) ? value.evidenceQuotes : [];
-      for (const quote of quotes) {
-        if (quote === null || typeof quote !== 'object' || Array.isArray(quote)) return `结构化陈述 ${id} 的摘录不是来源中的连续原文`;
-        const source = quote as Record<string, unknown>, key = typeof source.evidenceItemId === 'string' ? source.evidenceItemId : '', text = typeof source.quote === 'string' ? source.quote : '';
-        if (!sources.has(key) || !(sources.get(key) ?? '').includes(text)) return `结构化陈述 ${id} 的摘录不是来源 ${key} 中的连续原文`;
-      }
-    }
-  }
+/** Any evidence item with the cited key may hold the literal quote. */
+function quoted(evidence: readonly EvidenceQuote[], source: Record<string, unknown>): boolean {
+  return evidence.some(item => item.citationKey === source.evidenceItemId && typeof source.quote === 'string' && item.quoteExact.includes(source.quote));
+}
+function validateQuotes(payload: {readonly kind: string}, evidence: readonly EvidenceQuote[]): CandidateValidationError | null {
+  const value = payload as unknown as Record<string, unknown>;
+  if (payload.kind === 'paper_portrait_v1') for (const [claimIndex, claim] of rows(value.claims).entries()) for (const [index, source] of rows(claim.evidence).entries())
+    if (!quoted(evidence, source)) return invalidAt(`$.claims[${claimIndex}].evidence[${index}].quote`, '引文不是对应证据原文的逐字连续子串，请重新读取对应证据后复制');
+  if (payload.kind === 'paper_overview_unit_v1') for (const field of rows(value.fields)) for (const statement of rows(field.statements)) for (const source of rows(statement.evidenceQuotes))
+    if (!quoted(evidence, source)) return invalidInput(`结构化陈述 ${String(statement.id)} 的摘录不是来源 ${String(source.evidenceItemId)} 中的连续原文`);
   return null;
 }
+/** Portrait diagnostics locate a field; the other kinds report one message. */
+function decodeError(value: unknown, cause: AiSchemaError): CandidateValidationError {
+  const kind = value !== null && typeof value === 'object' && 'kind' in value ? value.kind : undefined;
+  return kind === 'paper_portrait_v1' ? invalidAt(cause.path, cause.message) : invalidInput(cause.message);
+}
 
-export function validateStructured(input: StructuredValidationInput): StructuredValidationOutcome {
-  try {
-    const value: unknown = JSON.parse(input.candidateJson);
-    const payload = decodeAiCandidatePayload(value, {allowedEvidenceItemIds: new Set(input.evidence.map(item => item.citationKey))});
-    const expected = input.target === 'portrait' ? 'paper_portrait_v1' : 'paper_overview_unit_v1';
-    if (payload.kind !== expected) return {status: 'rejected', input, error: error('内容类型与目标资源不匹配')};
-    const quoteError = validateQuotes(value, input.evidence);
-    if (quoteError !== null) return {status: 'rejected', input, error: error(quoteError)};
-    return {status: 'validated', input, canonicalJson: JSON.stringify(payload)};
-  } catch (cause) {
-    return {status: 'rejected', input, error: error(cause instanceof Error ? cause.message : '结构化内容无效')};
-  }
+/** Core submits serialized JSON; unreadable text is a protocol failure. */
+export function validateStructured(input: StructuredValidationInputV1): StructuredValidationOutcomeV1 {
+  const value: unknown = JSON.parse(input.candidateJson);
+  const rejected = (error: CandidateValidationError): StructuredValidationOutcomeV1 => ({status: 'rejected', input, error});
+  let payload;
+  try {payload = decodeAiCandidatePayload(value, {allowedEvidenceItemIds: new Set(input.evidence.map(item => item.citationKey))});}
+  catch (cause) {if (!(cause instanceof AiSchemaError)) throw cause; return rejected(decodeError(value, cause));}
+  if (payload.kind !== (input.target === 'portrait' ? 'paper_portrait_v1' : 'paper_overview_unit_v1')) return rejected(invalidAt('$.kind', '内容类型与目标资源不匹配'));
+  const quoteError = validateQuotes(payload, input.evidence);
+  return quoteError === null ? {status: 'validated', input, canonicalJson: JSON.stringify(payload)} : rejected(quoteError);
 }

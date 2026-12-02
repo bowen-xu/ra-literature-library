@@ -1,30 +1,27 @@
-export interface LexicalHit {conceptId: string; rank: number}
-export interface VectorObservation {conceptId: string; valid: boolean; distanceBits: number; subjectRevision: number}
-export interface CandidateRank {conceptId: string; lexicalRank: number | null; vectorRank: number | null; vectorDistanceBits: number | null; vectorRevision: number | null}
-export interface ConceptIdentity {revision: number; label: string; preferredTerm: string}
-export interface ConceptRetrievalSeed {
-  conceptId: string; conceptRevision: number; label: string; preferredTerm: string; matchedBy: string[];
-  lexicalRank: number | null; vectorRank: number | null; vectorDistance: number | null; rrfScore: number;
-}
+/** Original RRF fusion, revision filtering, tie order and eight-seed limit. */
+import type {CandidateRankV1, ConceptIdentityV1, ConceptRetrievalSeed, LexicalHitV1, VectorObservationV1} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/concept-retrieval.js';
+import {compareUnicode} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/rust-values.js';
 
-function empty(conceptId: string): CandidateRank { return {conceptId, lexicalRank: null, vectorRank: null, vectorDistanceBits: null, vectorRevision: null}; }
-function rrf(rank: number): number { return 1 / (60 + rank); }
+type Rank = {-readonly [K in keyof CandidateRankV1]: CandidateRankV1[K]};
+function empty(conceptId: string): Rank {return {conceptId, lexicalRank: null, vectorRank: null, vectorDistanceBits: null, vectorRevision: null};}
+function rrf(rank: bigint): number {return 1 / (60 + Number(rank));}
+export function lexicalHits(ids: readonly string[]): LexicalHitV1[] {return ids.map((conceptId, index) => ({conceptId, rank: BigInt(index + 1)}));}
 function f32(bits: number): number {
   const buffer = new ArrayBuffer(4); new DataView(buffer).setUint32(0, bits >>> 0, false); return new DataView(buffer).getFloat32(0, false);
 }
 
-export function rankCandidates(lexicalHits: readonly LexicalHit[], vectorHits: readonly VectorObservation[]): CandidateRank[] {
-  const ranks = new Map<string, CandidateRank>();
-  for (const hit of lexicalHits) (ranks.get(hit.conceptId) ?? (ranks.set(hit.conceptId, empty(hit.conceptId)), ranks.get(hit.conceptId)!)).lexicalRank = hit.rank;
-  for (const [index, hit] of vectorHits.entries()) {
+export function rankCandidates(lexical: readonly LexicalHitV1[], vector: readonly VectorObservationV1[]): CandidateRankV1[] {
+  const ranks = new Map<string, Rank>();
+  const entry = (conceptId: string): Rank => {let rank = ranks.get(conceptId); if (rank === undefined) {rank = empty(conceptId); ranks.set(conceptId, rank);} return rank;};
+  for (const hit of lexical) entry(hit.conceptId).lexicalRank = hit.rank;
+  for (const [index, hit] of vector.entries()) {
     if (!hit.valid) continue;
-    const state = ranks.get(hit.conceptId) ?? (ranks.set(hit.conceptId, empty(hit.conceptId)), ranks.get(hit.conceptId)!);
-    state.vectorRank = index + 1; state.vectorDistanceBits = hit.distanceBits; state.vectorRevision = hit.subjectRevision;
+    Object.assign(entry(hit.conceptId), {vectorRank: BigInt(index + 1), vectorDistanceBits: hit.distanceBits, vectorRevision: hit.subjectRevision});
   }
-  return [...ranks.values()].sort((left, right) => left.conceptId.localeCompare(right.conceptId));
+  return [...ranks.values()].sort((left, right) => compareUnicode(left.conceptId, right.conceptId));
 }
 
-export function projectSeed(rank: CandidateRank, identity: ConceptIdentity | null): ConceptRetrievalSeed | null {
+export function projectSeed(rank: CandidateRankV1, identity: ConceptIdentityV1 | null): ConceptRetrievalSeed | null {
   if (identity === null) return null;
   if (rank.vectorRank !== null && rank.vectorRevision !== identity.revision && rank.lexicalRank === null) return null;
   const vectorCurrent = rank.vectorRank !== null && rank.vectorRevision === identity.revision;
@@ -36,5 +33,5 @@ export function projectSeed(rank: CandidateRank, identity: ConceptIdentity | nul
 }
 
 export function selectSeeds(seeds: readonly ConceptRetrievalSeed[]): ConceptRetrievalSeed[] {
-  return [...seeds].sort((left, right) => right.rrfScore - left.rrfScore || left.conceptId.localeCompare(right.conceptId)).slice(0, 8);
+  return [...seeds].sort((left, right) => right.rrfScore - left.rrfScore || compareUnicode(left.conceptId, right.conceptId)).slice(0, 8);
 }

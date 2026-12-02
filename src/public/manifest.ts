@@ -4,6 +4,8 @@ import type {BuiltinPluginManifest} from "@research-assistant/workbench-sdk";
 export const literatureLibraryManifest = {
   id: "literature_library",
   apiVersion: 1,
+  displayName: "文献管理",
+  description: "整理文献、阅读 PDF，管理来源与研究证据。",
   dependencies: { required: [], optional: [] },
   provides: [{ id: "literature.catalog", version: 1 }, { id: "literature.citations", version: 1 }],
   consumes: {

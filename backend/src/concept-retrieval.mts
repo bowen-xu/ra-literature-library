@@ -1,14 +1,13 @@
-import type {ConceptRetrievalSeed} from './concept-retrieval-ranking.mts';
+/** Original retrieval query and source policies, independent of storage and providers. */
+import type {ConceptRetrievalEdge, ConceptRetrievalPreviewDraft, ConceptRetrievalSeed, ConceptRetrievalSource} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/concept-retrieval.js';
+import {encodeJsonValue} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/json-wire.js';
+import {compareUnicode, rustTrim, utf8Length} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/rust-values.js';
 export const SOURCE_LIMIT = 12;
-
-export interface ConceptRetrievalEdge {relationAssertionId: string; relationRevision: number; subjectConceptId: string; subjectLabel: string; predicateKind: string; objectConceptId: string; objectLabel: string; hop: number}
-export interface ConceptRetrievalSource {anchorId: string; conceptId: string; conceptLabel: string; paperId: string; paperTitle: string; sourceKind: string; sourceSubjectId: string; sourceSubjectRevision: number; pageIndex: number; pageLabel: string; quoteExact: string; contextText: string; selected: boolean; omissionReason: string | null}
-export interface ConceptRetrievalDraft {clientRequestId: string; query: string; paperId: string | null}
 
 export function selectSources(seedIds: readonly string[], sources: readonly ConceptRetrievalSource[]): ConceptRetrievalSource[] {
   const priority = new Map(seedIds.map((id, index) => [id, index]));
-  const ordered = sources.map(source => ({...source})).sort((left, right) => (priority.get(left.conceptId) ?? Number.MAX_SAFE_INTEGER) - (priority.get(right.conceptId) ?? Number.MAX_SAFE_INTEGER)
-    || left.sourceKind.localeCompare(right.sourceKind) || left.paperId.localeCompare(right.paperId) || left.anchorId.localeCompare(right.anchorId));
+  const ordered = sources.map((source): {-readonly [K in keyof ConceptRetrievalSource]: ConceptRetrievalSource[K]} => ({...source})).sort((left, right) => (priority.get(left.conceptId) ?? Number.MAX_SAFE_INTEGER) - (priority.get(right.conceptId) ?? Number.MAX_SAFE_INTEGER)
+    || compareUnicode(left.sourceKind, right.sourceKind) || compareUnicode(left.paperId, right.paperId) || compareUnicode(left.anchorId, right.anchorId));
   const selectedAnchors = new Set<string>(); let selectedCount = 0;
   for (const source of ordered) {
     if (selectedAnchors.has(source.anchorId)) source.omissionReason = 'duplicate_anchor';
@@ -24,23 +23,27 @@ export function renderContext(seeds: readonly ConceptRetrievalSeed[], edges: rea
   for (const edge of edges) text += `关系：${edge.subjectLabel} --${edge.predicateKind}--> ${edge.objectLabel}\n`;
   let index = 0;
   for (const source of sources.filter(source => source.selected)) {
-    index++; text += `[CN-S${index}] 论文：${source.paperTitle}；概念：${source.conceptLabel}；页码：${source.pageIndex + 1}；来源类型：${source.sourceKind}\n${source.contextText}\n原文：${source.quoteExact}\n`;
+    index++; text += `[CN-S${index}] 论文：${source.paperTitle}；概念：${source.conceptLabel}；页码：${source.pageIndex + 1n}；来源类型：${source.sourceKind}\n${source.contextText}\n原文：${source.quoteExact}\n`;
   }
   return text;
 }
 
-export function externalPaperCount(sources: readonly ConceptRetrievalSource[], currentPaperId: string | null): number {
-  return new Set(sources.filter(source => source.selected && source.paperId !== currentPaperId).map(source => source.paperId)).size;
+export function externalPaperCount(sources: readonly ConceptRetrievalSource[], currentPaperId: string | null): bigint {
+  return BigInt(new Set(sources.filter(source => source.selected && source.paperId !== currentPaperId).map(source => source.paperId)).size);
 }
 
 export function ftsQuery(query: string): string {
-  return query.split(/[^\p{L}\p{N}_]+/u).filter(Boolean).slice(0, 12).map(token => `"${[...token].slice(0, 80).join('').replaceAll('"', '""')}"`).join(' OR ');
+  return query.split(/[^\p{Alphabetic}\p{N}_]+/u).filter(Boolean).slice(0, 12).map(token => `"${[...token].slice(0, 80).join('').replaceAll('"', '""')}"`).join(' OR ');
 }
 
-export function validateDraft(draft: ConceptRetrievalDraft): void {
-  if (draft.clientRequestId.trim() === '' || draft.clientRequestId.length > 160 || draft.query.trim() === '' || draft.query.length > 8000 || draft.paperId?.trim() === '') throw new Error('概念网络检索问题或范围无效');
+export function validDraft(draft: ConceptRetrievalPreviewDraft): boolean {
+  return rustTrim(draft.clientRequestId) !== '' && utf8Length(draft.clientRequestId) <= 160 && rustTrim(draft.query) !== '' && utf8Length(draft.query) <= 8_000
+    && (draft.paperId === null || rustTrim(draft.paperId) !== '');
 }
 
-export function definitionContext(statement: string, scope: string): string { return scope.trim() === '' ? statement : `${statement}\n范围：${scope}`; }
-export function termUsageContext(usage: string, term: string): string { return usage.trim() === '' ? `术语：${term}` : `术语：${term}\n本文用法：${usage}`; }
-export function configuration(semanticStatus: string): string { return JSON.stringify({version: 'concept-retrieval-v1', semanticStatus, rrfK: 60, lexicalLimit: 24, seedLimit: 8, edgeLimit: 16, sourceLimit: 12}); }
+export function definitionContext(statement: string, scope: string): string { return rustTrim(scope) === '' ? statement : `${statement}\n范围：${scope}`; }
+export function termUsageContext(usage: string, term: string): string { return rustTrim(usage) === '' ? `术语：${term}` : `术语：${term}\n本文用法：${usage}`; }
+/** A number is the original JSON float and a bigint the original integer. */
+export function configuration(semanticStatus: string): string {
+  return new TextDecoder().decode(encodeJsonValue({version: 'concept-retrieval-v1', semanticStatus, rrfK: 60, lexicalLimit: 24n, seedLimit: 8n, edgeLimit: 16n, sourceLimit: BigInt(SOURCE_LIMIT)}, {sortKeys: true}));
+}

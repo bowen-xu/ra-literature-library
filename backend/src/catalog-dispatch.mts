@@ -6,14 +6,20 @@ import {decideEvidenceMatrix, type MatrixValidationInput} from './evidence-matri
 import {decideEvidenceWrite, type EvidenceWriteInput} from './evidence-write.mts';
 import {prepareBibtex} from './import-jobs.mts';
 import {prepareLifecycle, type LifecycleRequest} from './literature-lifecycle.mts';
-import {prepareNalAnnotationLink, planNalAnnotation, type NalAnnotationRequest, type NalAnnotationSnapshot, type NalAnnotation} from './nal-annotation.mts';
-import {prepareNalQuerySave, projectNalQueryRow, validateNalQueryContent, type NalContent} from './nal-query.mts';
-import {prepareReferenceRecord, type ReferenceRecordDraft} from './reference-records.mts';
+import type {NalAnnotationRequest} from './nal-annotation.mts';
+import {prepareNalAnnotation, validateNalAnnotation} from './nal-annotation-prepare.mts';
+import type {NalAnnotationPrepareInput} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/src/nal-annotation-prepare.js';
+import {prepareNalQuerySave, projectNalQueryRow} from './nal-query.mts';
+import type {SavePlan, StoredRow} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/src/nal-query.js';
+import {prepareReferenceRecord} from './reference-records.mts';
+import type {ReferenceRecordPrepareInputV1} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/src/reference-records.js';
 import {prepareTrashCleanup} from './trash-cleanup.mts';
-import {prepareConceptRetrieval, type ConceptRetrievalInput} from './concept-retrieval-prepare.mts';
+import {prepareConceptRetrievalWire} from './concept-retrieval-prepare.mts';
+import type {ConceptRetrievalWireInputV1} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/src/concept-retrieval.js';
 import {prepareMetadata} from './metadata.mts';
 import {prepareReadingUnit, type ReadingUnitRequest} from './reading-units.mts';
-import {projectContextMetadata, type ContextMetadataInput} from './context-metadata.mts';
+import {projectContextMetadataWire} from './context-metadata.mts';
+import type {ContextMetadataRequestV1} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/src/context-metadata.js';
 import {decideDerivedView, type DerivedViewInput} from './derived-view.mts';
 import {decideSemanticIndex, decideSemanticIndexWire, type SemanticIndexInput} from './semantic-index.mts';
 import {finishDuplicateDecision, prepareDuplicateDecision, prepareDuplicateMerge, type DuplicateDecisionRequest, type FinishDuplicateDecisionInput, type MergePrepareInput} from './duplicate-decisions.mts';
@@ -24,7 +30,8 @@ import {projectReadingHistory, type ReadingHistoryInput} from './reading-history
 import {prepareConcept, type ConceptRequest} from './concepts.mts';
 import {projectAnalysisHistory, projectAnalysisHistoryWire, type AnalysisHistoryInput} from './analysis-history.mts';
 import type {HistoryWireInputV1} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/analysis-history.js';
-import {validateStructured, type StructuredValidationInput} from './structured-validation.mts';
+import {validateStructured} from './structured-validation.mts';
+import type {StructuredValidationInputV1} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/src/structured-validation.js';
 import {validateEditableTemplate, type EditableTemplateInput} from './editable-template.mts';
 import {selectUnreviewedFields} from './review-selection.mts';
 import {planBibliographyCandidates, planCatalogQuery, projectCatalog, searchBibliography, selectCatalogIds, prepareCatalogSave, type BibliographyCandidatesInput, type BibliographySearchInput, type CatalogProjectionInput, type CatalogRequest, type CatalogSaveInput, type CatalogSelectionRows} from './catalog.mts';
@@ -77,16 +84,16 @@ export function dispatchCatalog(request: CatalogDispatchRequest): CatalogDispatc
     case 'prepareTrashCleanup': result = prepareTrashCleanup(); break;
     case 'validateEvidenceWrite': result = decideEvidenceWrite(request.input as EvidenceWriteInput); break;
     case 'validateEvidenceMatrix': result = decideEvidenceMatrix(request.input as MatrixValidationInput); break;
-    case 'prepareReferenceRecord': result = prepareReferenceRecord(request.input as ReferenceRecordDraft); break;
+    case 'prepareReferenceRecord': result = prepareReferenceRecord((request.input as ReferenceRecordPrepareInputV1).draft); break;
     case 'prepareBibtex': result = prepareBibtex(request.input as {readonly inputs: readonly any[]}); break;
-    case 'prepareNalQuerySave': result = prepareNalQuerySave(request.input as NalContent); break;
-    case 'readNalQueries': result = projectNalQueryRow(request.input as {revision: number; definitionsJson: string; cacheJson: string | null; legacyImported: boolean}); break;
-    case 'validateNalAnnotation': result = {kind: (validateNalAnnotationRequest(request.input as NalAnnotationRequest) === null ? 'valid' : 'invalidRequest')}; break;
-    case 'prepareNalAnnotation': {const input = request.input as {request: NalAnnotationRequest; snapshot: NalAnnotationSnapshot}; result = planNalAnnotation(input.request, input.snapshot); break;}
-    case 'prepareConceptRetrieval': result = prepareConceptRetrieval(request.input as ConceptRetrievalInput); break;
+    case 'prepareNalQuerySave': result = prepareNalQuerySave(request.input as SavePlan); break;
+    case 'readNalQueries': result = projectNalQueryRow(request.input as StoredRow); break;
+    case 'validateNalAnnotation': result = validateNalAnnotation(request.input as NalAnnotationRequest); break;
+    case 'prepareNalAnnotation': result = prepareNalAnnotation(request.input as NalAnnotationPrepareInput); break;
+    case 'prepareConceptRetrieval': result = prepareConceptRetrievalWire(request.input as ConceptRetrievalWireInputV1); break;
     case 'prepareMetadata': result = prepareMetadata(request.input); break;
     case 'prepareReadingUnit': result = prepareReadingUnit(request.input as ReadingUnitRequest); break;
-    case 'projectContextMetadata': result = projectContextMetadata(request.input as ContextMetadataInput); break;
+    case 'projectContextMetadata': result = projectContextMetadataWire(request.input as ContextMetadataRequestV1); break;
     case 'decideDerivedView': result = decideDerivedView(request.input as DerivedViewInput); break;
     case 'prepareSemanticIndex': {
       const input = request.input as SemanticIndexInput | {readonly cborBase64: string};
@@ -107,16 +114,11 @@ export function dispatchCatalog(request: CatalogDispatchRequest): CatalogDispatc
       result = 'cborBase64' in input ? projectAnalysisHistoryWire(input) : projectAnalysisHistory(input);
       break;
     }
-    case 'validateStructured': result = validateStructured(request.input as StructuredValidationInput); break;
+    case 'validateStructured': result = validateStructured(request.input as StructuredValidationInputV1); break;
     case 'selectUnreviewedFields': {const input = request.input as {readonly resourceId: string; readonly resourceRevision: number; readonly pendingFieldIds: readonly string[]; readonly protectedFieldIds: readonly string[]; readonly reviewedFieldIds: readonly string[]}; result = {input, selectedFieldIds: selectUnreviewedFields(input.pendingFieldIds, input.protectedFieldIds, input.reviewedFieldIds)}; break;}
     case 'validateEditableTemplate': result = {input: request.input, decision: validateEditableTemplate(request.input as EditableTemplateInput)}; break;
     case 'preparePaperContext': result = preparePaperContext(request.input as PaperContextInputV1); break;
     default: throw new Error(`literature_catalog_operation_unimplemented:${operation}`);
   }
   return {operation, input: structuredClone(request.input), result};
-}
-
-
-function validateNalAnnotationRequest(request: NalAnnotationRequest): 'invalidRequest' | null {
-  return request.targetKind === 'concept' || request.targetKind === 'statement' ? (request.targetId.trim() !== '' && request.title.trim() !== '' ? null : 'invalidRequest') : 'invalidRequest';
 }

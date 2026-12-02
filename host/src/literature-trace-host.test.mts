@@ -27,7 +27,7 @@ test('literature host rejects a different package identity', async () => {
 });
 
 test('literature host composes the file-backed catalog handler end to end', async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'literature-host-')), input = JSON.stringify({kind: 'trashMany', itemIds: ['b', 'a']}), requestId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const root = await mkdtemp(path.join(os.tmpdir(), 'literature-host-')), input = JSON.stringify({kind: 'prepareLiteratureLifecycle', request: {kind: 'trashMany', itemIds: ['b', 'a']}}), requestId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
   await writeFile(path.join(root, 'catalog-input.json'), input);
   const digest = createHash('sha256').update(input).digest('hex'), host = new LiteratureTraceHost(), runtime = new FileBackedCatalogRuntime(root), composed = {decideNoteTrace: handlers.decideNoteTrace, catalog: createFileBackedCatalogHandler(runtime)};
   await host.handle({...base, requestId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', body: {kind: 'initialize'}}, composed);

@@ -1,57 +1,73 @@
-export type NalRejection = 'too_large' | 'invalid_definition' | 'invalid_hierarchy' | 'missing_parent' | 'invalid_output_variables' | 'invalid_structure';
-export interface NalContent {definitions: NalDefinition[]; cache: unknown; legacyImported: boolean}
-export interface NalDefinition {id: string; name: string; parentId?: string | null; conditions: NalCondition[]; outputVariables?: string[] | null}
-export type NalCondition = {kind: 'statement'; subject: NalPattern; predicate: NalPattern} | {kind: 'group'; children: NalCondition[]};
-export type NalPattern = {kind: 'concept' | 'paper' | 'variable'; id?: string; name?: string} | {kind: 'product' | 'conjunction' | 'disjunction'; terms: NalPattern[]} | {kind: 'statement'; subject: NalPattern; predicate: NalPattern};
-export interface NalSavePlan {definitionsJson: string; cacheJson: string | null; legacyImported: boolean}
+/** Canonical NAL query collection decisions migrated from native/nal_query.rs.
+ * The SDK owns the recursive wire types and their structural codecs. */
+import {ContentSerde, savePlanDecodeContent, savePlanEncode, storedRowDecode} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/nal-query.js';
+import type {Condition, Content, Definition, GroupCondition, Pattern, PrepareOutcome, ProjectionOutcome, Rejection, SavePlan, StoredRow} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/nal-query.js';
+import {rustTrim, utf8Length} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/rust-values.js';
 
-const bytes = (value: string): number => new TextEncoder().encode(value).byteLength;
-function pattern(value: unknown, depth: number, budget: {value: number}): boolean {
+export type NalRejectionKind = Rejection['kind'];
+const rejected = (kind: NalRejectionKind): {readonly status: 'rejected'; readonly reason: Rejection} => ({status: 'rejected', reason: {kind}});
+const isGroup = (value: Condition): value is GroupCondition => 'children' in value;
+
+function validPattern(value: Pattern, depth: number, budget: {value: number}): boolean {
   if (depth > 12 || budget.value === 0) return false; budget.value--;
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
-  const row = value as Record<string, unknown>, kind = row.kind;
-  if (kind === 'concept' || kind === 'paper' || kind === 'variable') {const id = kind === 'variable' ? row.name : row.id; return typeof id === 'string' && id.trim() !== '' && bytes(id) <= 800;}
-  if (kind === 'product' || kind === 'conjunction' || kind === 'disjunction') return Array.isArray(row.terms) && row.terms.length >= 2 && row.terms.length <= 16 && row.terms.every(term => pattern(term, depth + 1, budget));
-  if (kind === 'statement') return pattern(row.subject, depth + 1, budget) && pattern(row.predicate, depth + 1, budget);
-  return false;
+  switch (value.kind) {
+    case 'concept': case 'paper': return validIdentity(value.id);
+    case 'variable': return validIdentity(value.name);
+    case 'product': case 'conjunction': case 'disjunction': return value.terms.length >= 2 && value.terms.length <= 16 && value.terms.every(term => validPattern(term, depth + 1, budget));
+    case 'statement': return validPattern(value.subject, depth + 1, budget) && validPattern(value.predicate, depth + 1, budget);
+  }
 }
-function variables(value: NalPattern, names: Set<string>): void {
-  if (value.kind === 'variable' && typeof value.name === 'string') names.add(value.name);
-  else if ('terms' in value) value.terms.forEach(term => variables(term, names));
+function validIdentity(value: string): boolean {return rustTrim(value) !== '' && utf8Length(value) <= 800;}
+function variables(value: Pattern, names: Set<string>): void {
+  if (value.kind === 'variable') names.add(value.name);
+  else if ('terms' in value) value.terms.forEach(term => {variables(term, names);});
   else if (value.kind === 'statement') {variables(value.subject, names); variables(value.predicate, names);}
 }
-function leaves(value: NalCondition): number { return value.kind === 'statement' ? 1 : value.children.reduce((sum, child) => sum + leaves(child), 0); }
-function conditionVariables(value: NalCondition, names: Set<string>): void { if (value.kind === 'statement') {variables(value.subject, names); variables(value.predicate, names);} else value.children.forEach(child => conditionVariables(child, names)); }
-function condition(value: unknown, depth: number, budget: {value: number}): value is NalCondition {
-  if (depth > 12 || budget.value === 0 || value === null || typeof value !== 'object' || Array.isArray(value)) return false; budget.value--;
-  const row = value as Record<string, unknown>;
-  if (row.kind === 'statement') return pattern(row.subject, 0, budget) && pattern(row.predicate, 0, budget);
-  return row.kind === 'group' && Array.isArray(row.children) && row.children.length >= 1 && row.children.length <= 16 && row.children.every(child => condition(child, depth + 1, budget));
+function validCondition(value: Condition, depth: number, budget: {value: number}): boolean {
+  if (depth > 12 || budget.value === 0) return false; budget.value--;
+  if (isGroup(value)) return value.children.length >= 1 && value.children.length <= 16 && value.children.every(child => validCondition(child, depth + 1, budget));
+  return validPattern(value.subject, 0, budget) && validPattern(value.predicate, 0, budget);
+}
+function leaves(value: Condition): number {return isGroup(value) ? value.children.reduce((sum, child) => sum + leaves(child), 0) : 1;}
+function leafCount(definition: Definition): number {return definition.conditions.reduce((sum, condition) => sum + leaves(condition), 0);}
+function conditionVariables(value: Condition, names: Set<string>): void {
+  if (isGroup(value)) value.children.forEach(child => {conditionVariables(child, names);});
+  else {variables(value.subject, names); variables(value.predicate, names);}
 }
 
-export function validateNalQueryContent(value: NalContent): NalRejection | null {
-  const serialized = JSON.stringify(value), definitions = value.definitions;
-  if (definitions.length > 100 || bytes(serialized) > 32 * 1024 * 1024) return 'too_large';
-  const ids = new Set<string>(), budget = {value: 16000};
+export function validateNalQueryContent(value: Content): NalRejectionKind | null {
+  const {definitions} = value, ids = new Set<string>(), budget = {value: 16_000};
+  if (definitions.length > 100 || ContentSerde.encode(value).byteLength > 32 * 1024 * 1024) return 'tooLarge';
   for (const definition of definitions) {
-    if (definition.id.trim() === '' || bytes(definition.id) > 800 || ids.has(definition.id) || definition.name.trim() === '' || [...definition.name].length > 200
-      || definition.conditions.length < 1 || definition.conditions.length > 16 || !definition.conditions.every(item => condition(item, 0, budget)) || definition.conditions.reduce((sum, item) => sum + leaves(item), 0) > 16) return 'invalid_definition';
+    if (rustTrim(definition.id) === '' || utf8Length(definition.id) > 800 || ids.has(definition.id) || rustTrim(definition.name) === '' || [...definition.name].length > 200
+      || definition.conditions.length < 1 || definition.conditions.length > 16 || !definition.conditions.every(condition => validCondition(condition, 0, budget)) || leafCount(definition) > 16) return 'invalidDefinition';
     ids.add(definition.id);
   }
   for (const definition of definitions) {
-    const seen = new Set<string>(), names = new Set<string>(); let count = 0; let current: NalDefinition | undefined = definition;
+    const seen = new Set<string>(), names = new Set<string>(); let count = 0, current: Definition | undefined = definition;
     while (current !== undefined) {
-      current.conditions.forEach(item => conditionVariables(item, names)); count += current.conditions.reduce((sum, item) => sum + leaves(item), 0);
-      if (seen.has(current.id) || seen.size >= 16 || count > 16) return 'invalid_hierarchy'; seen.add(current.id);
-      if (current.parentId === undefined || current.parentId === null) current = undefined;
-      else {current = definitions.find(item => item.id === current!.parentId); if (current === undefined) return 'missing_parent';}
+      current.conditions.forEach(condition => {conditionVariables(condition, names);}); count += leafCount(current);
+      if (seen.has(current.id) || seen.size >= 16 || count > 16) return 'invalidHierarchy'; seen.add(current.id);
+      const parentId: string | null = current.parentId; if (parentId === null) break;
+      current = definitions.find(item => item.id === parentId); if (current === undefined) return 'missingParent';
     }
     const outputs = definition.outputVariables;
-    if (outputs !== undefined && outputs !== null && (new Set(outputs).size !== outputs.length || outputs.some(name => !names.has(name)))) return 'invalid_output_variables';
+    if (outputs !== null && (new Set(outputs).size !== outputs.length || outputs.some(name => !names.has(name)))) return 'invalidOutputVariables';
   }
   return null;
 }
 
-export function rejectionMessage(reason: NalRejection): string { return ({too_large: '查询缓存过大', invalid_definition: '查询集合格式无效', invalid_hierarchy: '查询目录存在循环或超过 16 个条件', missing_parent: '上级查询已不存在', invalid_output_variables: '输出变量无效，请从语句中选择', invalid_structure: '关系数据结构无效'})[reason]; }
-export function prepareNalQuerySave(value: NalContent): NalSavePlan | {rejected: NalRejection} { const reason = validateNalQueryContent(value); if (reason !== null) return {rejected: reason}; return {definitionsJson: JSON.stringify(value.definitions), cacheJson: value.cache === null ? null : JSON.stringify(value.cache), legacyImported: value.legacyImported}; }
-export function projectNalQueryRow(row: {revision: number; definitionsJson: string; cacheJson: string | null; legacyImported: boolean}): {row: typeof row} | {rejected: 'invalid_structure'} { try {JSON.parse(row.definitionsJson); if (row.cacheJson !== null) JSON.parse(row.cacheJson); return {row};} catch {return {rejected: 'invalid_structure'};} }
+export function rejectionMessage(reason: NalRejectionKind): string {return ({tooLarge: '查询缓存过大', invalidDefinition: '查询集合格式无效', invalidHierarchy: '查询目录存在循环或超过 16 个条件', missingParent: '上级查询已不存在', invalidOutputVariables: '输出变量无效，请从语句中选择', invalidStructure: '关系数据结构无效'} as const)[reason];}
+
+/** Compute only validated bindings; the caller owns CAS and commit. */
+export function prepareNalQuerySave(bindings: SavePlan): PrepareOutcome {
+  let content: Content; try {content = savePlanDecodeContent(bindings);} catch {return rejected('invalidStructure');}
+  const reason = validateNalQueryContent(content); if (reason !== null) return rejected(reason);
+  return {status: 'planned', plan: savePlanEncode(content)};
+}
+
+/** Structural readback applies no save-time rules and returns the raw row. */
+export function projectNalQueryRow(row: StoredRow): ProjectionOutcome {
+  try {storedRowDecode(row);} catch {return rejected('invalidStructure');}
+  return {status: 'success', row};
+}

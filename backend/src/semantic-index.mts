@@ -6,7 +6,7 @@ import {IndexDecisionV1Serde, IndexInputV1Serde, type IndexDecisionV1, type Inde
 export interface SemanticIndexSpaceStatus {readonly failedCount: bigint; readonly staleCount: bigint}
 export interface EmbeddingJobSummary {readonly status: string; readonly [key: string]: unknown}
 export interface ReconciliationRecord {readonly inputSha256: string; readonly status: string; readonly [key: string]: unknown}
-export interface StoredIndexRow {readonly inputSha256: string; readonly dataset_version: bigint; readonly vector_norm_bits: number}
+export interface StoredIndexRow {readonly inputSha256: string; readonly datasetVersion: bigint; readonly vectorNormBits: number}
 export type SemanticIndexInput =
   | {readonly stage: 'status'; readonly spaces: readonly SemanticIndexSpaceStatus[]}
   | {readonly stage: 'retry'; readonly record_status: string; readonly latest: EmbeddingJobSummary | null}
@@ -46,7 +46,7 @@ export function decideSemanticIndex(input: SemanticIndexInput): SemanticIndexDec
       const stored = input.stored;
       if (stored !== null && stored.inputSha256 === input.record.inputSha256) return input.record.status === 'ready'
         ? {kind: 'reconcile', action: {kind: 'keep'}}
-        : {kind: 'reconcile', action: {kind: 'complete', dataset_version: stored.dataset_version, vector_norm_bits: stored.vector_norm_bits}};
+        : {kind: 'reconcile', action: {kind: 'complete', dataset_version: stored.datasetVersion, vector_norm_bits: stored.vectorNormBits}};
       if (stored !== null) return {kind: 'reconcile', action: {kind: 'replace'}};
       return {kind: 'reconcile', action: {kind: 'missing', count_repaired: markSemanticIndexStale(input.record.status)}};
     }

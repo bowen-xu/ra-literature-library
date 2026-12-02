@@ -1,25 +1,20 @@
 /** Reference validation and save-value preparation migrated from the native plugin. */
 
-export interface ReferenceMetadataField {readonly name: string; readonly value: string; readonly sourceKind: string; readonly confirmedByUser: boolean}
-export interface ReferenceRecordDraft {
-  readonly id: string | null; readonly citingPaperId: string; readonly sourceAnchorId: string; readonly rawText: string;
-  readonly fields: readonly ReferenceMetadataField[]; readonly parseState: string; readonly identityState: string;
-  readonly matchedItemId: string | null; readonly semanticState: string; readonly usageKind: string | null;
-  readonly usageSummary: string; readonly usageAnchorId: string | null; readonly expectedRevision: bigint | null;
-  readonly changeReason: string;
-}
-export interface ReferenceRecordPlan {
-  readonly draft: ReferenceRecordDraft; readonly rawText: string; readonly usageSummary: string;
-  readonly changeReason: string; readonly fieldsJson: string; readonly snapshotJson: string;
-}
+import {ReferenceMetadataFieldSerde, ReferenceRecordDraftSerde} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/reference-records.js';
+import type {ReferenceRecordDraft, ReferenceRecordPlanV1} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/reference-records.js';
+import {rustTrim} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/rust-values.js';
+import {defineSerde} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/serde.js';
+
+const FieldsSerde = defineSerde<ReferenceRecordDraft['fields']>({kind: 'array', item: {kind: 'ref', resolve: () => ReferenceMetadataFieldSerde.shape}});
 export type ReferenceRecordRejection = 'invalidFields' | 'invalidStates' | 'invalidMetadataFields' | 'fieldsEncoding' | 'snapshotEncoding';
+/** Source, usage and revision rejections belong to the later transaction. */
 export type ReferenceRecordPreparation =
-  | {readonly status: 'ready'; readonly plan: ReferenceRecordPlan}
+  | {readonly status: 'ready'; readonly plan: ReferenceRecordPlanV1}
   | {readonly status: 'rejected'; readonly reason: ReferenceRecordRejection};
 
 export function validateReferenceDraft(draft: ReferenceRecordDraft): ReferenceRecordRejection | null {
-  if (draft.rawText.trim().length === 0 || [...draft.rawText].length > 8_000
-    || draft.changeReason.trim().length === 0 || [...draft.changeReason].length > 120
+  if (rustTrim(draft.rawText).length === 0 || [...draft.rawText].length > 8_000
+    || rustTrim(draft.changeReason).length === 0 || [...draft.changeReason].length > 120
     || [...draft.usageSummary].length > 4_000) return 'invalidFields';
   const parseValid = ['unparsed', 'parsed', 'failed'].includes(draft.parseState);
   const identityValid = ['unverified', 'matched_existing', 'verified_external', 'ambiguous', 'not_found'].includes(draft.identityState);
@@ -27,7 +22,7 @@ export function validateReferenceDraft(draft: ReferenceRecordDraft): ReferenceRe
     ? draft.usageKind === null && draft.usageSummary.length === 0 && draft.usageAnchorId === null
     : draft.semanticState === 'reviewed'
       ? ['mentions', 'uses_method', 'supports', 'opposes', 'extends', 'background'].includes(draft.usageKind ?? '')
-        && draft.usageSummary.trim().length > 0 && draft.usageAnchorId !== null : false;
+        && rustTrim(draft.usageSummary).length > 0 && draft.usageAnchorId !== null : false;
   const identityTargetValid = (draft.identityState === 'matched_existing') === (draft.matchedItemId !== null);
   if (!parseValid || !identityValid || !semanticValid || !identityTargetValid) return 'invalidStates';
   const names = new Set<string>();
@@ -44,19 +39,10 @@ export function validateReferenceDraft(draft: ReferenceRecordDraft): ReferenceRe
 export function prepareReferenceRecord(draft: ReferenceRecordDraft): ReferenceRecordPreparation {
   const rejection = validateReferenceDraft(draft);
   if (rejection !== null) return {status: 'rejected', reason: rejection};
-  let fieldsJson: string, snapshotJson;
-  try {fieldsJson = JSON.stringify(draft.fields); if (fieldsJson === undefined) return {status: 'rejected', reason: 'fieldsEncoding'};}
-  catch {return {status: 'rejected', reason: 'fieldsEncoding'};}
-  try {snapshotJson = JSON.stringify(draft, (_key, value: unknown) => typeof value === 'bigint' ? Number(value) : value); if (snapshotJson === undefined) return {status: 'rejected', reason: 'snapshotEncoding'};}
-  catch {return {status: 'rejected', reason: 'snapshotEncoding'};}
-  return {status: 'ready', plan: {
-    draft,
-    rawText: draft.rawText.trim(),
-    usageSummary: draft.usageSummary.trim(),
-    changeReason: draft.changeReason.trim(),
-    fieldsJson,
-    snapshotJson,
-  }};
+  let fieldsJson: string, snapshotJson: string;
+  try {fieldsJson = new TextDecoder().decode(FieldsSerde.encode(draft.fields));} catch {return {status: 'rejected', reason: 'fieldsEncoding'};}
+  try {snapshotJson = new TextDecoder().decode(ReferenceRecordDraftSerde.encode(draft));} catch {return {status: 'rejected', reason: 'snapshotEncoding'};}
+  return {status: 'ready', plan: {draft, rawText: rustTrim(draft.rawText), usageSummary: rustTrim(draft.usageSummary), changeReason: rustTrim(draft.changeReason), fieldsJson, snapshotJson}};
 }
 
 export function referenceRecordRejectionMessage(reason: ReferenceRecordRejection): string {

@@ -8,4 +8,6 @@ export const literatureSortSetting: ConfigurationSetting<LiteratureSort> = {
     direction: {type: "string", enum: ["ascending", "descending"]},
   }},
 };
-export const literatureConfiguration = {owner: "literature_library", settings: [literatureSortSetting]} satisfies PluginConfigurationDeclaration;
+export const literatureConfiguration = {owner: "literature_library", settings: [literatureSortSetting],
+  legacyStorage: {sort: {application: "research-assistant:workspace.v1:library-sort"}},
+} satisfies PluginConfigurationDeclaration;

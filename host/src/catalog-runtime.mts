@@ -3,6 +3,8 @@
 import {createHash, randomUUID} from 'node:crypto';
 import {readFile, writeFile} from 'node:fs/promises';
 import path from 'node:path';
+import {CatalogInputSerde} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/catalog/input.js';
+import type {CatalogInput} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/catalog/input.js';
 import {CatalogOutputSerde} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/catalog/output.js';
 import type {CatalogOutput} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/catalog/output.js';
 import {dispatchCatalog} from '../../backend/src/catalog-dispatch.mts';
@@ -83,20 +85,36 @@ export class FileBackedCatalogRuntime {
   private readonly root: string;
   constructor(root: string) {this.root = root;}
 
-  async readJson<T>(input: SnapshotRef): Promise<T> {
+  private async readBytes(input: SnapshotRef): Promise<Uint8Array> {
     let bytes: Uint8Array;
     try {bytes = await readFile(this.safePath(input.relativeHandle));}
     catch (cause) {if (cause instanceof CatalogRuntimeError) throw cause; throw new CatalogRuntimeError('io', 'literature_catalog_input_unavailable');}
     if (bytes.byteLength !== input.byteSize || digest(bytes) !== input.sha256) throw new CatalogRuntimeError('input_mismatch', 'literature_catalog_input_mismatch');
+    return bytes;
+  }
+
+  async readJson<T>(input: SnapshotRef): Promise<T> {
+    const bytes = await this.readBytes(input);
     try {return JSON.parse(new TextDecoder().decode(bytes)) as T;}
     catch {throw new CatalogRuntimeError('input_mismatch', 'literature_catalog_input_invalid_json');}
   }
 
+  /** Core writes every catalog input with this codec. JSON.parse would turn its
+   * exact i64/u64 values into numbers and leave omitted options undefined. */
+  private async readInput(operation: string, input: SnapshotRef): Promise<CatalogInput> {
+    const bytes = await this.readBytes(input);
+    let value: CatalogInput;
+    try {value = CatalogInputSerde.decode(bytes);}
+    catch {throw new CatalogRuntimeError('input_mismatch', 'literature_catalog_input_invalid');}
+    if (value.kind !== operation) throw new CatalogRuntimeError('input_mismatch', 'literature_catalog_input_operation_mismatch');
+    return value;
+  }
+
   async dispatch(operation: string, input: SnapshotRef, output: SnapshotRef): Promise<SnapshotRef> {
-    const value = await this.readJson<unknown>(input);
+    const value = await this.readInput(operation, input);
     let result: unknown;
     try {
-      const dispatched = dispatchCatalog({operation, input: dispatchInput(operation, value)});
+      const dispatched = dispatchCatalog({operation, input: dispatchInput(value)});
       result = catalogOutput(dispatched.operation, dispatched.input, dispatched.result);
     } catch (cause) {throw new CatalogRuntimeError('dispatch', cause instanceof Error ? cause.message : String(cause));}
     let resultBytes: Uint8Array;
@@ -115,38 +133,26 @@ export class FileBackedCatalogRuntime {
   }
 }
 
-/** The wire `CatalogInput` is a tagged envelope.  The pure backend dispatcher
- * intentionally consumes the operation payload itself, so unwrap that envelope
- * only at this host boundary.  Keeping this adapter here preserves the backend
- * functions' direct test and reuse contract while matching the Core protocol. */
-function dispatchInput(operation: string, value: unknown): unknown {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return value;
-  const envelope = value as Record<string, unknown>;
-  // The unit-tested backend dispatcher also accepts the already-unwrapped
-  // payload.  Only apply the wire adapter when the tagged kind identifies the
-  // value as a CatalogInput envelope; otherwise preserve that direct payload.
-  if (envelope.kind !== operation) return value;
-  switch (operation) {
-    case 'plan': return fieldOrValue(envelope, 'request');
-    case 'select': return fieldOrValue(envelope, 'selection');
-    case 'readNalQueries': return fieldOrValue(envelope, 'row');
-    case 'prepareNalQuerySave': return fieldOrValue(envelope, 'content');
-    case 'prepareNalBootstrapProbes': return fieldOrValue(envelope, 'source');
-    case 'validateNalAnnotation': return fieldOrValue(envelope, 'request');
-    case 'prepareLiteratureLifecycle': return fieldOrValue(envelope, 'request');
+/** The wire `CatalogInput` is a tagged envelope. The pure backend dispatcher
+ * consumes the operation payload itself, so unwrap that envelope only here. */
+function dispatchInput(value: CatalogInput): unknown {
+  switch (value.kind) {
+    case 'select': return value.selection;
+    case 'readNalQueries': return value.row;
+    case 'prepareNalQuerySave': return value.content;
+    case 'prepareNalBootstrapProbes': return value.source;
     case 'projectDuplicateCandidates':
-    case 'projectMergeOperations': return envelope.rows;
-    case 'preparePdfImportHeader': return {candidates: envelope.candidates};
-    case 'decodePdfImportCandidate': return {rawInput: envelope.rawInput};
+    case 'projectMergeOperations': return value.rows;
+    case 'preparePdfImportHeader': return {candidates: value.candidates};
+    case 'decodePdfImportCandidate': return {rawInput: value.rawInput};
     case 'prepareTrashCleanup': return {};
-    default:
-      if (Object.hasOwn(envelope, 'input')) return envelope.input;
-      if (Object.hasOwn(envelope, 'request')) return envelope.request;
-      return envelope;
+    case 'plan':
+    case 'validateNalAnnotation':
+    case 'prepareLiteratureLifecycle':
+    case 'prepareDuplicateDecision': return value.request;
+    default: return value.input;
   }
 }
-
-function fieldOrValue(envelope: Record<string, unknown>, field: string): unknown {return Object.hasOwn(envelope, field) ? envelope[field] : envelope;}
 
 function digest(bytes: Uint8Array): string {return createHash('sha256').update(bytes).digest('hex');}
 export function newCatalogRequestIdentity(): {readonly instanceId: string; readonly requestId: string} {return {instanceId: randomUUID(), requestId: randomUUID()};}
