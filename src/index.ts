@@ -27,7 +27,7 @@ export function activate(context: PluginActivationContext): void {
     updateMetadataField: (itemId: string, patch: LiteratureMetadataPatch) => getLiteratureGateway().updateMetadataField(itemId, patch),
   } satisfies LiteratureInteroperability});
   const view = context.registerView({
-    id: "library", title: "文献", icon: LibraryBig, priority: 300, restore: libraryNavigationRestore,
+    id: "library", title: "文献", sourceRole: "reader", icon: LibraryBig, priority: 300, restore: libraryNavigationRestore,
     reading: {ReadingActions: ReadingNoteResearchActions, ReadingTemplateDialog, requestPortraitDetail},
     render({active, workspace}) {
       if (!workspace) throw new Error("plugin_workspace_host_unavailable:literature_library/library");
