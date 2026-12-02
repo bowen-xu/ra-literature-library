@@ -1,5 +1,6 @@
 import {LibraryBig} from "lucide-react";
 import {createElement} from "react";
+import "./plugin.css";
 import type {PluginActivationContext} from "@research-assistant/workbench-sdk/activation";
 import type {LiteratureInteroperability} from "@research-assistant/workbench-sdk/domain-capabilities";
 import type {LiteratureDraft, LiteratureMetadataPatch} from "@research-assistant/core/literature";
