@@ -44,7 +44,12 @@
     "typecheck:backend": "tsc -p tsconfig.backend.json",
     "typecheck:preview": "pnpm --dir preview typecheck",
     "build:preview": "pnpm --dir preview build",
-    "test:preview": "pnpm --dir preview test"
+    "test:preview": "pnpm --dir preview test",
+    "connector:build": "pnpm --dir connector build",
+    "connector:check": "pnpm --dir connector check",
+    "connector:test": "pnpm --dir connector test:connector",
+    "connector:test:build": "pnpm --dir connector test:build",
+    "connector:preview": "pnpm --dir connector preview"
   },
   "dependencies": {
     "@ariakit/react": "0.4.35",

@@ -1,4 +1,5 @@
 packages:
+  - 'connector'
   - 'preview'
 storeDir: .cache/pnpm-store
 overrides:
