@@ -2,6 +2,7 @@ import {LibraryBig} from "lucide-react";
 import {createElement} from "react";
 import "./plugin.css";
 import type {PluginActivationContext} from "@research-assistant/workbench-sdk/activation";
+import type {AgentDomainExtensionFacets, AgentExtensionRequest} from "@research-assistant/workbench-sdk/agent-extensions";
 import type {LiteratureInteroperability} from "@research-assistant/workbench-sdk/domain-capabilities";
 import type {LiteratureDraft, LiteratureMetadataPatch} from "@research-assistant/core/literature";
 import {LiteratureWorkspace} from "./public/workspace";
@@ -14,6 +15,24 @@ import {getLiteratureGateway} from "./services/literatureGateway";
 export {LiteratureWorkspace};
 export {literatureLibraryManifest} from "./public/manifest";
 export {literatureConfiguration as configuration} from "./public/configuration";
+
+function literatureAgentExtensions(): AgentDomainExtensionFacets {
+  const result = (request: AgentExtensionRequest, payload: unknown) => ({operation: request.operation, payload});
+  return {context: {
+    list: async request => {
+      const payload = request.payload;
+      const query = payload !== null && typeof payload === "object" && "query" in payload
+        && typeof payload.query === "string" ? payload.query : undefined;
+      return result(request, await getLiteratureGateway().list(query));
+    },
+    read: async request => {
+      const payload = request.payload;
+      const itemId = payload !== null && typeof payload === "object" && "itemId" in payload
+        && typeof payload.itemId === "string" ? payload.itemId : undefined;
+      return result(request, itemId === undefined ? null : await getLiteratureGateway().get(itemId));
+    },
+  }};
+}
 
 /** Register the original production tree and source actions in the same owner. */
 export function activate(context: PluginActivationContext): void {
@@ -28,6 +47,7 @@ export function activate(context: PluginActivationContext): void {
   } satisfies LiteratureInteroperability});
   const view = context.registerView({
     id: "library", title: "文献", sourceRole: "reader", icon: LibraryBig, priority: 300, restore: libraryNavigationRestore,
+    agent: literatureAgentExtensions(),
     reading: {ReadingActions: ReadingNoteResearchActions, ReadingTemplateDialog, requestPortraitDetail},
     render({active, workspace}) {
       if (!workspace) throw new Error("plugin_workspace_host_unavailable:literature_library/library");
