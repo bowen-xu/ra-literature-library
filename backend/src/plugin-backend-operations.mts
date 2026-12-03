@@ -17,6 +17,7 @@ import {
 import {decodeNalContent, decodeStoredNalRow, prepareNalSavePlan} from './nal-query-backend.mts';
 import {createLiteratureCatalogHandlers} from './plugin-backend-catalog.mts';
 import {createLiteratureEvidenceHandlers} from './plugin-backend-evidence.mts';
+import {createLiteratureMetadataHandlers} from './plugin-backend-metadata.mts';
 import {createLiteratureResearchHandlers} from './plugin-backend-research.mts';
 
 type Row = readonly DataValue[];
@@ -116,6 +117,7 @@ export function createLiteratureBackendHandlers(): Readonly<Record<string, Opera
     ...createLiteratureResearchHandlers(),
     ...createLiteratureEvidenceHandlers(),
     ...createLiteratureCatalogHandlers(),
+    ...createLiteratureMetadataHandlers(),
     async rename_runtime_literature_attachment(context) {
       const record = requireObject(context.payload, '附件改名请求无效。');
       const itemId = requireString(record, 'itemId', '文献标识无效。');

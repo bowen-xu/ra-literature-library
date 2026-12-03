@@ -344,6 +344,8 @@ const BACKEND_WRITE_OPERATIONS = new Set<string>([
   "save_runtime_literature_item",
   "apply_runtime_literature_lifecycle",
   "apply_runtime_literature_import_jobs",
+  "apply_runtime_literature_metadata",
+  "remove_runtime_literature_attachment",
 ]);
 
 let literatureRequestCounter = 0;

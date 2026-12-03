@@ -1,5 +1,6 @@
 import {LITERATURE_CATALOG_STATEMENTS} from './plugin-data-catalog-statements.mts';
 import {LITERATURE_EVIDENCE_STATEMENTS} from './plugin-data-evidence-statements.mts';
+import {LITERATURE_METADATA_STATEMENTS} from './plugin-data-metadata-statements.mts';
 
 export interface StatementFieldSpec {
   readonly dataType: 'integer' | 'real' | 'text' | 'blob';
@@ -34,6 +35,7 @@ export const LITERATURE_CATALOG_READ_CAPABILITY = 'literature.catalog-read';
 export const LITERATURE_CATALOG_SAVE_CAPABILITY = 'literature.catalog-save';
 export const LITERATURE_LIFECYCLE_CAPABILITY = 'literature.lifecycle';
 export const LITERATURE_IMPORT_JOBS_CAPABILITY = 'literature.import-jobs';
+export const LITERATURE_METADATA_CAPABILITY = 'literature.metadata';
 
 const text: StatementFieldSpec = {dataType: 'text', nullable: false};
 const nullableText: StatementFieldSpec = {dataType: 'text', nullable: true};
@@ -43,7 +45,9 @@ const real: StatementFieldSpec = {dataType: 'real', nullable: false};
 export const LITERATURE_ADOPTED_TABLES: readonly string[] = [
   'ai_attention_feedback',
   'ai_citation_assessments',
+  'ai_docling_evidence_context_items',
   'ai_evidence_inspections',
+  'ai_evidence_items',
   'ai_matrix_synthesis_input_cells',
   'ai_matrix_synthesis_run_contexts',
   'ai_overview_confirmation_batches',
@@ -66,6 +70,9 @@ export const LITERATURE_ADOPTED_TABLES: readonly string[] = [
   'attachment_page_texts',
   'attachments',
   'bibliographic_items',
+  'browser_capture_attachments',
+  'browser_capture_items',
+  'browser_capture_sessions',
   'claims',
   'collection_memberships',
   'collection_relation_types',
@@ -172,7 +179,7 @@ export const LITERATURE_FOREIGN_KEY_TARGETS: readonly string[] = [
   'agent_conversations',
   'ai_candidate_revisions',
   'ai_candidates',
-  'ai_evidence_items',
+  'ai_evidence_bundles',
   'ai_provider_settings',
   'ai_runs',
   'content_objects',
@@ -543,10 +550,13 @@ export const LITERATURE_STATEMENTS: readonly StatementSpec[] = [
   },
   ...LITERATURE_EVIDENCE_STATEMENTS,
   ...LITERATURE_CATALOG_STATEMENTS,
+  ...LITERATURE_METADATA_STATEMENTS,
 ];
 
 export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
   {name: 'rename_runtime_literature_attachment', capability: LITERATURE_ATTACHMENTS_CAPABILITY, access: 'write'},
+  {name: 'read_runtime_attachment', capability: LITERATURE_ATTACHMENTS_CAPABILITY, access: 'read'},
+  {name: 'remove_runtime_literature_attachment', capability: LITERATURE_ATTACHMENTS_CAPABILITY, access: 'write'},
   {name: 'save_runtime_reading_state', capability: LITERATURE_ATTACHMENTS_CAPABILITY, access: 'write'},
   {name: 'get_runtime_reading_state', capability: LITERATURE_ATTACHMENTS_CAPABILITY, access: 'read'},
   {name: 'runtime_attachment_is_indexed', capability: LITERATURE_ATTACHMENTS_CAPABILITY, access: 'read'},
@@ -578,6 +588,7 @@ export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
   {name: 'save_runtime_literature_item', capability: LITERATURE_CATALOG_SAVE_CAPABILITY, access: 'write'},
   {name: 'apply_runtime_literature_lifecycle', capability: LITERATURE_LIFECYCLE_CAPABILITY, access: 'write'},
   {name: 'apply_runtime_literature_import_jobs', capability: LITERATURE_IMPORT_JOBS_CAPABILITY, access: 'write'},
+  {name: 'apply_runtime_literature_metadata', capability: LITERATURE_METADATA_CAPABILITY, access: 'write'},
 ];
 
 export const LITERATURE_PLUGIN_DATA = {
@@ -586,7 +597,7 @@ export const LITERATURE_PLUGIN_DATA = {
   triggers: LITERATURE_TRIGGERS,
   views: [] as readonly string[],
   reads: ['core_projects_v1', 'core_project_members_v1', 'core_note_blocks_v1', 'core_tags_v1', 'core_content_objects_v1'] as readonly string[],
-  participants: ['core.tags', 'core.project-members'] as readonly string[],
+  participants: ['core.tags', 'core.project-members', 'core.content-objects', 'core.docling'] as readonly string[],
   migrations: [] as readonly {readonly version: number; readonly path: string}[],
   statements: LITERATURE_STATEMENTS,
   operations: LITERATURE_BACKEND_OPERATIONS,

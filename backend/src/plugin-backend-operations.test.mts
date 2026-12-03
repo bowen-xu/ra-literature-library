@@ -34,6 +34,7 @@ function makeContext(options: {
       return options.writes?.[statement] ?? 0n;
     },
     async notifyDelete() {return 0n;},
+    async callParticipant() {return null;},
   };
   return {context, calls};
 }
@@ -41,7 +42,7 @@ function makeContext(options: {
 test('literature backend declarations match handlers and SQL parameter counts', () => {
   const handlers = createLiteratureBackendHandlers();
   assert.deepEqual(Object.keys(handlers).sort(), LITERATURE_BACKEND_OPERATIONS.map(item => item.name).sort());
-  assert.equal(new Set(LITERATURE_ADOPTED_TABLES).size, 125);
+  assert.equal(new Set(LITERATURE_ADOPTED_TABLES).size, 130);
   for (const statement of LITERATURE_STATEMENTS) {
     const sql = readFileSync(path.join(root, 'backend', statement.path), 'utf8');
     const params = new Set(sql.match(/\?\d+/gu) ?? []);

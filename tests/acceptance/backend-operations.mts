@@ -3,7 +3,7 @@
 // tables in the same AppStore) and execution of its 10 pure-SQL operations via
 // Core's dispatchPluginOperation + PluginDataService WITHOUT PluginNativeOperationService.
 import assert from 'node:assert/strict';
-import {cp, mkdir, mkdtemp, readFile, rm} from 'node:fs/promises';
+import {cp, mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import type {CommandContext} from '../../../../ra-workbench/services/core/src/app/command-context.mts';
@@ -30,6 +30,7 @@ import {
   LITERATURE_EVIDENCE_WRITE_CAPABILITY,
   LITERATURE_IMPORT_JOBS_CAPABILITY,
   LITERATURE_LIFECYCLE_CAPABILITY,
+  LITERATURE_METADATA_CAPABILITY,
   LITERATURE_NAL_QUERY_CAPABILITY,
   LITERATURE_READING_UNITS_CAPABILITY,
   LITERATURE_REFERENCE_RECORDS_CAPABILITY,
@@ -129,7 +130,7 @@ async function stageBothBuiltPlugins(packagesDir: string): Promise<void> {
   };
   assert.equal(litManifest.formatVersion, 3);
   assert.deepEqual(litManifest.backend, {protocolVersion: 1, entry: 'backend/main.mjs'});
-  assert.equal(litManifest.data?.adopts?.length, 125);
+  assert.equal(litManifest.data?.adopts?.length, LITERATURE_ADOPTED_TABLES.length);
   const declaredOps = new Set((litManifest.data?.operations ?? []).map(item => item.name));
   for (const op of LITERATURE_BACKEND_OPERATIONS) {
     assert.equal(declaredOps.has(op.name), true, `missing data.operations entry: ${op.name}`);
@@ -147,7 +148,11 @@ async function seedFixtureData(store: AppStore): Promise<void> {
   try {
     const db = guard.raw;
     await db.run("insert into research_projects(id,title,summary,created_at) values(?1,'Literature Backend Test','synthetic',?2)", [projectId, at]);
-    await db.run("insert into content_objects(sha256,relative_path,mime_type,byte_size,created_at) values(?1,'objects/aa/paper.pdf','application/pdf',1024,?2)", [contentSha, at]);
+    const pdfBytes = Buffer.from('%PDF-1.4\n%literature-fixture\n');
+    const objRel = `aa/${contentSha}`;
+    await mkdir(path.join(store.contentDirectory(), 'aa'), {recursive: true});
+    await writeFile(path.join(store.contentDirectory(), objRel), pdfBytes);
+    await db.run("insert into content_objects(sha256,relative_path,mime_type,byte_size,created_at) values(?1,?2,'application/pdf',?3,?4)", [contentSha, objRel, pdfBytes.byteLength, at]);
     await db.run("insert into bibliographic_items(id,item_type,title,created_at,updated_at) values(?1,'journalArticle','Left Paper',?2,?2)", [itemLeftId, at]);
     await db.run("insert into bibliographic_items(id,item_type,title,created_at,updated_at) values(?1,'journalArticle','Right Paper',?2,?2)", [itemRightId, at]);
     await db.run("insert into bibliographic_items(id,item_type,title,created_at,updated_at,archived_at) values(?1,'journalArticle','Merged Paper',?2,?2,?2)", [itemMergedId, at]);
@@ -544,6 +549,32 @@ try {
       }, 'req-jobs-list-1');
       assert.equal(listedJobs.ok, true);
       assert.equal((listedJobs.value as {kind: string; jobs: {id: string}[]}).jobs[0]?.id, job.id);
+
+      // 33. apply_runtime_literature_metadata (update + tags via core.tags + confirm)
+      const patched = await callOp(context, litKey, LITERATURE_METADATA_CAPABILITY, 'apply_runtime_literature_metadata', {
+        request: {kind: 'update', itemId: newItemId, patch: {fieldName: 'tags', value: ['Quantum', 'Photonic']}},
+      }, 'req-meta-update-1');
+      assert.equal(patched.ok, true, patched.ok ? '' : JSON.stringify(patched.error));
+      assert.deepEqual((patched.value as {kind: string; item: {tags: string[]}}).item.tags, ['Photonic', 'Quantum']);
+
+      const confirmed = await callOp(context, litKey, LITERATURE_METADATA_CAPABILITY, 'apply_runtime_literature_metadata', {
+        request: {kind: 'confirm', itemId: newItemId, fieldNames: ['tags']},
+      }, 'req-meta-confirm-1');
+      assert.equal(confirmed.ok, true, confirmed.ok ? '' : JSON.stringify(confirmed.error));
+
+      // 34-35. read_runtime_attachment & remove_runtime_literature_attachment (via core.content-objects)
+      const readAtt = await callOp(context, litKey, LITERATURE_ATTACHMENTS_CAPABILITY, 'read_runtime_attachment', {attachmentId});
+      assert.equal(readAtt.ok, true, readAtt.ok ? '' : JSON.stringify(readAtt.error));
+      assert.equal(Buffer.from(readAtt.value as number[]).toString('utf8'), '%PDF-1.4\n%literature-fixture\n');
+
+      // Seed a removable second attachment on itemRightId and delete it.
+      const removableId = uuid('d');
+      await store.query(db => db.run("insert into attachments(id,item_id,content_sha256,display_name,source_path,created_at) values(?1,?2,?3,'temp.pdf','/tmp/temp.pdf',?4)", [removableId, itemRightId, contentSha, at]));
+      const removed = await callOp(context, litKey, LITERATURE_ATTACHMENTS_CAPABILITY, 'remove_runtime_literature_attachment', {
+        itemId: itemRightId, attachmentId: removableId,
+      }, 'req-att-remove-1');
+      assert.equal(removed.ok, true, removed.ok ? '' : JSON.stringify(removed.error));
+      assert.deepEqual(removed.value, {fileStatus: 'retained', warning: null});
     } finally {
       await dataService.shutdown();
       await store.sharedAgentConnection().close();

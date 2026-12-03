@@ -108,7 +108,7 @@ function cleanDoiValue(raw: string): string | null {
   return result;
 }
 
-function prepareDoiField(raw: string): PreparedDoi {
+export function prepareDoiField(raw: string): PreparedDoi {
   const display = cleanDoiValue(raw) ?? raw.trim();
   return {display, normalized: (cleanDoiValue(display) ?? display.trim()).toLowerCase()};
 }
@@ -174,7 +174,7 @@ export async function readCatalogItem(context: OperationContext, id: string, inc
 
 // --- Catalog Save ---
 
-function decodeCatalogDraft(value: JsonValue | undefined): CatalogDraft {
+export function decodeCatalogDraft(value: JsonValue | undefined): CatalogDraft {
   const r = reqObj(value, '题录草稿无效');
   const rawCreators = r.creators;
   if (!Array.isArray(rawCreators)) throw new BackendFailure('invalid_input', '作者列表无效');
@@ -211,7 +211,7 @@ function decodeCatalogDraft(value: JsonValue | undefined): CatalogDraft {
   };
 }
 
-async function persistCatalogPlan(context: OperationContext, plan: CatalogSavePlan): Promise<string> {
+export async function persistCatalogPlan(context: OperationContext, plan: CatalogSavePlan): Promise<string> {
   const item = plan.item;
   const itemId = item.id ?? randomUUID();
   await context.write('catalog-save-item-upsert', [
