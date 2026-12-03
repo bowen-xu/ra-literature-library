@@ -117,6 +117,10 @@ export const literatureTrashCleanupResources = Object.freeze([
   "trash-cleanup-collect-word_explanations-attachment_id--attachments.v1.sql",
   "trash-cleanup-stale-derived-runs.v1.sql",
   "trash-cleanup-detach-ai_runs-context_snapshot_id.v1.sql",
+  // Browser capture rows keep their record without the purged item (Core migration 241).
+  "trash-cleanup-detach-browser_capture_items-item_id.v1.sql",
+  "trash-cleanup-detach-browser_capture_attachments-item_id.v1.sql",
+  "trash-cleanup-detach-browser_capture_attachments-attachment_id.v1.sql",
   "trash-cleanup-detach-paper_analysis_workflows-supersedes_workflow_id.v1.sql",
   "trash-cleanup-detach-concept_evolution_results-evidence_anchor_id.v1.sql",
   "trash-cleanup-reset-reference-match.v1.sql",

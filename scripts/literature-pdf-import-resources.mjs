@@ -16,4 +16,9 @@ export const literaturePdfImportResources = Object.freeze([
   "pdf-import-forget-sessions.v1.sql",
   "pdf-import-forget-scopes.v1.sql",
   "pdf-import-forget-membership.v1.sql",
+  // The owners' statements for the same take-back of Core's rows (Core migration 241).
+  "pdf-import-referred-evidence.v1.sql",
+  "pdf-import-forget-parses.v1.sql",
+  "pdf-import-detach-captures.v1.sql",
+  "pdf-import-detach-capture-attachments.v1.sql",
 ]);

@@ -2,8 +2,10 @@
 // real store. An import that created an item and then failed keeps the item
 // while an analysis binding or submission still refers to it; otherwise the
 // item goes together with the reading-history migrations, legacy sessions,
-// submission scopes and project membership kept only for it. Runs on Node with
-// the same Core source, SQLite library and store startup as the application.
+// submission scopes and project membership kept only for it. Parse runs and
+// browser capture rows, which Core migration 241 released from the schema, are
+// covered by core-record-references-upgrade. Runs on Node with the same Core
+// source, SQLite library and store startup as the application.
 import assert from 'node:assert/strict';
 import {mkdtemp, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -60,6 +62,6 @@ try {
     assert.deepEqual(await store.query(parentCounts), parentsBefore); assert.equal(await store.query(async db => db.inTransaction), false);
   } finally {await catalog[Symbol.asyncDispose](); await store.sharedAgentConnection().close();}
 } finally {runtime.close(); await rm(root, {recursive: true, force: true});}
-console.log(JSON.stringify({status: 'passed', statements: ['referred', 'forget-history', 'forget-sessions', 'forget-scopes', 'forget-membership'],
+console.log(JSON.stringify({status: 'passed', statements: ['referred', 'referred-evidence', 'forget-history', 'forget-sessions', 'forget-scopes', 'forget-membership', 'forget-parses', 'detach-captures', 'detach-capture-attachments'],
   referredItemKept: true, failedOwnerStatementTakesNothing: true, ownersRowsFollow: owners.slice(2), parentsStay: parents,
   ownSnapshotStillHolds: true, foreignKeys: 'on'}));

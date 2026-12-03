@@ -1,0 +1,1 @@
+delete from docling_parse_runs where item_id = ?1
