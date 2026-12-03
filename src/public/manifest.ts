@@ -3,6 +3,7 @@ import type {BuiltinPluginManifest} from "@research-assistant/workbench-sdk";
 /** Pure build and application declaration; importing it cannot load the workspace. */
 export const literatureLibraryManifest = {
   id: "literature_library",
+  nativeRole: "source",
   apiVersion: 1,
   displayName: "文献管理",
   description: "整理文献、阅读 PDF，管理来源与研究证据。",
