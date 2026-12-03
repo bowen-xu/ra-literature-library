@@ -20,6 +20,9 @@ export interface OperationSpec {
 export const LITERATURE_ATTACHMENTS_CAPABILITY = 'literature.attachments';
 export const LITERATURE_NAL_QUERY_CAPABILITY = 'literature.nal-query-collections';
 export const LITERATURE_DUPLICATE_REVIEW_CAPABILITY = 'literature.duplicate-review';
+export const LITERATURE_DERIVED_VIEWS_CAPABILITY = 'literature.derived-views';
+export const LITERATURE_REFERENCE_RECORDS_CAPABILITY = 'literature.reference-records';
+export const LITERATURE_EVIDENCE_MATRIX_CAPABILITY = 'literature.evidence-matrix';
 
 const text: StatementFieldSpec = {dataType: 'text', nullable: false};
 const nullableText: StatementFieldSpec = {dataType: 'text', nullable: true};
@@ -359,6 +362,174 @@ export const LITERATURE_STATEMENTS: readonly StatementSpec[] = [
     parameters: [text, text],
     columns: [],
   },
+  {
+    id: 'derived-view-ids',
+    path: 'data/derived-view-ids.v1.sql',
+    access: 'read',
+    parameters: [text],
+    columns: [text],
+  },
+  {
+    id: 'derived-view-view',
+    path: 'data/derived-view-view.v1.sql',
+    access: 'read',
+    parameters: [text],
+    columns: [text, text, text, text, text, text, text, text, text, nullableText, nullableText, text, integer, text, text],
+  },
+  {
+    id: 'derived-view-header',
+    path: 'data/derived-view-header.v1.sql',
+    access: 'read',
+    parameters: [text],
+    columns: [text, integer, text],
+  },
+  {
+    id: 'derived-view-input-snapshot',
+    path: 'data/derived-view-input-snapshot.v1.sql',
+    access: 'read',
+    parameters: [text, integer, text],
+    columns: [text],
+  },
+  {
+    id: 'derived-view-insert',
+    path: 'data/derived-view-insert.v1.sql',
+    access: 'write',
+    parameters: [text, text, text, text, text, text, text, text],
+    columns: [],
+  },
+  {
+    id: 'derived-view-update',
+    path: 'data/derived-view-update.v1.sql',
+    access: 'write',
+    parameters: [text, text, text, text, text, text, text, text, integer, integer],
+    columns: [],
+  },
+  {
+    id: 'derived-view-revision',
+    path: 'data/derived-view-revision.v1.sql',
+    access: 'write',
+    parameters: [text, text, integer, text, text],
+    columns: [],
+  },
+  {
+    id: 'reference-records-ids',
+    path: 'data/reference-records-ids.v1.sql',
+    access: 'read',
+    parameters: [text],
+    columns: [text],
+  },
+  {
+    id: 'reference-records-record',
+    path: 'data/reference-records-record.v1.sql',
+    access: 'read',
+    parameters: [text],
+    columns: [text, text, text, text, text, text, text, nullableText, text, nullableText, text, nullableText, text, integer, text, text],
+  },
+  {
+    id: 'reference-records-header',
+    path: 'data/reference-records-header.v1.sql',
+    access: 'read',
+    parameters: [text],
+    columns: [integer, text, text],
+  },
+  {
+    id: 'reference-records-anchor-belongs',
+    path: 'data/reference-records-anchor-belongs.v1.sql',
+    access: 'read',
+    parameters: [text, text],
+    columns: [integer],
+  },
+  {
+    id: 'reference-records-matched-exists',
+    path: 'data/reference-records-matched-exists.v1.sql',
+    access: 'read',
+    parameters: [text],
+    columns: [integer],
+  },
+  {
+    id: 'reference-records-insert',
+    path: 'data/reference-records-insert.v1.sql',
+    access: 'write',
+    parameters: [text, text, text, text, text, text, text, nullableText, text, nullableText, text, nullableText],
+    columns: [],
+  },
+  {
+    id: 'reference-records-update',
+    path: 'data/reference-records-update.v1.sql',
+    access: 'write',
+    parameters: [text, text, text, text, text, text, text, nullableText, text, nullableText, text, nullableText, integer, integer],
+    columns: [],
+  },
+  {
+    id: 'reference-records-revision',
+    path: 'data/reference-records-revision.v1.sql',
+    access: 'write',
+    parameters: [text, text, integer, text, text],
+    columns: [],
+  },
+  {
+    id: 'evidence-matrix-ids',
+    path: 'data/evidence-matrix-ids.v1.sql',
+    access: 'read',
+    parameters: [text],
+    columns: [text],
+  },
+  {
+    id: 'evidence-matrix-matrix',
+    path: 'data/evidence-matrix-matrix.v1.sql',
+    access: 'read',
+    parameters: [text],
+    columns: [text, text, text, text, text, integer, text, text],
+  },
+  {
+    id: 'evidence-matrix-cell-keys',
+    path: 'data/evidence-matrix-cell-keys.v1.sql',
+    access: 'read',
+    parameters: [text],
+    columns: [text, integer],
+  },
+  {
+    id: 'evidence-matrix-cell',
+    path: 'data/evidence-matrix-cell.v1.sql',
+    access: 'read',
+    parameters: [text, integer],
+    columns: [text, text, text, text, text, text, text, text, text, text],
+  },
+  {
+    id: 'evidence-matrix-cell-header',
+    path: 'data/evidence-matrix-cell-header.v1.sql',
+    access: 'read',
+    parameters: [text, text, text],
+    columns: [text, integer],
+  },
+  {
+    id: 'evidence-matrix-cell-insert',
+    path: 'data/evidence-matrix-cell-insert.v1.sql',
+    access: 'write',
+    parameters: [text, text, text, text, text, text, text],
+    columns: [],
+  },
+  {
+    id: 'evidence-matrix-cell-update',
+    path: 'data/evidence-matrix-cell-update.v1.sql',
+    access: 'write',
+    parameters: [text, text, text, text, integer, integer],
+    columns: [],
+  },
+  {
+    id: 'evidence-matrix-cell-revision',
+    path: 'data/evidence-matrix-cell-revision.v1.sql',
+    access: 'write',
+    parameters: [text, text, integer, text, text],
+    columns: [],
+  },
+  {
+    id: 'evidence-matrix-anchor-belongs',
+    path: 'data/evidence-matrix-anchor-belongs.v1.sql',
+    access: 'read',
+    parameters: [text, text],
+    columns: [integer],
+  },
 ];
 
 export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
@@ -372,6 +543,13 @@ export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
   {name: 'list_runtime_duplicate_candidates', capability: LITERATURE_DUPLICATE_REVIEW_CAPABILITY, access: 'read'},
   {name: 'list_runtime_merge_operations', capability: LITERATURE_DUPLICATE_REVIEW_CAPABILITY, access: 'read'},
   {name: 'decide_runtime_duplicate_candidate', capability: LITERATURE_DUPLICATE_REVIEW_CAPABILITY, access: 'write'},
+  {name: 'list_runtime_derived_research_views', capability: LITERATURE_DERIVED_VIEWS_CAPABILITY, access: 'read'},
+  {name: 'save_runtime_derived_research_view', capability: LITERATURE_DERIVED_VIEWS_CAPABILITY, access: 'write'},
+  {name: 'list_runtime_reference_records', capability: LITERATURE_REFERENCE_RECORDS_CAPABILITY, access: 'read'},
+  {name: 'save_runtime_reference_record', capability: LITERATURE_REFERENCE_RECORDS_CAPABILITY, access: 'write'},
+  {name: 'list_runtime_evidence_matrices', capability: LITERATURE_EVIDENCE_MATRIX_CAPABILITY, access: 'read'},
+  {name: 'list_runtime_evidence_matrix_cells', capability: LITERATURE_EVIDENCE_MATRIX_CAPABILITY, access: 'read'},
+  {name: 'save_runtime_evidence_matrix_cell', capability: LITERATURE_EVIDENCE_MATRIX_CAPABILITY, access: 'write'},
 ];
 
 export const LITERATURE_PLUGIN_DATA = {

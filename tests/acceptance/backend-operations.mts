@@ -20,19 +20,25 @@ import {
   LITERATURE_ADOPTED_TABLES,
   LITERATURE_ATTACHMENTS_CAPABILITY,
   LITERATURE_BACKEND_OPERATIONS,
+  LITERATURE_DERIVED_VIEWS_CAPABILITY,
   LITERATURE_DUPLICATE_REVIEW_CAPABILITY,
+  LITERATURE_EVIDENCE_MATRIX_CAPABILITY,
   LITERATURE_NAL_QUERY_CAPABILITY,
+  LITERATURE_REFERENCE_RECORDS_CAPABILITY,
 } from '../../backend/src/plugin-data-declaration.mts';
 
 const literatureRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const writingRoot = path.resolve(literatureRoot, '../ra-writing-projects');
 const uuid = (digit: string) => `${digit.repeat(8)}-0000-4000-8000-${digit.repeat(12)}`;
+const projectId = uuid('0');
 const itemLeftId = uuid('1');
 const itemRightId = uuid('2');
 const itemMergedId = uuid('3');
 const attachmentId = uuid('4');
 const dupCandidateId = uuid('5');
 const mergeOpId = uuid('6');
+const anchorId = uuid('7');
+const matrixId = uuid('8');
 const contentSha = 'a'.repeat(64);
 const at = '2026-12-01T00:00:00.000Z';
 
@@ -128,12 +134,15 @@ async function seedFixtureData(store: AppStore): Promise<void> {
   const guard = await store.connection();
   try {
     const db = guard.raw;
+    await db.run("insert into research_projects(id,title,summary,created_at) values(?1,'Literature Backend Test','synthetic',?2)", [projectId, at]);
     await db.run("insert into content_objects(sha256,relative_path,mime_type,byte_size,created_at) values(?1,'objects/aa/paper.pdf','application/pdf',1024,?2)", [contentSha, at]);
     await db.run("insert into bibliographic_items(id,item_type,title,created_at,updated_at) values(?1,'journalArticle','Left Paper',?2,?2)", [itemLeftId, at]);
     await db.run("insert into bibliographic_items(id,item_type,title,created_at,updated_at) values(?1,'journalArticle','Right Paper',?2,?2)", [itemRightId, at]);
     await db.run("insert into bibliographic_items(id,item_type,title,created_at,updated_at,archived_at) values(?1,'journalArticle','Merged Paper',?2,?2,?2)", [itemMergedId, at]);
     await db.run("insert into literature_search(item_id,title,creators,identifiers,tags,full_text) values(?1,'Left Paper','','','','')", [itemLeftId]);
     await db.run("insert into attachments(id,item_id,content_sha256,display_name,source_path,created_at) values(?1,?2,?3,'original.pdf','/tmp/original.pdf',?4)", [attachmentId, itemLeftId, contentSha, at]);
+    await db.run("insert into source_anchors(id,item_id,attachment_id,content_sha256,page_index,quote_exact,created_at) values(?1,?2,?3,?4,0,'Key finding',?5)", [anchorId, itemLeftId, attachmentId, contentSha, at]);
+    await db.run("insert into evidence_matrices(id,project_id,title,paper_ids_json,dimensions_json,current_revision,created_at,updated_at) values(?1,?2,'Method Comparison',?3,?4,1,?5,?5)", [matrixId, projectId, JSON.stringify([itemLeftId, itemRightId]), JSON.stringify([{id: 'dim-1', label: 'Method'}]), at]);
     await db.run("insert into duplicate_candidates(id,left_item_id,right_item_id,reason,confidence,created_at) values(?1,?2,?3,'doi_match',0.92,?4)", [dupCandidateId, itemLeftId, itemRightId, at]);
     await db.run("insert into merge_operations(id,survivor_item_id,merged_item_id,snapshot_json,state,created_at) values(?1,?2,?3,'{}','applied',?4)", [mergeOpId, itemLeftId, itemMergedId, at]);
   } finally {
@@ -298,6 +307,85 @@ try {
       const dups1 = await callOp(context, litKey, LITERATURE_DUPLICATE_REVIEW_CAPABILITY, 'list_runtime_duplicate_candidates');
       assert.equal(dups1.ok, true);
       assert.deepEqual(dups1.value, []);
+
+      // 11-13. evidence matrices list, cell save/update/conflict, cell list
+      const matrices = await callOp(context, litKey, LITERATURE_EVIDENCE_MATRIX_CAPABILITY, 'list_runtime_evidence_matrices', {projectId});
+      assert.equal(matrices.ok, true, matrices.ok ? '' : JSON.stringify(matrices.error));
+      assert.equal((matrices.value as {id: string}[])[0]?.id, matrixId);
+
+      const savedCell = await callOp(context, litKey, LITERATURE_EVIDENCE_MATRIX_CAPABILITY, 'save_runtime_evidence_matrix_cell', {
+        draft: {
+          matrixId, paperId: itemLeftId, dimensionId: 'dim-1',
+          coverageState: 'populated', coverageNote: 'Verified',
+          statements: [{id: 's1', text: 'Uses randomized protocol', epistemicRole: 'source_paraphrase', evidenceAnchorIds: [anchorId]}],
+          expectedRevision: null, changeReason: 'initial extraction',
+        },
+      }, 'req-cell-1');
+      assert.equal(savedCell.ok, true, savedCell.ok ? '' : JSON.stringify(savedCell.error));
+      const cellId = (savedCell.value as {id: string; revision: number}).id;
+      assert.equal((savedCell.value as {revision: number}).revision, 1);
+
+      const cellConflict = await callOp(context, litKey, LITERATURE_EVIDENCE_MATRIX_CAPABILITY, 'save_runtime_evidence_matrix_cell', {
+        draft: {
+          matrixId, paperId: itemLeftId, dimensionId: 'dim-1',
+          coverageState: 'populated', coverageNote: 'Stale',
+          statements: [{id: 's1', text: 'Stale', epistemicRole: 'source_paraphrase', evidenceAnchorIds: [anchorId]}],
+          expectedRevision: 99, changeReason: 'stale edit',
+        },
+      }, 'req-cell-conflict');
+      assert.equal(cellConflict.ok, false);
+      assert.equal(cellConflict.error.code, 'revision_conflict');
+      assert.equal(cellConflict.error.currentRevision, 1);
+
+      const cells = await callOp(context, litKey, LITERATURE_EVIDENCE_MATRIX_CAPABILITY, 'list_runtime_evidence_matrix_cells', {matrixId});
+      assert.equal(cells.ok, true);
+      assert.equal((cells.value as {id: string}[])[0]?.id, cellId);
+
+      // 14-15. derived research views save/update/conflict/list referencing the saved cell revision
+      const savedView = await callOp(context, litKey, LITERATURE_DERIVED_VIEWS_CAPABILITY, 'save_runtime_derived_research_view', {
+        draft: {
+          id: null, projectId, viewKind: 'taxonomy', title: 'Method Taxonomy', scopeNote: 'Scope',
+          inputs: [{objectKind: 'matrix_cell', objectId: cellId, objectRevision: 1, selectionReason: 'core evidence'}],
+          items: [{id: 'item-1', text: 'Group A uses randomized protocols', epistemicRole: 'synthesis', evidenceAnchorIds: [anchorId], hasConflict: false}],
+          reviewState: 'unreviewed', expectedRevision: null, changeReason: 'initial view',
+        },
+      }, 'req-view-1');
+      assert.equal(savedView.ok, true, savedView.ok ? '' : JSON.stringify(savedView.error));
+      const viewId = (savedView.value as {id: string; revision: number}).id;
+      assert.equal((savedView.value as {revision: number}).revision, 1);
+
+      const updatedView = await callOp(context, litKey, LITERATURE_DERIVED_VIEWS_CAPABILITY, 'save_runtime_derived_research_view', {
+        draft: {
+          id: viewId, projectId, viewKind: 'taxonomy', title: 'Method Taxonomy v2', scopeNote: 'Scope',
+          inputs: [{objectKind: 'matrix_cell', objectId: cellId, objectRevision: 1, selectionReason: 'core evidence'}],
+          items: [{id: 'item-1', text: 'Group A uses randomized protocols', epistemicRole: 'synthesis', evidenceAnchorIds: [anchorId], hasConflict: false}],
+          reviewState: 'accepted', expectedRevision: 1, changeReason: 'accept taxonomy',
+        },
+      }, 'req-view-2');
+      assert.equal(updatedView.ok, true, updatedView.ok ? '' : JSON.stringify(updatedView.error));
+      assert.equal((updatedView.value as {revision: number}).revision, 2);
+
+      const views = await callOp(context, litKey, LITERATURE_DERIVED_VIEWS_CAPABILITY, 'list_runtime_derived_research_views', {projectId});
+      assert.equal(views.ok, true);
+      assert.equal((views.value as {title: string}[])[0]?.title, 'Method Taxonomy v2');
+
+      // 16-17. reference records save/update/list
+      const savedRef = await callOp(context, litKey, LITERATURE_REFERENCE_RECORDS_CAPABILITY, 'save_runtime_reference_record', {
+        draft: {
+          id: null, citingPaperId: itemLeftId, sourceAnchorId: anchorId,
+          rawText: 'Right Paper (2025)',
+          fields: [{name: 'title', value: 'Right Paper', sourceKind: 'human', confirmedByUser: true}],
+          parseState: 'parsed', identityState: 'matched_existing', matchedItemId: itemRightId,
+          semanticState: 'reviewed', usageKind: 'supports', usageSummary: 'Confirms baseline', usageAnchorId: anchorId,
+          expectedRevision: null, changeReason: 'initial citation record',
+        },
+      }, 'req-ref-1');
+      assert.equal(savedRef.ok, true, savedRef.ok ? '' : JSON.stringify(savedRef.error));
+      assert.equal((savedRef.value as {revision: number; matchedItemId: string}).matchedItemId, itemRightId);
+
+      const refs = await callOp(context, litKey, LITERATURE_REFERENCE_RECORDS_CAPABILITY, 'list_runtime_reference_records', {paperId: itemLeftId});
+      assert.equal(refs.ok, true);
+      assert.equal((refs.value as {rawText: string}[])[0]?.rawText, 'Right Paper (2025)');
     } finally {
       await dataService.shutdown();
       await store.sharedAgentConnection().close();
@@ -326,6 +414,14 @@ try {
         candidateId: dupCandidateId, decision: 'keep_both',
       }, 'req-dup-1');
       assert.equal(replayedDup.ok, true);
+
+      const viewsAfterReopen = await callOp(context, litKey, LITERATURE_DERIVED_VIEWS_CAPABILITY, 'list_runtime_derived_research_views', {projectId});
+      assert.equal(viewsAfterReopen.ok, true);
+      assert.equal((viewsAfterReopen.value as {revision: number}[])[0]?.revision, 2);
+
+      const refsAfterReopen = await callOp(context, litKey, LITERATURE_REFERENCE_RECORDS_CAPABILITY, 'list_runtime_reference_records', {paperId: itemLeftId});
+      assert.equal(refsAfterReopen.ok, true);
+      assert.equal((refsAfterReopen.value as {matchedItemId: string}[])[0]?.matchedItemId, itemRightId);
     } finally {
       await dataService.shutdown();
       await store.sharedAgentConnection().close();

@@ -333,6 +333,9 @@ const BACKEND_WRITE_OPERATIONS = new Set<string>([
   "index_runtime_attachment_text",
   "save_runtime_nal_query_collections",
   "decide_runtime_duplicate_candidate",
+  "save_runtime_derived_research_view",
+  "save_runtime_reference_record",
+  "save_runtime_evidence_matrix_cell",
 ]);
 
 let literatureRequestCounter = 0;

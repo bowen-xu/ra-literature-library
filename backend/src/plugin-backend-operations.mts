@@ -15,6 +15,7 @@ import {
   prepareDuplicateDecision,
 } from './duplicate-decisions.mts';
 import {decodeNalContent, decodeStoredNalRow, prepareNalSavePlan} from './nal-query-backend.mts';
+import {createLiteratureResearchHandlers} from './plugin-backend-research.mts';
 
 type Row = readonly DataValue[];
 
@@ -110,6 +111,7 @@ async function readStoredNalQuery(context: OperationContext): Promise<JsonValue>
 
 export function createLiteratureBackendHandlers(): Readonly<Record<string, OperationHandler>> {
   return {
+    ...createLiteratureResearchHandlers(),
     async rename_runtime_literature_attachment(context) {
       const record = requireObject(context.payload, '附件改名请求无效。');
       const itemId = requireString(record, 'itemId', '文献标识无效。');
