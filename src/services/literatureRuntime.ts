@@ -327,6 +327,24 @@ export class RuntimeLiteratureError extends Error {
   }
 }
 
+const BACKEND_WRITE_OPERATIONS = new Set<string>([
+  "rename_runtime_literature_attachment",
+  "save_runtime_reading_state",
+  "index_runtime_attachment_text",
+  "save_runtime_nal_query_collections",
+  "decide_runtime_duplicate_candidate",
+]);
+
+let literatureRequestCounter = 0;
+
+function createWriteRequestId(operation: string): string {
+  if (typeof globalThis.crypto?.randomUUID === "function") {
+    return globalThis.crypto.randomUUID();
+  }
+  literatureRequestCounter += 1;
+  return `${operation}-${Date.now()}-${literatureRequestCounter}`;
+}
+
 /** Finite domain adapter over the host transport. Package identity, admission
  * and native waits stay with the host. */
 export function createRuntimeLiteraturePort(transport: PluginTransport): RuntimeLiteraturePort {
@@ -353,7 +371,12 @@ export function createRuntimeLiteraturePort(transport: PluginTransport): Runtime
       const readKey = shareRead ? `${command}:${JSON.stringify(args)}` : undefined;
       const existing = readKey === undefined ? undefined : catalogReads.get(readKey);
       if (existing !== undefined) return await existing as T;
-      const request = transport.request<T>({capability: typeof capability === "string" ? capability : capability[0]!, operation: command, payload: args});
+      const request = transport.request<T>({
+        capability: typeof capability === "string" ? capability : capability[0]!,
+        operation: command,
+        payload: args,
+        ...(BACKEND_WRITE_OPERATIONS.has(command) ? {requestId: createWriteRequestId(command)} : {}),
+      });
       if (readKey === undefined) return await request as T;
       catalogReads.set(readKey, request);
       try {return await request as T;}

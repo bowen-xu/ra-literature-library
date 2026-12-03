@@ -1,0 +1,347 @@
+// End-to-end acceptance test for literature_library's formatVersion 3 adoption
+// of all 125 literature tables (coexisting with writing_projects' 34 adopted
+// tables in the same AppStore) and execution of its 10 pure-SQL operations via
+// Core's dispatchPluginOperation + PluginDataService WITHOUT PluginNativeOperationService.
+import assert from 'node:assert/strict';
+import {cp, mkdir, mkdtemp, readFile, rm} from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import type {CommandContext} from '../../../../ra-workbench/services/core/src/app/command-context.mts';
+import {NodeApplicationHandle} from '../../../../ra-workbench/services/core/src/runtime/app-handle.mts';
+import {RuntimeEvents} from '../../../../ra-workbench/services/core/src/runtime-events.mts';
+import {AppStore} from '../../../../ra-workbench/services/core/src/storage/app-store.mts';
+import {AppStorePorts} from '../../../../ra-workbench/services/core/src/storage/ports.mts';
+import {sources} from '../../../../ra-workbench/services/core/src/app/core-sources.mts';
+import {RuntimePluginCatalog} from '../../../../ra-workbench/services/core/src/runtime-plugins/index.mts';
+import {PluginDataService} from '../../../../ra-workbench/services/core/src/plugin-data/service.mts';
+import {dispatchPluginOperation} from '../../../../ra-workbench/services/core/src/runtime-plugins/host-operations/index.mts';
+import {openNoteProjectionRuntime} from '../../../../ra-workbench/services/core/src/notes/catalog/node-runtime.mts';
+import {
+  LITERATURE_ADOPTED_TABLES,
+  LITERATURE_ATTACHMENTS_CAPABILITY,
+  LITERATURE_BACKEND_OPERATIONS,
+  LITERATURE_DUPLICATE_REVIEW_CAPABILITY,
+  LITERATURE_NAL_QUERY_CAPABILITY,
+} from '../../backend/src/plugin-data-declaration.mts';
+
+const literatureRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const writingRoot = path.resolve(literatureRoot, '../ra-writing-projects');
+const uuid = (digit: string) => `${digit.repeat(8)}-0000-4000-8000-${digit.repeat(12)}`;
+const itemLeftId = uuid('1');
+const itemRightId = uuid('2');
+const itemMergedId = uuid('3');
+const attachmentId = uuid('4');
+const dupCandidateId = uuid('5');
+const mergeOpId = uuid('6');
+const contentSha = 'a'.repeat(64);
+const at = '2026-12-01T00:00:00.000Z';
+
+function buildCommandContext(root: string, catalog: RuntimePluginCatalog, dataService: PluginDataService): CommandContext {
+  const unavailable = (): never => {throw new Error('TEST_UNEXPECTED_PHYSICAL_PORT');};
+  const application = new NodeApplicationHandle({
+    identifier: 'com.bowenxu.research-assistant',
+    version: '0.8.0',
+    isDebugBuild: false,
+    usesDevelopmentData: false,
+    paths: {
+      data: path.join(root, 'data'),
+      configuration: path.join(root, 'configuration'),
+      cache: path.join(root, 'cache'),
+      home: root,
+      resources: path.join(root, 'resources'),
+      development: root,
+    },
+    runtimeEvents: new RuntimeEvents(() => undefined),
+  });
+  application.manage('RuntimePluginCatalog', catalog);
+  application.manage('PluginDataService', dataService);
+  return {
+    application,
+    webview: {
+      resources: {entries: () => new Map<number, object>().entries(), add: unavailable, get: unavailable, take: unavailable},
+      windowResources: {entries: () => new Map<number, object>().entries(), add: unavailable, get: unavailable, take: unavailable},
+    } as unknown as CommandContext['webview'],
+    attachments: {revealItemsInDirectory: unavailable},
+    updates: {check: unavailable, emit: unavailable, restart: unavailable},
+    dictionary: {get: unavailable},
+    download: {downloadDirectory: unavailable},
+    noteExport: {assetResolver: unavailable},
+    compile: {agentCompileSynctex: unavailable},
+    confirmQuit: unavailable,
+  };
+}
+
+async function callOp(
+  context: CommandContext,
+  packageKey: string,
+  capability: string,
+  operation: string,
+  payload: Readonly<Record<string, unknown>> = {},
+  requestId?: string,
+) {
+  const reply = await dispatchPluginOperation(
+    context,
+    `wire-${operation}-${requestId ?? 'read'}`,
+    Buffer.from(JSON.stringify({
+      packageKey,
+      capability,
+      operation,
+      payload,
+      ...(requestId === undefined ? {} : {requestId}),
+    })),
+  );
+  if (reply.ok) {
+    assert.equal(reply.result.kind, 'json');
+    return {ok: true as const, value: JSON.parse(Buffer.from(reply.result.bytes).toString('utf8')) as unknown};
+  }
+  if (reply.error.kind === 'declared') {
+    return {ok: false as const, error: JSON.parse(Buffer.from(reply.error.bytes).toString('utf8')) as Record<string, unknown>};
+  }
+  throw new Error(`Unexpected runtime error for ${operation}: ${JSON.stringify(reply.error)}`);
+}
+
+async function stageBothBuiltPlugins(packagesDir: string): Promise<void> {
+  const litPointer = JSON.parse(await readFile(path.join(literatureRoot, 'artifacts/plugin/latest.json'), 'utf8')) as {package: string};
+  const litBuilt = path.resolve(literatureRoot, 'artifacts/plugin', litPointer.package);
+  const litManifest = JSON.parse(await readFile(path.join(litBuilt, 'manifest.json'), 'utf8')) as {
+    formatVersion: number;
+    backend?: {protocolVersion: number; entry: string};
+    native?: {operations?: readonly string[]};
+    data?: {adopts?: readonly string[]; operations?: readonly {name: string}[]};
+  };
+  assert.equal(litManifest.formatVersion, 3);
+  assert.deepEqual(litManifest.backend, {protocolVersion: 1, entry: 'backend/main.mjs'});
+  assert.equal(litManifest.data?.adopts?.length, 125);
+  const declaredOps = new Set((litManifest.data?.operations ?? []).map(item => item.name));
+  for (const op of LITERATURE_BACKEND_OPERATIONS) {
+    assert.equal(declaredOps.has(op.name), true, `missing data.operations entry: ${op.name}`);
+    assert.equal((litManifest.native?.operations ?? []).includes(op.name), false, `operation still in native.operations: ${op.name}`);
+  }
+  await cp(litBuilt, path.join(packagesDir, 'literature_library'), {recursive: true});
+
+  const writingPointer = JSON.parse(await readFile(path.join(writingRoot, 'artifacts/plugin/latest.json'), 'utf8')) as {package: string};
+  const writingBuilt = path.resolve(writingRoot, 'artifacts/plugin', writingPointer.package);
+  await cp(writingBuilt, path.join(packagesDir, 'writing_projects'), {recursive: true});
+}
+
+async function seedFixtureData(store: AppStore): Promise<void> {
+  const guard = await store.connection();
+  try {
+    const db = guard.raw;
+    await db.run("insert into content_objects(sha256,relative_path,mime_type,byte_size,created_at) values(?1,'objects/aa/paper.pdf','application/pdf',1024,?2)", [contentSha, at]);
+    await db.run("insert into bibliographic_items(id,item_type,title,created_at,updated_at) values(?1,'journalArticle','Left Paper',?2,?2)", [itemLeftId, at]);
+    await db.run("insert into bibliographic_items(id,item_type,title,created_at,updated_at) values(?1,'journalArticle','Right Paper',?2,?2)", [itemRightId, at]);
+    await db.run("insert into bibliographic_items(id,item_type,title,created_at,updated_at,archived_at) values(?1,'journalArticle','Merged Paper',?2,?2,?2)", [itemMergedId, at]);
+    await db.run("insert into literature_search(item_id,title,creators,identifiers,tags,full_text) values(?1,'Left Paper','','','','')", [itemLeftId]);
+    await db.run("insert into attachments(id,item_id,content_sha256,display_name,source_path,created_at) values(?1,?2,?3,'original.pdf','/tmp/original.pdf',?4)", [attachmentId, itemLeftId, contentSha, at]);
+    await db.run("insert into duplicate_candidates(id,left_item_id,right_item_id,reason,confidence,created_at) values(?1,?2,?3,'doi_match',0.92,?4)", [dupCandidateId, itemLeftId, itemRightId, at]);
+    await db.run("insert into merge_operations(id,survivor_item_id,merged_item_id,snapshot_json,state,created_at) values(?1,?2,?3,'{}','applied',?4)", [mergeOpId, itemLeftId, itemMergedId, at]);
+  } finally {
+    await guard.close();
+  }
+}
+
+const root = await mkdtemp(path.join('/tmp', 'ra-literature-backend-'));
+const projection = await openNoteProjectionRuntime();
+const dataDir = path.join(root, 'data');
+const packagesDir = path.join(root, 'packages');
+await mkdir(dataDir, {recursive: true});
+await mkdir(packagesDir, {recursive: true});
+await stageBothBuiltPlugins(packagesDir);
+
+async function openRuntime() {
+  const catalog = new RuntimePluginCatalog(packagesDir).withNativeWritingPreview(true);
+  const listing = await catalog.discover();
+  const litPkg = listing.packages.find(item => item.manifest.id === 'literature_library');
+  const writingPkg = listing.packages.find(item => item.manifest.id === 'writing_projects');
+  assert.ok(litPkg, 'literature_library package discovered');
+  assert.ok(writingPkg, 'writing_projects package discovered');
+  const dataService = new PluginDataService(catalog);
+  const litData = await dataService.declaration(litPkg.packageKey);
+  const writingData = await dataService.declaration(writingPkg.packageKey);
+  assert.ok(litData && writingData, 'both plugin data declarations loaded');
+  const store = await AppStore.openWithPaths(
+    {dataDirectory: dataDir, agentConfigurationDirectory: path.join(root, 'configuration')},
+    AppStorePorts.withEvents(new RuntimeEvents(() => {}), {
+      ...sources(),
+      noteProjectionRuntime: projection,
+      pluginData: [litData, writingData],
+    }),
+  );
+  dataService.attach(store);
+  const litSchema = store.pluginSchema('literature_library');
+  const writingSchema = store.pluginSchema('writing_projects');
+  assert.equal(litSchema?.kind, 'ready', litSchema?.kind === 'refused' ? `${litSchema.error.code}: ${JSON.stringify(litSchema.error.details)}` : 'ready');
+  assert.equal(writingSchema?.kind, 'ready', writingSchema?.kind === 'refused' ? `${writingSchema.error.code}: ${JSON.stringify(writingSchema.error.details)}` : 'ready');
+  assert.equal(litSchema.hostTriggers.length, 23);
+  const context = buildCommandContext(root, catalog, dataService);
+  return {catalog, dataService, store, context, litKey: litPkg.packageKey, litSchema, writingSchema};
+}
+
+try {
+  // Phase 1: adopt all 125 literature + 34 writing tables together and run all 10 literature backend ops.
+  {
+    const {dataService, store, context, litKey} = await openRuntime();
+    try {
+      await store.query(async db => {
+        const litCount = Number((await db.get<{c: number | bigint}>("select count(*) as c from plugin_data_adoptions where plugin_id='literature_library'"))?.c);
+        const writingCount = Number((await db.get<{c: number | bigint}>("select count(*) as c from plugin_data_adoptions where plugin_id='writing_projects'"))?.c);
+        assert.equal(litCount, LITERATURE_ADOPTED_TABLES.length);
+        assert.equal(writingCount, 34);
+      });
+      for (const op of LITERATURE_BACKEND_OPERATIONS) {
+        assert.equal(await dataService.serves(litKey, op.capability, op.name), true, `serves(${op.name})`);
+      }
+      await seedFixtureData(store);
+
+      // 1. rename_runtime_literature_attachment (+ requestId enforcement + replay + validation)
+      const noReqId = await callOp(context, litKey, LITERATURE_ATTACHMENTS_CAPABILITY, 'rename_runtime_literature_attachment', {
+        itemId: itemLeftId, attachmentId, displayName: 'Renamed.pdf',
+      });
+      assert.equal(noReqId.ok, false);
+      assert.equal(noReqId.error.code, 'plugin_operation_request_id_required');
+
+      const badName = await callOp(context, litKey, LITERATURE_ATTACHMENTS_CAPABILITY, 'rename_runtime_literature_attachment', {
+        itemId: itemLeftId, attachmentId, displayName: '   ',
+      }, 'req-rename-bad');
+      assert.equal(badName.ok, false);
+      assert.equal(badName.error.code, 'attachment_name_invalid');
+
+      const renamed = await callOp(context, litKey, LITERATURE_ATTACHMENTS_CAPABILITY, 'rename_runtime_literature_attachment', {
+        itemId: itemLeftId, attachmentId, displayName: '  Renamed.pdf  ',
+      }, 'req-rename-1');
+      assert.equal(renamed.ok, true, renamed.ok ? '' : JSON.stringify(renamed.error));
+      assert.equal(renamed.value, null);
+      const renamedReplay = await callOp(context, litKey, LITERATURE_ATTACHMENTS_CAPABILITY, 'rename_runtime_literature_attachment', {
+        itemId: itemLeftId, attachmentId, displayName: '  Renamed.pdf  ',
+      }, 'req-rename-1');
+      assert.equal(renamedReplay.ok, true);
+
+      // 2-3. get & save reading state
+      const state0 = await callOp(context, litKey, LITERATURE_ATTACHMENTS_CAPABILITY, 'get_runtime_reading_state', {
+        itemId: itemLeftId, attachmentId,
+      });
+      assert.equal(state0.ok, true);
+      assert.equal(state0.value, null);
+
+      const viewStateJson = JSON.stringify({
+        schemaVersion: 2, pageIndex: 4, scale: {kind: 'numeric', value: 1.5}, scrollMode: 'vertical', spreadMode: 'none',
+      });
+      const savedState = await callOp(context, litKey, LITERATURE_ATTACHMENTS_CAPABILITY, 'save_runtime_reading_state', {
+        itemId: itemLeftId, attachmentId, pageIndex: 4, zoom: 5.5, viewStateJson,
+      }, 'req-state-1');
+      assert.equal(savedState.ok, true, savedState.ok ? '' : JSON.stringify(savedState.error));
+
+      const state1 = await callOp(context, litKey, LITERATURE_ATTACHMENTS_CAPABILITY, 'get_runtime_reading_state', {
+        itemId: itemLeftId, attachmentId,
+      });
+      assert.equal(state1.ok, true);
+      assert.deepEqual(state1.value, {pageIndex: 4, zoom: 3, viewStateJson});
+
+      // 4-5. is_indexed & index_runtime_attachment_text
+      const indexed0 = await callOp(context, litKey, LITERATURE_ATTACHMENTS_CAPABILITY, 'runtime_attachment_is_indexed', {attachmentId});
+      assert.equal(indexed0.ok, true);
+      assert.equal(indexed0.value, false);
+
+      const indexedWrite = await callOp(context, litKey, LITERATURE_ATTACHMENTS_CAPABILITY, 'index_runtime_attachment_text', {
+        itemId: itemLeftId, attachmentId, pages: [{pageIndex: 0, text: 'Quantum entanglement'}, {pageIndex: 1, text: 'Bell inequality'}],
+      }, 'req-index-1');
+      assert.equal(indexedWrite.ok, true, indexedWrite.ok ? '' : JSON.stringify(indexedWrite.error));
+
+      const indexed1 = await callOp(context, litKey, LITERATURE_ATTACHMENTS_CAPABILITY, 'runtime_attachment_is_indexed', {attachmentId});
+      assert.equal(indexed1.ok, true);
+      assert.equal(indexed1.value, true);
+
+      // 6-7. read & save NAL query collections (+ CAS conflict)
+      const nal0 = await callOp(context, litKey, LITERATURE_NAL_QUERY_CAPABILITY, 'read_runtime_nal_query_collections');
+      assert.equal(nal0.ok, true, nal0.ok ? '' : JSON.stringify(nal0.error));
+      const initialRev = (nal0.value as {revision: number}).revision;
+
+      const nalSaved = await callOp(context, litKey, LITERATURE_NAL_QUERY_CAPABILITY, 'save_runtime_nal_query_collections', {
+        value: {
+          definitions: [{
+            id: 'q1',
+            name: 'Primary Query',
+            conditions: [{copula: 'inheritance', subject: {kind: 'variable', name: '$x'}, predicate: {kind: 'concept', id: 'c1'}}],
+          }],
+          cache: {version: 1},
+          legacyImported: true,
+        },
+        expectedRevision: initialRev,
+      }, 'req-nal-1');
+      assert.equal(nalSaved.ok, true, nalSaved.ok ? '' : JSON.stringify(nalSaved.error));
+      assert.equal((nalSaved.value as {revision: number}).revision, initialRev + 1);
+
+      const nalConflict = await callOp(context, litKey, LITERATURE_NAL_QUERY_CAPABILITY, 'save_runtime_nal_query_collections', {
+        value: {definitions: [], cache: null, legacyImported: true},
+        expectedRevision: initialRev,
+      }, 'req-nal-conflict');
+      assert.equal(nalConflict.ok, false);
+      assert.equal(nalConflict.error.code, 'invalid_input');
+      assert.equal(nalConflict.error.queryErrorKind, 'nal_query_cas_conflict');
+
+      // 8-10. list duplicates, list merge history, decide duplicate
+      const dups0 = await callOp(context, litKey, LITERATURE_DUPLICATE_REVIEW_CAPABILITY, 'list_runtime_duplicate_candidates');
+      assert.equal(dups0.ok, true, dups0.ok ? '' : JSON.stringify(dups0.error));
+      assert.equal((dups0.value as {id: string; confidence: number}[])[0]?.id, dupCandidateId);
+      assert.equal((dups0.value as {id: string; confidence: number}[])[0]?.confidence, 0.92);
+
+      const merges = await callOp(context, litKey, LITERATURE_DUPLICATE_REVIEW_CAPABILITY, 'list_runtime_merge_operations');
+      assert.equal(merges.ok, true, merges.ok ? '' : JSON.stringify(merges.error));
+      assert.equal((merges.value as {id: string}[])[0]?.id, mergeOpId);
+
+      const decided = await callOp(context, litKey, LITERATURE_DUPLICATE_REVIEW_CAPABILITY, 'decide_runtime_duplicate_candidate', {
+        candidateId: dupCandidateId, decision: 'keep_both',
+      }, 'req-dup-1');
+      assert.equal(decided.ok, true, decided.ok ? '' : JSON.stringify(decided.error));
+
+      const dups1 = await callOp(context, litKey, LITERATURE_DUPLICATE_REVIEW_CAPABILITY, 'list_runtime_duplicate_candidates');
+      assert.equal(dups1.ok, true);
+      assert.deepEqual(dups1.value, []);
+    } finally {
+      await dataService.shutdown();
+      await store.sharedAgentConnection().close();
+    }
+  }
+
+  // Phase 2: cold reopen verifies persistence across both plugins and receipt replay.
+  {
+    const {dataService, store, context, litKey} = await openRuntime();
+    try {
+      const state = await callOp(context, litKey, LITERATURE_ATTACHMENTS_CAPABILITY, 'get_runtime_reading_state', {
+        itemId: itemLeftId, attachmentId,
+      });
+      assert.equal(state.ok, true);
+      assert.equal((state.value as {pageIndex: number}).pageIndex, 4);
+
+      const indexed = await callOp(context, litKey, LITERATURE_ATTACHMENTS_CAPABILITY, 'runtime_attachment_is_indexed', {attachmentId});
+      assert.equal(indexed.ok, true);
+      assert.equal(indexed.value, true);
+
+      const nal = await callOp(context, litKey, LITERATURE_NAL_QUERY_CAPABILITY, 'read_runtime_nal_query_collections');
+      assert.equal(nal.ok, true);
+      assert.equal((nal.value as {definitions: {id: string}[]}).definitions[0]?.id, 'q1');
+
+      const replayedDup = await callOp(context, litKey, LITERATURE_DUPLICATE_REVIEW_CAPABILITY, 'decide_runtime_duplicate_candidate', {
+        candidateId: dupCandidateId, decision: 'keep_both',
+      }, 'req-dup-1');
+      assert.equal(replayedDup.ok, true);
+    } finally {
+      await dataService.shutdown();
+      await store.sharedAgentConnection().close();
+    }
+  }
+
+  console.log(JSON.stringify({
+    status: 'passed',
+    literatureTablesAdopted: LITERATURE_ADOPTED_TABLES.length,
+    writingTablesAdopted: 34,
+    totalAdoptedTables: LITERATURE_ADOPTED_TABLES.length + 34,
+    operationsVerified: LITERATURE_BACKEND_OPERATIONS.length,
+    nativeServiceRegistered: false,
+    coldReopenVerified: true,
+  }));
+} finally {
+  await projection.close();
+  await rm(root, {recursive: true, force: true});
+}

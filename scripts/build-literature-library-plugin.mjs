@@ -1,4 +1,6 @@
 import {buildFrontendPlugin} from "../.dependencies/sdk/tooling/frontend-plugin-build.mjs";
+import {LITERATURE_PLUGIN_DATA} from "../backend/src/plugin-data-declaration.mts";
+
 await buildFrontendPlugin({
   role: "source",
   task: "C02",
@@ -6,6 +8,7 @@ await buildFrontendPlugin({
   receipt: "source-plugin-build",
   wrapper: "build-literature-library-plugin.mjs",
   manifestExport: "literatureLibraryManifest",
+  backendEntry: "backend/src/plugin-backend-main.mts",
   nativeCapabilities: [
     "literature.note-trace-decision", "literature.catalog-read", "literature.catalog-save",
     "literature.nal-query-collections", "literature.nal-bootstrap", "literature.nal-annotation",
@@ -25,7 +28,7 @@ await buildFrontendPlugin({
   ],
   nativeOperations: [
     "list_runtime_literature", "list_runtime_trashed_literature", "get_runtime_literature_item",
-    "save_runtime_literature_item", "list_runtime_duplicate_candidates", "list_runtime_merge_operations",
+    "save_runtime_literature_item",
     "undo_runtime_merge_operation", "merge_runtime_duplicate_candidate", "apply_runtime_literature_lifecycle",
     "apply_runtime_literature_metadata", "apply_runtime_literature_import_jobs", "list_runtime_evidence_claims",
     "list_runtime_evidence_sources", "list_runtime_claim_evidence", "list_runtime_evidence_matrices",
@@ -35,11 +38,11 @@ await buildFrontendPlugin({
     "list_runtime_reference_records", "save_runtime_reference_record", "search_runtime_research_concepts",
     "save_runtime_research_concept", "capture_runtime_research_concept_usage",
     "save_runtime_structured_reading_unit", "list_runtime_structured_reading_units", "attach_runtime_pdf_path",
-    "rename_runtime_literature_attachment", "remove_runtime_literature_attachment", "read_runtime_attachment",
-    "reveal_runtime_attachments_in_file_manager", "save_runtime_reading_state", "get_runtime_reading_state",
-    "runtime_attachment_is_indexed", "index_runtime_attachment_text", "start_runtime_pdf_import",
-    "preview_runtime_doi_metadata", "decide_runtime_duplicate_candidate", "read_runtime_nal_query_collections",
+    "remove_runtime_literature_attachment", "read_runtime_attachment",
+    "reveal_runtime_attachments_in_file_manager",
+    "start_runtime_pdf_import",
+    "preview_runtime_doi_metadata",
     "read_runtime_nal_network", "ensure_runtime_nal_annotation", "mutate_runtime_nal_network",
-    "save_runtime_nal_query_collections",
   ],
+  pluginData: LITERATURE_PLUGIN_DATA,
 });

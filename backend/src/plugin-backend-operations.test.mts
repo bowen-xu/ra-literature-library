@@ -1,0 +1,156 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import path from 'node:path';
+import {test} from 'node:test';
+import {fileURLToPath} from 'node:url';
+import type {DataValue, JsonValue, OperationContext} from '../../.dependencies/sdk/web/workbench-backend-sdk/lib/plugin-backend.js';
+import {createLiteratureBackendHandlers} from './plugin-backend-operations.mts';
+import {LITERATURE_ADOPTED_TABLES, LITERATURE_BACKEND_OPERATIONS, LITERATURE_STATEMENTS} from './plugin-data-declaration.mts';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const text = (value: string): DataValue => ({kind: 'text', value});
+const int = (value: bigint): DataValue => ({kind: 'integer', value});
+const real = (value: number): DataValue => ({kind: 'real', value});
+const nil: DataValue = {kind: 'null', value: null};
+
+function makeContext(options: {
+  readonly operation: string;
+  readonly access: 'read' | 'write';
+  readonly payload: JsonValue;
+  readonly reads?: Readonly<Record<string, readonly (readonly DataValue[])[]>>;
+  readonly writes?: Readonly<Record<string, bigint>>;
+}) {
+  const calls: {readonly kind: 'read' | 'write'; readonly statement: string; readonly args: readonly DataValue[]}[] = [];
+  const context: OperationContext = {
+    operation: options.operation,
+    access: options.access,
+    payload: options.payload,
+    async read(statement, args = []) {
+      calls.push({kind: 'read', statement, args});
+      return options.reads?.[statement] ?? [];
+    },
+    async write(statement, args = []) {
+      calls.push({kind: 'write', statement, args});
+      return options.writes?.[statement] ?? 0n;
+    },
+    async notifyDelete() {return 0n;},
+  };
+  return {context, calls};
+}
+
+test('literature backend declarations match handlers and SQL parameter counts', () => {
+  const handlers = createLiteratureBackendHandlers();
+  assert.deepEqual(Object.keys(handlers).sort(), LITERATURE_BACKEND_OPERATIONS.map(item => item.name).sort());
+  assert.equal(new Set(LITERATURE_ADOPTED_TABLES).size, 125);
+  for (const statement of LITERATURE_STATEMENTS) {
+    const sql = readFileSync(path.join(root, 'backend', statement.path), 'utf8');
+    const params = new Set(sql.match(/\?\d+/gu) ?? []);
+    assert.equal(params.size, statement.parameters.length, `${statement.id} parameter count`);
+    if (statement.access === 'write') assert.equal(statement.columns.length, 0);
+    else assert.ok(statement.columns.length > 0);
+  }
+});
+
+test('attachment rename, reading state, and text indexing validate inputs and emit exact SQL', async () => {
+  const handlers = createLiteratureBackendHandlers();
+
+  await assert.rejects(
+    () => handlers.rename_runtime_literature_attachment!(makeContext({
+      operation: 'rename_runtime_literature_attachment', access: 'write',
+      payload: {itemId: 'i1', attachmentId: 'a1', displayName: '  \u0000  '},
+    }).context),
+    {code: 'attachment_name_invalid'},
+  );
+
+  await assert.rejects(
+    () => handlers.rename_runtime_literature_attachment!(makeContext({
+      operation: 'rename_runtime_literature_attachment', access: 'write',
+      payload: {itemId: 'i1', attachmentId: 'a1', displayName: 'Clean.pdf'},
+      writes: {'attachment-rename': 0n},
+    }).context),
+    {code: 'not_found', message: '找不到文献或附件'},
+  );
+
+  const saveState = makeContext({
+    operation: 'save_runtime_reading_state', access: 'write',
+    payload: {itemId: 'i1', attachmentId: 'a1', pageIndex: 3, zoom: 10, viewStateJson: null},
+    writes: {'attachment-reading-state-save': 1n},
+  });
+  assert.equal(await handlers.save_runtime_reading_state!(saveState.context), null);
+  assert.deepEqual(saveState.calls[0]?.args, [text('i1'), text('a1'), int(3n), real(3), nil]);
+
+  const gotState = makeContext({
+    operation: 'get_runtime_reading_state', access: 'read',
+    payload: {itemId: 'i1', attachmentId: 'a1'},
+    reads: {'attachment-reading-state-get': [[int(3n), real(1.5), nil]]},
+  });
+  assert.deepEqual(await handlers.get_runtime_reading_state!(gotState.context), {pageIndex: 3, zoom: 1.5, viewStateJson: null});
+
+  const indexed = makeContext({
+    operation: 'runtime_attachment_is_indexed', access: 'read',
+    payload: {attachmentId: 'a1'},
+    reads: {'attachment-is-indexed': [[int(1n)]]},
+  });
+  assert.equal(await handlers.runtime_attachment_is_indexed!(indexed.context), true);
+
+  const indexCtx = makeContext({
+    operation: 'index_runtime_attachment_text', access: 'write',
+    payload: {itemId: 'i1', attachmentId: 'a1', pages: [{pageIndex: 0, text: 'hello'}, {pageIndex: 1, text: 'world'}]},
+    writes: {
+      'attachment-index-job-running': 1n,
+      'attachment-index-pages-delete': 0n,
+      'attachment-index-page-insert': 1n,
+      'attachment-index-fts': 1n,
+      'attachment-index-job-completed': 1n,
+    },
+  });
+  assert.equal(await handlers.index_runtime_attachment_text!(indexCtx.context), null);
+  assert.deepEqual(indexCtx.calls.map(c => c.statement), [
+    'attachment-index-job-running',
+    'attachment-index-pages-delete',
+    'attachment-index-page-insert',
+    'attachment-index-page-insert',
+    'attachment-index-fts',
+    'attachment-index-job-completed',
+  ]);
+});
+
+test('NAL query collections and duplicate review enforce validation and CAS conflicts', async () => {
+  const handlers = createLiteratureBackendHandlers();
+
+  const readNal = makeContext({
+    operation: 'read_runtime_nal_query_collections', access: 'read', payload: {},
+    reads: {'nal-query-read': [[int(4n), text('[]'), nil, int(1n)]]},
+  });
+  assert.deepEqual(await handlers.read_runtime_nal_query_collections!(readNal.context), {
+    revision: 4, definitions: [], cache: null, legacyImported: true,
+  });
+
+  await assert.rejects(
+    () => handlers.save_runtime_nal_query_collections!(makeContext({
+      operation: 'save_runtime_nal_query_collections', access: 'write',
+      payload: {value: {definitions: [], cache: null, legacyImported: true}, expectedRevision: 3},
+      writes: {'nal-query-save': 0n},
+    }).context),
+    (cause: unknown) => {
+      const err = cause as {code?: string; details?: {queryErrorKind?: string}};
+      return err.code === 'invalid_input' && err.details?.queryErrorKind === 'nal_query_cas_conflict';
+    },
+  );
+
+  const dupList = makeContext({
+    operation: 'list_runtime_duplicate_candidates', access: 'read', payload: {},
+    reads: {'duplicate-candidates-list': [[text('c1'), text('l1'), text('Left'), text('r1'), text('Right'), text('doi'), real(0.95)]]},
+  });
+  assert.deepEqual(await handlers.list_runtime_duplicate_candidates!(dupList.context), [{
+    id: 'c1', leftItemId: 'l1', leftTitle: 'Left', rightItemId: 'r1', rightTitle: 'Right', reason: 'doi', confidence: 0.95,
+  }]);
+
+  await assert.rejects(
+    () => handlers.decide_runtime_duplicate_candidate!(makeContext({
+      operation: 'decide_runtime_duplicate_candidate', access: 'write',
+      payload: {candidateId: 'c1', decision: 'bogus'},
+    }).context),
+    {code: 'invalid_input'},
+  );
+});
