@@ -10,4 +10,10 @@ export const literaturePdfImportResources = Object.freeze([
   "pdf-import-progress.v1.sql",
   "pdf-import-fail-job.v1.sql",
   "pdf-import-fail-pending.v1.sql",
+  // The owners' statements for taking back a failed import's item (Core migration 240).
+  "pdf-import-referred.v1.sql",
+  "pdf-import-forget-history.v1.sql",
+  "pdf-import-forget-sessions.v1.sql",
+  "pdf-import-forget-scopes.v1.sql",
+  "pdf-import-forget-membership.v1.sql",
 ]);
