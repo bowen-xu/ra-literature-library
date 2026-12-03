@@ -41,6 +41,7 @@
     "test": "vitest run src",
     "check": "pnpm typecheck && pnpm test && pnpm typecheck:backend && pnpm test:backend",
     "test:backend": "node --experimental-strip-types --test backend/src/*.test.mts host/src/*.test.mts",
+    "test:acceptance:takeback": "node --experimental-transform-types tests/acceptance/pdf-import-takeback.mts",
     "typecheck:backend": "tsc -p tsconfig.backend.json",
     "typecheck:preview": "pnpm --dir preview typecheck",
     "build:preview": "pnpm --dir preview build",
