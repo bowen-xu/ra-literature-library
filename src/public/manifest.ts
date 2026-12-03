@@ -7,7 +7,7 @@ export const literatureLibraryManifest = {
   displayName: "文献管理",
   description: "整理文献、阅读 PDF，管理来源与研究证据。",
   dependencies: { required: [], optional: [] },
-  provides: [{ id: "literature.catalog", version: 1 }, { id: "literature.citations", version: 1 }],
+  provides: [{ id: "literature.catalog", version: 1 }, { id: "source.citations", version: 1 }, { id: "literature.citations", version: 1 }],
   consumes: {
     required: ["core.workbench", "core.workbench.source-workspace-host", "core.sdk.literature-shared", "core.structured-resources.write-diagnostics", "core.notes", "core.editor", "core.hbs", "core.agent", "core.agent.tools", "core.resources", "core.pdf", "core.models", "core.docling", "core.platform", "core.platform.confirmation"]
       .map(id => ({ id, version: 1, provider: "core" })),

@@ -39,12 +39,14 @@ export function activate(context: PluginActivationContext): void {
   // Without a packaged host, browser and preview ports keep their own resolution.
   const {transport} = context;
   context.onDispose(configureLiteratureServices(transport.packageKey === undefined ? undefined : createRuntimeLiteraturePort(transport)));
-  context.provideCapability({id: "literature.citations", version: 1, service: {
+  const citations = {
     list: (query?: string) => getLiteratureGateway().list(query),
     get: (id: string) => getLiteratureGateway().get(id),
     save: (draft: LiteratureDraft) => getLiteratureGateway().save(draft),
     updateMetadataField: (itemId: string, patch: LiteratureMetadataPatch) => getLiteratureGateway().updateMetadataField(itemId, patch),
-  } satisfies LiteratureInteroperability});
+  } satisfies LiteratureInteroperability;
+  context.provideCapability({id: "source.citations", version: 1, service: citations});
+  context.provideCapability({id: "literature.citations", version: 1, service: citations});
   const view = context.registerView({
     id: "library", title: "文献", sourceRole: "reader", icon: LibraryBig, priority: 300, restore: libraryNavigationRestore,
     agent: literatureAgentExtensions(),
