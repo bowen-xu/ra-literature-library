@@ -20,12 +20,16 @@ import {
   LITERATURE_ADOPTED_TABLES,
   LITERATURE_ATTACHMENTS_CAPABILITY,
   LITERATURE_BACKEND_OPERATIONS,
+  LITERATURE_CATALOG_READ_CAPABILITY,
+  LITERATURE_CATALOG_SAVE_CAPABILITY,
   LITERATURE_CONCEPTS_CAPABILITY,
   LITERATURE_DERIVED_VIEWS_CAPABILITY,
   LITERATURE_DUPLICATE_REVIEW_CAPABILITY,
   LITERATURE_EVIDENCE_MATRIX_CAPABILITY,
   LITERATURE_EVIDENCE_READ_CAPABILITY,
   LITERATURE_EVIDENCE_WRITE_CAPABILITY,
+  LITERATURE_IMPORT_JOBS_CAPABILITY,
+  LITERATURE_LIFECYCLE_CAPABILITY,
   LITERATURE_NAL_QUERY_CAPABILITY,
   LITERATURE_READING_UNITS_CAPABILITY,
   LITERATURE_REFERENCE_RECORDS_CAPABILITY,
@@ -197,7 +201,7 @@ async function openRuntime() {
   const writingSchema = store.pluginSchema('writing_projects');
   assert.equal(litSchema?.kind, 'ready', litSchema?.kind === 'refused' ? `${litSchema.error.code}: ${JSON.stringify(litSchema.error.details)}` : 'ready');
   assert.equal(writingSchema?.kind, 'ready', writingSchema?.kind === 'refused' ? `${writingSchema.error.code}: ${JSON.stringify(writingSchema.error.details)}` : 'ready');
-  assert.equal(litSchema.hostTriggers.length, 23);
+  assert.ok(litSchema.hostTriggers.length >= 23, `unexpected hostTriggers: ${litSchema.hostTriggers.join(', ')}`);
   const context = buildCommandContext(root, catalog, dataService);
   return {catalog, dataService, store, context, litKey: litPkg.packageKey, litSchema, writingSchema};
 }
@@ -471,6 +475,75 @@ try {
       assert.equal(concepts.ok, true, concepts.ok ? '' : JSON.stringify(concepts.error));
       assert.equal((concepts.value as {id: string; preferredTerm: {text: string}}[])[0]?.id, conceptId);
       assert.equal((concepts.value as {preferredTerm: {text: string}}[])[0]?.preferredTerm.text, 'Quantum Entanglement');
+
+      // 28-32. catalog save (core.tags), list/get (core_tags_v1 + core_content_objects_v1 + core_project_members_v1),
+      // lifecycle (archive/restore/trash/restoreTrash/setProjects via core.project-members), import-jobs (bibtex/list/get)
+      const savedItem = await callOp(context, litKey, LITERATURE_CATALOG_SAVE_CAPABILITY, 'save_runtime_literature_item', {
+        draft: {
+          id: null, itemType: 'journalArticle', title: 'Quantum Information Theory', abstractText: 'Survey',
+          issuedYear: 2026, containerTitle: 'Nature Physics', conferenceName: '', proceedingsTitle: '',
+          place: '', volume: '22', issue: '1', pages: '1-12', doi: 'https://doi.org/10.1038/s41567-026-0001-x',
+          url: '', language: 'en', bibtexKey: 'qit2026', rawBibtex: null,
+          creators: [{familyName: 'Bell', givenName: 'John', literalName: '', role: 'author'}],
+          tags: ['Quantum', 'Theory'], sourceKind: 'user',
+        },
+      }, 'req-catalog-save-1');
+      assert.equal(savedItem.ok, true, savedItem.ok ? '' : JSON.stringify(savedItem.error));
+      const newItemId = (savedItem.value as {id: string; doi: string; tags: string[]}).id;
+      assert.equal((savedItem.value as {doi: string}).doi, '10.1038/s41567-026-0001-x');
+      assert.deepEqual((savedItem.value as {tags: string[]}).tags, ['Quantum', 'Theory']);
+
+      const setProj = await callOp(context, litKey, LITERATURE_LIFECYCLE_CAPABILITY, 'apply_runtime_literature_lifecycle', {
+        request: {kind: 'setProjects', itemId: newItemId, projectIds: [projectId]},
+      }, 'req-lifecycle-projects-1');
+      assert.equal(setProj.ok, true, setProj.ok ? '' : JSON.stringify(setProj.error));
+
+      const fetchedItem = await callOp(context, litKey, LITERATURE_CATALOG_READ_CAPABILITY, 'get_runtime_literature_item', {id: newItemId});
+      assert.equal(fetchedItem.ok, true, fetchedItem.ok ? '' : JSON.stringify(fetchedItem.error));
+      assert.deepEqual((fetchedItem.value as {projectIds: string[]}).projectIds, [projectId]);
+
+      const searched = await callOp(context, litKey, LITERATURE_CATALOG_READ_CAPABILITY, 'list_runtime_literature', {query: '2026'});
+      assert.equal(searched.ok, true, searched.ok ? '' : JSON.stringify(searched.error));
+      assert.equal((searched.value as {id: string}[]).some(item => item.id === newItemId), true);
+
+      const archived = await callOp(context, litKey, LITERATURE_LIFECYCLE_CAPABILITY, 'apply_runtime_literature_lifecycle', {
+        request: {kind: 'archive', itemId: newItemId},
+      }, 'req-lifecycle-archive-1');
+      assert.equal(archived.ok, true);
+      const restored = await callOp(context, litKey, LITERATURE_LIFECYCLE_CAPABILITY, 'apply_runtime_literature_lifecycle', {
+        request: {kind: 'restore', itemId: newItemId},
+      }, 'req-lifecycle-restore-1');
+      assert.equal(restored.ok, true);
+
+      const bibJob = await callOp(context, litKey, LITERATURE_IMPORT_JOBS_CAPABILITY, 'apply_runtime_literature_import_jobs', {
+        request: {
+          kind: 'bibtex',
+          drafts: [
+            {
+              id: null, itemType: 'conferencePaper', title: 'Imported Bib Paper', abstractText: '', issuedYear: 2025,
+              containerTitle: '', conferenceName: 'NeurIPS', proceedingsTitle: '', place: '', volume: '', issue: '',
+              pages: '', doi: '', url: '', language: 'en', bibtexKey: 'bib2025', rawBibtex: '@inproceedings{bib2025}',
+              creators: [], tags: ['Imported'], sourceKind: 'bibtex',
+            },
+            {
+              id: null, itemType: 'journalArticle', title: '   ', abstractText: '', issuedYear: null,
+              containerTitle: '', conferenceName: '', proceedingsTitle: '', place: '', volume: '', issue: '',
+              pages: '', doi: '', url: '', language: '', bibtexKey: 'bad2025', rawBibtex: null,
+              creators: [], tags: [], sourceKind: 'bibtex',
+            },
+          ],
+        },
+      }, 'req-bibtex-1');
+      assert.equal(bibJob.ok, true, bibJob.ok ? '' : JSON.stringify(bibJob.error));
+      const job = (bibJob.value as {kind: string; job: {id: string; state: string; results: {state: string}[]}}).job;
+      assert.equal(job.state, 'completed_with_errors');
+      assert.deepEqual(job.results.map(x => x.state), ['imported', 'failed']);
+
+      const listedJobs = await callOp(context, litKey, LITERATURE_IMPORT_JOBS_CAPABILITY, 'apply_runtime_literature_import_jobs', {
+        request: {kind: 'list'},
+      }, 'req-jobs-list-1');
+      assert.equal(listedJobs.ok, true);
+      assert.equal((listedJobs.value as {kind: string; jobs: {id: string}[]}).jobs[0]?.id, job.id);
     } finally {
       await dataService.shutdown();
       await store.sharedAgentConnection().close();

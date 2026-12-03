@@ -341,6 +341,9 @@ const BACKEND_WRITE_OPERATIONS = new Set<string>([
   "link_runtime_claim_to_anchor",
   "create_runtime_claim_with_evidence",
   "save_runtime_structured_reading_unit",
+  "save_runtime_literature_item",
+  "apply_runtime_literature_lifecycle",
+  "apply_runtime_literature_import_jobs",
 ]);
 
 let literatureRequestCounter = 0;

@@ -1,3 +1,4 @@
+import {LITERATURE_CATALOG_STATEMENTS} from './plugin-data-catalog-statements.mts';
 import {LITERATURE_EVIDENCE_STATEMENTS} from './plugin-data-evidence-statements.mts';
 
 export interface StatementFieldSpec {
@@ -29,6 +30,10 @@ export const LITERATURE_EVIDENCE_READ_CAPABILITY = 'literature.evidence-read';
 export const LITERATURE_EVIDENCE_WRITE_CAPABILITY = 'literature.evidence-write';
 export const LITERATURE_READING_UNITS_CAPABILITY = 'literature.reading-units';
 export const LITERATURE_CONCEPTS_CAPABILITY = 'literature.concepts';
+export const LITERATURE_CATALOG_READ_CAPABILITY = 'literature.catalog-read';
+export const LITERATURE_CATALOG_SAVE_CAPABILITY = 'literature.catalog-save';
+export const LITERATURE_LIFECYCLE_CAPABILITY = 'literature.lifecycle';
+export const LITERATURE_IMPORT_JOBS_CAPABILITY = 'literature.import-jobs';
 
 const text: StatementFieldSpec = {dataType: 'text', nullable: false};
 const nullableText: StatementFieldSpec = {dataType: 'text', nullable: true};
@@ -537,6 +542,7 @@ export const LITERATURE_STATEMENTS: readonly StatementSpec[] = [
     columns: [integer],
   },
   ...LITERATURE_EVIDENCE_STATEMENTS,
+  ...LITERATURE_CATALOG_STATEMENTS,
 ];
 
 export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
@@ -567,6 +573,11 @@ export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
   {name: 'list_runtime_structured_reading_units', capability: LITERATURE_READING_UNITS_CAPABILITY, access: 'read'},
   {name: 'save_runtime_structured_reading_unit', capability: LITERATURE_READING_UNITS_CAPABILITY, access: 'write'},
   {name: 'search_runtime_research_concepts', capability: LITERATURE_CONCEPTS_CAPABILITY, access: 'read'},
+  {name: 'list_runtime_literature', capability: LITERATURE_CATALOG_READ_CAPABILITY, access: 'read'},
+  {name: 'get_runtime_literature_item', capability: LITERATURE_CATALOG_READ_CAPABILITY, access: 'read'},
+  {name: 'save_runtime_literature_item', capability: LITERATURE_CATALOG_SAVE_CAPABILITY, access: 'write'},
+  {name: 'apply_runtime_literature_lifecycle', capability: LITERATURE_LIFECYCLE_CAPABILITY, access: 'write'},
+  {name: 'apply_runtime_literature_import_jobs', capability: LITERATURE_IMPORT_JOBS_CAPABILITY, access: 'write'},
 ];
 
 export const LITERATURE_PLUGIN_DATA = {
@@ -574,7 +585,8 @@ export const LITERATURE_PLUGIN_DATA = {
   foreignKeyTargets: LITERATURE_FOREIGN_KEY_TARGETS,
   triggers: LITERATURE_TRIGGERS,
   views: [] as readonly string[],
-  reads: ['core_projects_v1', 'core_project_members_v1', 'core_note_blocks_v1'] as readonly string[],
+  reads: ['core_projects_v1', 'core_project_members_v1', 'core_note_blocks_v1', 'core_tags_v1', 'core_content_objects_v1'] as readonly string[],
+  participants: ['core.tags', 'core.project-members'] as readonly string[],
   migrations: [] as readonly {readonly version: number; readonly path: string}[],
   statements: LITERATURE_STATEMENTS,
   operations: LITERATURE_BACKEND_OPERATIONS,
