@@ -1,3 +1,5 @@
+import {LITERATURE_EVIDENCE_STATEMENTS} from './plugin-data-evidence-statements.mts';
+
 export interface StatementFieldSpec {
   readonly dataType: 'integer' | 'real' | 'text' | 'blob';
   readonly nullable: boolean;
@@ -23,6 +25,10 @@ export const LITERATURE_DUPLICATE_REVIEW_CAPABILITY = 'literature.duplicate-revi
 export const LITERATURE_DERIVED_VIEWS_CAPABILITY = 'literature.derived-views';
 export const LITERATURE_REFERENCE_RECORDS_CAPABILITY = 'literature.reference-records';
 export const LITERATURE_EVIDENCE_MATRIX_CAPABILITY = 'literature.evidence-matrix';
+export const LITERATURE_EVIDENCE_READ_CAPABILITY = 'literature.evidence-read';
+export const LITERATURE_EVIDENCE_WRITE_CAPABILITY = 'literature.evidence-write';
+export const LITERATURE_READING_UNITS_CAPABILITY = 'literature.reading-units';
+export const LITERATURE_CONCEPTS_CAPABILITY = 'literature.concepts';
 
 const text: StatementFieldSpec = {dataType: 'text', nullable: false};
 const nullableText: StatementFieldSpec = {dataType: 'text', nullable: true};
@@ -530,6 +536,7 @@ export const LITERATURE_STATEMENTS: readonly StatementSpec[] = [
     parameters: [text, text],
     columns: [integer],
   },
+  ...LITERATURE_EVIDENCE_STATEMENTS,
 ];
 
 export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
@@ -549,7 +556,17 @@ export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
   {name: 'save_runtime_reference_record', capability: LITERATURE_REFERENCE_RECORDS_CAPABILITY, access: 'write'},
   {name: 'list_runtime_evidence_matrices', capability: LITERATURE_EVIDENCE_MATRIX_CAPABILITY, access: 'read'},
   {name: 'list_runtime_evidence_matrix_cells', capability: LITERATURE_EVIDENCE_MATRIX_CAPABILITY, access: 'read'},
+  {name: 'save_runtime_evidence_matrix', capability: LITERATURE_EVIDENCE_MATRIX_CAPABILITY, access: 'write'},
   {name: 'save_runtime_evidence_matrix_cell', capability: LITERATURE_EVIDENCE_MATRIX_CAPABILITY, access: 'write'},
+  {name: 'list_runtime_evidence_claims', capability: LITERATURE_EVIDENCE_READ_CAPABILITY, access: 'read'},
+  {name: 'list_runtime_evidence_sources', capability: LITERATURE_EVIDENCE_READ_CAPABILITY, access: 'read'},
+  {name: 'list_runtime_claim_evidence', capability: LITERATURE_EVIDENCE_READ_CAPABILITY, access: 'read'},
+  {name: 'save_runtime_evidence_claim', capability: LITERATURE_EVIDENCE_WRITE_CAPABILITY, access: 'write'},
+  {name: 'link_runtime_claim_to_anchor', capability: LITERATURE_EVIDENCE_WRITE_CAPABILITY, access: 'write'},
+  {name: 'create_runtime_claim_with_evidence', capability: LITERATURE_EVIDENCE_WRITE_CAPABILITY, access: 'write'},
+  {name: 'list_runtime_structured_reading_units', capability: LITERATURE_READING_UNITS_CAPABILITY, access: 'read'},
+  {name: 'save_runtime_structured_reading_unit', capability: LITERATURE_READING_UNITS_CAPABILITY, access: 'write'},
+  {name: 'search_runtime_research_concepts', capability: LITERATURE_CONCEPTS_CAPABILITY, access: 'read'},
 ];
 
 export const LITERATURE_PLUGIN_DATA = {
@@ -557,7 +574,7 @@ export const LITERATURE_PLUGIN_DATA = {
   foreignKeyTargets: LITERATURE_FOREIGN_KEY_TARGETS,
   triggers: LITERATURE_TRIGGERS,
   views: [] as readonly string[],
-  reads: [] as readonly string[],
+  reads: ['core_projects_v1', 'core_project_members_v1', 'core_note_blocks_v1'] as readonly string[],
   migrations: [] as readonly {readonly version: number; readonly path: string}[],
   statements: LITERATURE_STATEMENTS,
   operations: LITERATURE_BACKEND_OPERATIONS,

@@ -335,7 +335,12 @@ const BACKEND_WRITE_OPERATIONS = new Set<string>([
   "decide_runtime_duplicate_candidate",
   "save_runtime_derived_research_view",
   "save_runtime_reference_record",
+  "save_runtime_evidence_matrix",
   "save_runtime_evidence_matrix_cell",
+  "save_runtime_evidence_claim",
+  "link_runtime_claim_to_anchor",
+  "create_runtime_claim_with_evidence",
+  "save_runtime_structured_reading_unit",
 ]);
 
 let literatureRequestCounter = 0;

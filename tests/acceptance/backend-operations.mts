@@ -20,10 +20,14 @@ import {
   LITERATURE_ADOPTED_TABLES,
   LITERATURE_ATTACHMENTS_CAPABILITY,
   LITERATURE_BACKEND_OPERATIONS,
+  LITERATURE_CONCEPTS_CAPABILITY,
   LITERATURE_DERIVED_VIEWS_CAPABILITY,
   LITERATURE_DUPLICATE_REVIEW_CAPABILITY,
   LITERATURE_EVIDENCE_MATRIX_CAPABILITY,
+  LITERATURE_EVIDENCE_READ_CAPABILITY,
+  LITERATURE_EVIDENCE_WRITE_CAPABILITY,
   LITERATURE_NAL_QUERY_CAPABILITY,
+  LITERATURE_READING_UNITS_CAPABILITY,
   LITERATURE_REFERENCE_RECORDS_CAPABILITY,
 } from '../../backend/src/plugin-data-declaration.mts';
 
@@ -39,6 +43,10 @@ const dupCandidateId = uuid('5');
 const mergeOpId = uuid('6');
 const anchorId = uuid('7');
 const matrixId = uuid('8');
+const notePageId = uuid('9');
+const noteBlockId = uuid('a');
+const conceptId = uuid('b');
+const termId = uuid('c');
 const contentSha = 'a'.repeat(64);
 const at = '2026-12-01T00:00:00.000Z';
 
@@ -139,10 +147,17 @@ async function seedFixtureData(store: AppStore): Promise<void> {
     await db.run("insert into bibliographic_items(id,item_type,title,created_at,updated_at) values(?1,'journalArticle','Left Paper',?2,?2)", [itemLeftId, at]);
     await db.run("insert into bibliographic_items(id,item_type,title,created_at,updated_at) values(?1,'journalArticle','Right Paper',?2,?2)", [itemRightId, at]);
     await db.run("insert into bibliographic_items(id,item_type,title,created_at,updated_at,archived_at) values(?1,'journalArticle','Merged Paper',?2,?2,?2)", [itemMergedId, at]);
+    await db.run("insert into project_items(project_id,item_id,added_at) values(?1,?2,?3),(?1,?4,?3)", [projectId, itemLeftId, at, itemRightId]);
+    await db.run("insert into note_pages(id,title,position,status,is_favorite,revision,created_at,updated_at,document_title) values(?1,'Reading Note',0,'active',0,1,?2,?2,'Reading Note')", [notePageId, at]);
+    await db.run("insert into note_blocks(id,scope_kind,page_id,position,block_type,props_json,content_json,plain_text,revision,status,is_favorite,created_at,updated_at) values(?1,'page',?2,0,'reading_highlight','{}','[]','Highlighted finding',1,'active',0,?3,?3)", [noteBlockId, notePageId, at]);
     await db.run("insert into literature_search(item_id,title,creators,identifiers,tags,full_text) values(?1,'Left Paper','','','','')", [itemLeftId]);
     await db.run("insert into attachments(id,item_id,content_sha256,display_name,source_path,created_at) values(?1,?2,?3,'original.pdf','/tmp/original.pdf',?4)", [attachmentId, itemLeftId, contentSha, at]);
     await db.run("insert into source_anchors(id,item_id,attachment_id,content_sha256,page_index,quote_exact,created_at) values(?1,?2,?3,?4,0,'Key finding',?5)", [anchorId, itemLeftId, attachmentId, contentSha, at]);
+    await db.run("insert into reading_note_sources(block_id,page_id,note_type,color,current_anchor_id,paper_id_snapshot,paper_title_snapshot,attachment_id_snapshot,attachment_name_snapshot,content_sha256,page_index,rects_json,quote_exact,quote_prefix,quote_suffix,locator_version,created_at,updated_at) values(?1,?2,'highlight','yellow',?3,?4,'Left Paper',?5,'original.pdf',?6,0,'[]','Key finding','','',1,?7,?7)", [noteBlockId, notePageId, anchorId, itemLeftId, attachmentId, contentSha, at]);
     await db.run("insert into evidence_matrices(id,project_id,title,paper_ids_json,dimensions_json,current_revision,created_at,updated_at) values(?1,?2,'Method Comparison',?3,?4,1,?5,?5)", [matrixId, projectId, JSON.stringify([itemLeftId, itemRightId]), JSON.stringify([{id: 'dim-1', label: 'Method'}]), at]);
+    await db.run("insert into concepts(id,label,explanation,disambiguation,domain,tradition,period,provenance_kind,revision,created_at,updated_at) values(?1,'Entanglement','Non-local correlation','','Physics','','','human_original',1,?2,?2)", [conceptId, at]);
+    await db.run("insert into terms(id,text,normalized_text,language,provenance_kind,revision,created_at,updated_at) values(?1,'Quantum Entanglement','quantum entanglement','en','human_original',1,?2,?2)", [termId, at]);
+    await db.run("insert into concept_terms(concept_id,term_id,relation_kind,created_at) values(?1,?2,'preferred',?3)", [conceptId, termId, at]);
     await db.run("insert into duplicate_candidates(id,left_item_id,right_item_id,reason,confidence,created_at) values(?1,?2,?3,'doi_match',0.92,?4)", [dupCandidateId, itemLeftId, itemRightId, at]);
     await db.run("insert into merge_operations(id,survivor_item_id,merged_item_id,snapshot_json,state,created_at) values(?1,?2,?3,'{}','applied',?4)", [mergeOpId, itemLeftId, itemMergedId, at]);
   } finally {
@@ -386,6 +401,76 @@ try {
       const refs = await callOp(context, litKey, LITERATURE_REFERENCE_RECORDS_CAPABILITY, 'list_runtime_reference_records', {paperId: itemLeftId});
       assert.equal(refs.ok, true);
       assert.equal((refs.value as {rawText: string}[])[0]?.rawText, 'Right Paper (2025)');
+
+      // 18-23. evidence read + write (claims, sources via core_note_blocks_v1 + core_project_members_v1, links, create-with-evidence)
+      const sourcesList = await callOp(context, litKey, LITERATURE_EVIDENCE_READ_CAPABILITY, 'list_runtime_evidence_sources', {projectId});
+      assert.equal(sourcesList.ok, true, sourcesList.ok ? '' : JSON.stringify(sourcesList.error));
+      assert.equal((sourcesList.value as {anchorId: string; annotationType: string; annotationBody: string}[])[0]?.anchorId, anchorId);
+      assert.equal((sourcesList.value as {annotationType: string; annotationBody: string}[])[0]?.annotationType, 'highlight');
+      assert.equal((sourcesList.value as {annotationBody: string}[])[0]?.annotationBody, 'Highlighted finding');
+
+      const createdClaim = await callOp(context, litKey, LITERATURE_EVIDENCE_WRITE_CAPABILITY, 'create_runtime_claim_with_evidence', {
+        claim: {id: null, projectId, statement: 'Protocol improves reproducibility', epistemicRole: 'synthesis', expectedRevision: null, changeReason: 'initial claim'},
+        evidence: {anchorId, stance: 'supports', rationale: 'Direct benchmark measurement'},
+      }, 'req-claim-create-1');
+      assert.equal(createdClaim.ok, true, createdClaim.ok ? '' : JSON.stringify(createdClaim.error));
+      const claimId = (createdClaim.value as {id: string; projectTitle: string; evidenceCount: number}).id;
+      assert.equal((createdClaim.value as {projectTitle: string}).projectTitle, 'Literature Backend Test');
+      assert.equal((createdClaim.value as {evidenceCount: number}).evidenceCount, 1);
+
+      const updatedClaim = await callOp(context, litKey, LITERATURE_EVIDENCE_WRITE_CAPABILITY, 'save_runtime_evidence_claim', {
+        draft: {id: claimId, projectId, statement: 'Protocol significantly improves reproducibility', epistemicRole: 'synthesis', expectedRevision: 1, changeReason: 'refine'},
+      }, 'req-claim-update-1');
+      assert.equal(updatedClaim.ok, true, updatedClaim.ok ? '' : JSON.stringify(updatedClaim.error));
+      assert.equal((updatedClaim.value as {revision: number}).revision, 2);
+
+      const relinked = await callOp(context, litKey, LITERATURE_EVIDENCE_WRITE_CAPABILITY, 'link_runtime_claim_to_anchor', {
+        draft: {claimId, anchorId, stance: 'supports', rationale: 'Updated rationale'},
+      }, 'req-claim-link-1');
+      assert.equal(relinked.ok, true, relinked.ok ? '' : JSON.stringify(relinked.error));
+      assert.equal((relinked.value as {rationale: string}).rationale, 'Updated rationale');
+
+      const claimsList = await callOp(context, litKey, LITERATURE_EVIDENCE_READ_CAPABILITY, 'list_runtime_evidence_claims', {projectId});
+      assert.equal(claimsList.ok, true);
+      assert.equal((claimsList.value as {id: string; revision: number}[])[0]?.revision, 2);
+
+      const claimEvidence = await callOp(context, litKey, LITERATURE_EVIDENCE_READ_CAPABILITY, 'list_runtime_claim_evidence', {claimId});
+      assert.equal(claimEvidence.ok, true);
+      assert.equal((claimEvidence.value as {source: {anchorId: string}}[])[0]?.source.anchorId, anchorId);
+
+      // 24. save_runtime_evidence_matrix (create + update using core_project_members_v1)
+      const savedMatrix = await callOp(context, litKey, LITERATURE_EVIDENCE_MATRIX_CAPABILITY, 'save_runtime_evidence_matrix', {
+        draft: {
+          id: null, projectId, title: 'Protocol Matrix', paperIds: [itemLeftId, itemRightId],
+          dimensions: [{id: 'd1', label: 'Setup'}, {id: 'd2', label: 'Metrics'}],
+          expectedRevision: null, changeReason: 'create matrix',
+        },
+      }, 'req-matrix-save-1');
+      assert.equal(savedMatrix.ok, true, savedMatrix.ok ? '' : JSON.stringify(savedMatrix.error));
+      assert.equal((savedMatrix.value as {revision: number; title: string}).title, 'Protocol Matrix');
+
+      // 25-26. save & list structured reading units (uses core_projects_v1)
+      const savedUnit = await callOp(context, litKey, LITERATURE_READING_UNITS_CAPABILITY, 'save_runtime_structured_reading_unit', {
+        draft: {
+          id: null, projectId, paperId: itemLeftId, unitKind: 'key_result', title: 'Main Result',
+          body: 'Achieves 95% accuracy across benchmarks.', epistemicRole: 'source_paraphrase',
+          anchorId, evidenceStance: 'supports', evidenceRationale: 'Table 2', expectedRevision: null, changeReason: 'manual_save',
+        },
+      }, 'req-unit-save-1');
+      assert.equal(savedUnit.ok, true, savedUnit.ok ? '' : JSON.stringify(savedUnit.error));
+      assert.equal((savedUnit.value as {projectTitle: string; paperTitle: string; evidenceCount: number}).projectTitle, 'Literature Backend Test');
+      assert.equal((savedUnit.value as {paperTitle: string}).paperTitle, 'Left Paper');
+      assert.equal((savedUnit.value as {evidenceCount: number}).evidenceCount, 1);
+
+      const unitsList = await callOp(context, litKey, LITERATURE_READING_UNITS_CAPABILITY, 'list_runtime_structured_reading_units', {projectId, paperId: itemLeftId});
+      assert.equal(unitsList.ok, true);
+      assert.equal((unitsList.value as {title: string}[])[0]?.title, 'Main Result');
+
+      // 27. search_runtime_research_concepts
+      const concepts = await callOp(context, litKey, LITERATURE_CONCEPTS_CAPABILITY, 'search_runtime_research_concepts', {query: 'entangle'});
+      assert.equal(concepts.ok, true, concepts.ok ? '' : JSON.stringify(concepts.error));
+      assert.equal((concepts.value as {id: string; preferredTerm: {text: string}}[])[0]?.id, conceptId);
+      assert.equal((concepts.value as {preferredTerm: {text: string}}[])[0]?.preferredTerm.text, 'Quantum Entanglement');
     } finally {
       await dataService.shutdown();
       await store.sharedAgentConnection().close();
