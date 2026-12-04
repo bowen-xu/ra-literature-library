@@ -7,6 +7,8 @@ export const HTML_RESPONSE_LIMIT = 2 * 1024 * 1024;
 
 export type DoiMetadataError = {readonly kind: 'request' | 'parse'; readonly message: string};
 export interface PreparedDoiMetadata {readonly adapter: string; readonly contentType: string; readonly body: string; readonly draft: CatalogDraft; readonly evidence: readonly {readonly kind: string; readonly value: string}[]}
+/** The SDK's resolver/publisher HTTP failure shape, as consumed by the backend. */
+export type DoiHttpError = DoiHttpErrorV1;
 export type PublisherOutcome = {readonly kind: 'html'; readonly body: string; readonly finalHttps: boolean} | {readonly kind: 'failed'; readonly error: DoiHttpErrorV1};
 
 const text = (value: unknown): string => {

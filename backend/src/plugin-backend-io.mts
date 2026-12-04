@@ -266,12 +266,12 @@ export function createLiteratureIoHandlers(): Readonly<Record<string, OperationH
       const translation = finishDoi(prepared, publisher);
 
       let current: MetadataItem | null = null;
-      let currentNormalizedDoi: string | null = null;
+      let currentNormalizedDoi = '';
       if (itemId !== null) {
         const loaded = await readCatalogItem(context, itemId, false);
         if (loaded === null) throw new BackendFailure('not_found', '找不到文献或附件');
         current = loaded as unknown as MetadataItem;
-        currentNormalizedDoi = cleanDoiValue(String((loaded as JsonObject).doi ?? ''))?.toLowerCase() ?? null;
+        currentNormalizedDoi = cleanDoiValue(String((loaded as JsonObject).doi ?? ''))?.toLowerCase() ?? '';
       }
       const candidateId = randomUUID();
       const draft = {...translation.draft, id: itemId};

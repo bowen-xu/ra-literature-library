@@ -21,6 +21,7 @@ import {
   LITERATURE_ADOPTED_TABLES,
   LITERATURE_ATTACHMENTS_CAPABILITY,
   LITERATURE_BACKEND_OPERATIONS,
+  LITERATURE_BIBLIOGRAPHY_CAPABILITY,
   LITERATURE_CATALOG_READ_CAPABILITY,
   LITERATURE_CATALOG_SAVE_CAPABILITY,
   LITERATURE_CONCEPTS_CAPABILITY,
@@ -521,6 +522,54 @@ try {
       const searched = await callOp(context, litKey, LITERATURE_CATALOG_READ_CAPABILITY, 'list_runtime_literature', {query: '2026'});
       assert.equal(searched.ok, true, searched.ok ? '' : JSON.stringify(searched.error));
       assert.equal((searched.value as {id: string}[]).some(item => item.id === newItemId), true);
+
+      // Cross-plugin bibliography reads, consumed by the writing package.
+      const bib = (operation: string, payload: Readonly<Record<string, unknown>>, requestId?: string) =>
+        callOp(context, litKey, LITERATURE_BIBLIOGRAPHY_CAPABILITY, operation, payload, requestId);
+      const bibItem = await bib('read_runtime_bibliography_item', {id: itemLeftId});
+      assert.equal(bibItem.ok, true);
+      assert.equal((bibItem.value as {title: string}).title, 'Left Paper');
+      const archivedItem = await bib('read_runtime_bibliography_item', {id: itemMergedId});
+      assert.equal(archivedItem.ok, false);
+      assert.equal((archivedItem.error as {code: string}).code, 'not_found');
+      const keys = JSON.stringify([{
+        literature_item_id: itemRightId, bound_key: 'right2026', first_imported_key: null, imported_keys_search_text: 'right paper 2026',
+      }]);
+      const hits = await bib('search_runtime_bibliography_citations', {keys, projectOnly: false, project: projectId, query: 'PAPER'});
+      assert.equal(hits.ok, true, hits.ok ? '' : JSON.stringify(hits.error));
+      // The original projection keeps the two keys apart: the item's own BibTeX
+      // key, and the key the writing project bound or first imported.
+      assert.deepEqual(hits.value, [{
+        literatureItemId: itemRightId, title: 'Right Paper', issuedYear: null, containerTitle: '', importedKey: '',
+        firstAuthor: '', hasPdf: false, hasEvidence: false, citationKey: 'right2026',
+      }, {
+        literatureItemId: itemLeftId, title: 'Left Paper', issuedYear: null, containerTitle: '', importedKey: '',
+        firstAuthor: '', hasPdf: true, hasEvidence: true, citationKey: null,
+      }]);
+      const search = (projectOnly: boolean, project: string, query: string, searchKeys = '[]') =>
+        bib('search_runtime_bibliography_citations', {keys: searchKeys, projectOnly, project, query});
+      // Both fixture items are members of the fixture project; another project
+      // restricts the result through Core's project-members view.
+      const otherProject = await search(true, 'dddddddd-0000-4000-8000-dddddddddddd', 'paper');
+      assert.equal(otherProject.ok, true, otherProject.ok ? '' : JSON.stringify(otherProject.error));
+      assert.deepEqual(otherProject.value, []);
+      const memberProject = await search(true, projectId, 'paper');
+      assert.deepEqual((memberProject.value as {literatureItemId: string}[]).map(hit => hit.literatureItemId), [itemLeftId, itemRightId]);
+      // An imported-keys search text is searched like the title. The item saved
+      // above matches by its own title.
+      const byImportedText = await search(false, projectId, '2026', keys);
+      assert.deepEqual((byImportedText.value as {literatureItemId: string}[]).map(hit => hit.literatureItemId), [itemRightId, newItemId]);
+      const absent = await search(false, projectId, 'absent title');
+      assert.equal(absent.ok, true, absent.ok ? '' : JSON.stringify(absent.error));
+      assert.deepEqual(absent.value, []);
+      assert.deepEqual((await bib('read_runtime_bibliography_candidates', {query: 'doi', parameter: '10.1038/s41567-026-0001-x'})).value, [newItemId]);
+      assert.deepEqual((await bib('read_runtime_bibliography_candidates', {query: 'title', parameter: 'Left Paper'})).value, [itemLeftId]);
+      assert.deepEqual((await bib('read_runtime_bibliography_candidates', {query: 'titleFallback', parameter: 'left paper'})).value, [itemLeftId]);
+      assert.equal((await bib('read_runtime_bibliography_candidates', {query: 'year', parameter: '2026'})).ok, false);
+      assert.equal((await bib('read_runtime_bibliography_imported_key', {id: itemLeftId})).value, null);
+      assert.equal((await bib('read_runtime_bibliography_source_exists', {id: itemLeftId})).value, true);
+      assert.equal((await bib('read_runtime_bibliography_source_exists', {id: itemMergedId})).value, false);
+      assert.equal((await bib('read_runtime_bibliography_source_exists', {id: 'missing'})).value, false);
 
       const archived = await callOp(context, litKey, LITERATURE_LIFECYCLE_CAPABILITY, 'apply_runtime_literature_lifecycle', {
         request: {kind: 'archive', itemId: newItemId},

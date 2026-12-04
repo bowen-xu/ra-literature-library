@@ -15,6 +15,7 @@ import {
   prepareDuplicateDecision,
 } from './duplicate-decisions.mts';
 import {decodeNalContent, decodeStoredNalRow, prepareNalSavePlan} from './nal-query-backend.mts';
+import {createLiteratureBibliographyHandlers} from './plugin-backend-bibliography.mts';
 import {createLiteratureCatalogHandlers} from './plugin-backend-catalog.mts';
 import {createLiteratureEvidenceHandlers} from './plugin-backend-evidence.mts';
 import {createLiteratureIoHandlers} from './plugin-backend-io.mts';
@@ -120,6 +121,7 @@ export function createLiteratureBackendHandlers(): Readonly<Record<string, Opera
     ...createLiteratureResearchHandlers(),
     ...createLiteratureEvidenceHandlers(),
     ...createLiteratureCatalogHandlers(),
+    ...createLiteratureBibliographyHandlers(),
     ...createLiteratureMetadataHandlers(),
     ...createLiteratureNalAndConceptHandlers(),
     ...createLiteratureIoHandlers(),
