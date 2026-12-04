@@ -15,6 +15,7 @@ import {AppStorePorts} from '../../../../ra-workbench/services/core/src/storage/
 import {sources} from '../../../../ra-workbench/services/core/src/app/core-sources.mts';
 import {RuntimePluginCatalog} from '../../../../ra-workbench/services/core/src/runtime-plugins/index.mts';
 import {PluginDataService} from '../../../../ra-workbench/services/core/src/plugin-data/service.mts';
+import {attachPluginData, type RuntimePluginPlatform} from '../../../../ra-workbench/services/core/src/app/runtime-plugins.mts';
 import {dispatchPluginOperation} from '../../../../ra-workbench/services/core/src/runtime-plugins/host-operations/index.mts';
 import {openNoteProjectionRuntime} from '../../../../ra-workbench/services/core/src/notes/catalog/node-runtime.mts';
 import {LITERATURE_ADOPTED_TABLES, LITERATURE_BACKEND_OPERATIONS} from '../../backend/src/plugin-data-declaration.mts';
@@ -182,7 +183,10 @@ await stageBothBuiltPlugins(packagesDir);
 
 export interface Runtime {
   readonly dataService: PluginDataService;
+  readonly catalog: RuntimePluginCatalog;
   readonly store: AppStore;
+  /** What the composition reported about the packages' Agent sections. */
+  readonly reports: readonly string[];
   readonly context: CommandContext;
   /** The literature package's content-addressed key. */
   readonly litKey: string;
@@ -193,8 +197,10 @@ export interface Runtime {
 }
 
 /** Opens the profile's store and plugin data service. Opening the same
- * profile again is a cold reopen. */
-export async function openRuntime(profile: Profile): Promise<Runtime> {
+ * profile again is a cold reopen. With `compose`, the store is opened with what the
+ * application composes from the built packages at start (`attachPluginData`): their
+ * data, Agent tools, context sources and kinds of submission. */
+export async function openRuntime(profile: Profile, options: {readonly compose?: boolean} = {}): Promise<Runtime> {
   const {root, dataDir, packagesDir, revealedPaths} = profile;
   const projection = await openNoteProjectionRuntime();
   const catalog = new RuntimePluginCatalog(packagesDir).withNativeWritingPreview(true);
@@ -209,9 +215,15 @@ export async function openRuntime(profile: Profile): Promise<Runtime> {
   const litData = await dataService.declaration(litPkg.packageKey);
   const writingData = await dataService.declaration(writingPkg.packageKey);
   assert.ok(litData && writingData, 'both plugin data declarations loaded');
+  const reports: string[] = [];
+  // The scheme handler of the composition is never asked anything by these runs.
+  const platform = {protocol: {handle() {}}, resourceDirectory: async () => path.join(root, 'resources'),
+    appDataDirectory: async () => dataDir, resolveAsset: async () => null, configuredHeaders: undefined,
+    report(message: string) {reports.push(message);}} as unknown as RuntimePluginPlatform;
+  const composed = options.compose === true ? await attachPluginData({platform, catalog, pluginData: dataService}, {...sources(), noteProjectionRuntime: projection}) : undefined;
   const store = await AppStore.openWithPaths(
     {dataDirectory: dataDir, agentConfigurationDirectory: path.join(root, 'configuration')},
-    AppStorePorts.withEvents(new RuntimeEvents(() => {}), {
+    AppStorePorts.withEvents(new RuntimeEvents(() => {}), composed ?? {
       ...sources(),
       noteProjectionRuntime: projection,
       pluginData: [litData, writingData],
@@ -225,7 +237,7 @@ export async function openRuntime(profile: Profile): Promise<Runtime> {
   assert.ok(litSchema.hostTriggers.length >= 23, `unexpected hostTriggers: ${litSchema.hostTriggers.join(', ')}`);
   const context = buildCommandContext(root, catalog, dataService);
   return {
-    dataService, store, context, litKey: litPkg.packageKey, litSchema, writingSchema,
+    dataService, catalog, store, context, reports, litKey: litPkg.packageKey, litSchema, writingSchema,
     close: async () => {
       await dataService.shutdown();
       await store.sharedAgentConnection().close();
