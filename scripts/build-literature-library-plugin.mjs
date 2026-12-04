@@ -26,9 +26,6 @@ await buildFrontendPlugin({
     "literature.derived-views", "literature.evidence-write", "literature.research-export",
     "literature.browser-capture", "literature.reading-history", "literature.paper-confirmation",
   ],
-  nativeOperations: [
-    "undo_runtime_merge_operation", "merge_runtime_duplicate_candidate",
-    "capture_runtime_research_concept_usage",
-  ],
+  nativeOperations: [],
   pluginData: LITERATURE_PLUGIN_DATA,
 });

@@ -352,6 +352,9 @@ const BACKEND_WRITE_OPERATIONS = new Set<string>([
   "attach_runtime_pdf_path",
   "start_runtime_pdf_import",
   "preview_runtime_doi_metadata",
+  "capture_runtime_research_concept_usage",
+  "merge_runtime_duplicate_candidate",
+  "undo_runtime_merge_operation",
 ]);
 
 let literatureRequestCounter = 0;

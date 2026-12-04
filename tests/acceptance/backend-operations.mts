@@ -26,7 +26,9 @@ import {
   LITERATURE_CONCEPTS_CAPABILITY,
   LITERATURE_DERIVED_VIEWS_CAPABILITY,
   LITERATURE_DOI_PREVIEW_CAPABILITY,
+  LITERATURE_DUPLICATE_MERGE_CAPABILITY,
   LITERATURE_DUPLICATE_REVIEW_CAPABILITY,
+  LITERATURE_DUPLICATE_UNDO_CAPABILITY,
   LITERATURE_EVIDENCE_MATRIX_CAPABILITY,
   LITERATURE_EVIDENCE_READ_CAPABILITY,
   LITERATURE_EVIDENCE_WRITE_CAPABILITY,
@@ -775,6 +777,61 @@ try {
       } finally {
         await new Promise<void>(resolve => doiServer.close(() => resolve()));
       }
+
+      // 45. capture_runtime_research_concept_usage (create_new + definition claim + term usage)
+      const captured = await callOp(context, litKey, LITERATURE_CONCEPTS_CAPABILITY, 'capture_runtime_research_concept_usage', {
+        draft: {
+          anchorId,
+          termText: 'Quantum Nonlocality',
+          language: 'en',
+          usageText: 'Nonlocality violates local hidden variable theories.',
+          resolution: {
+            kind: 'create_new',
+            concept: {
+              label: 'Quantum Nonlocality',
+              explanation: 'Correlations beyond classical local realism.',
+              disambiguation: 'Physics',
+              domain: 'Physics',
+              tradition: 'Quantum',
+              period: '1964',
+              changeReason: 'selection_capture',
+            },
+            definitionStatement: 'Quantum nonlocality refers to correlations violating Bell inequalities.',
+          },
+        },
+      }, 'req-capture-usage-1');
+      assert.equal(captured.ok, true, captured.ok ? '' : JSON.stringify(captured.error));
+      const capturedVal = captured.value as {term: {text: string}; concept: {label: string}; usage: {anchorId: string}; definitionClaim: {statement: string}};
+      assert.equal(capturedVal.term.text, 'Quantum Nonlocality');
+      assert.equal(capturedVal.concept.label, 'Quantum Nonlocality');
+      assert.equal(capturedVal.usage.anchorId, anchorId);
+      assert.ok(capturedVal.definitionClaim.statement.includes('Bell'));
+
+      // 46-47. merge_runtime_duplicate_candidate & undo_runtime_merge_operation (moves attachments/projects/NAL, then restores!)
+      const mergeCandId = uuid('e');
+      await store.query(async db => {
+        await db.run(
+          "insert into duplicate_candidates(id,left_item_id,right_item_id,reason,confidence,decision,created_at) values(?1,?2,?3,'title_year',0.95,null,?4)",
+          [mergeCandId, itemLeftId, itemRightId, at],
+        );
+      });
+      const mergedOp = await callOp(context, litKey, LITERATURE_DUPLICATE_MERGE_CAPABILITY, 'merge_runtime_duplicate_candidate', {
+        candidateId: mergeCandId, survivorItemId: itemLeftId,
+      }, 'req-merge-1');
+      assert.equal(mergedOp.ok, true, mergedOp.ok ? '' : JSON.stringify(mergedOp.error));
+      const newMergeOpId = (mergedOp.value as {id: string; state: string}).id;
+      assert.equal((mergedOp.value as {state: string}).state, 'applied');
+
+      const undoneOp = await callOp(context, litKey, LITERATURE_DUPLICATE_UNDO_CAPABILITY, 'undo_runtime_merge_operation', {
+        operationId: newMergeOpId,
+      }, 'req-undo-merge-1');
+      assert.equal(undoneOp.ok, true, undoneOp.ok ? '' : JSON.stringify(undoneOp.error));
+      await store.query(async db => {
+        const opRow = await db.get<{state: string}>('select state from merge_operations where id = ?1', newMergeOpId);
+        assert.equal(opRow?.state, 'undone');
+        const candRow = await db.get<{decision: string | null}>('select decision from duplicate_candidates where id = ?1', mergeCandId);
+        assert.equal(candRow?.decision, null);
+      });
     } finally {
       await dataService.shutdown();
       await store.sharedAgentConnection().close();

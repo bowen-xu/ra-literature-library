@@ -1,5 +1,6 @@
 import {LITERATURE_CATALOG_STATEMENTS} from './plugin-data-catalog-statements.mts';
 import {LITERATURE_EVIDENCE_STATEMENTS} from './plugin-data-evidence-statements.mts';
+import {LITERATURE_MERGE_CAPTURE_STATEMENTS} from './plugin-data-merge-statements.mts';
 import {LITERATURE_METADATA_STATEMENTS} from './plugin-data-metadata-statements.mts';
 import {LITERATURE_NAL_STATEMENTS} from './plugin-data-nal-statements.mts';
 
@@ -42,6 +43,8 @@ export const LITERATURE_NAL_ANNOTATION_CAPABILITY = 'literature.nal-annotation';
 export const LITERATURE_NAL_MUTATION_CAPABILITY = 'literature.nal-mutation';
 export const LITERATURE_PDF_IMPORT_CAPABILITY = 'literature.pdf-import';
 export const LITERATURE_DOI_PREVIEW_CAPABILITY = 'literature.doi-preview';
+export const LITERATURE_DUPLICATE_MERGE_CAPABILITY = 'literature.duplicate-merge';
+export const LITERATURE_DUPLICATE_UNDO_CAPABILITY = 'literature.duplicate-undo';
 
 const text: StatementFieldSpec = {dataType: 'text', nullable: false};
 const nullableText: StatementFieldSpec = {dataType: 'text', nullable: true};
@@ -558,6 +561,7 @@ export const LITERATURE_STATEMENTS: readonly StatementSpec[] = [
   ...LITERATURE_CATALOG_STATEMENTS,
   ...LITERATURE_METADATA_STATEMENTS,
   ...LITERATURE_NAL_STATEMENTS,
+  ...LITERATURE_MERGE_CAPTURE_STATEMENTS,
 ];
 
 export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
@@ -605,6 +609,9 @@ export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
   {name: 'reveal_runtime_attachments_in_file_manager', capability: LITERATURE_ATTACHMENTS_CAPABILITY, access: 'read'},
   {name: 'start_runtime_pdf_import', capability: LITERATURE_PDF_IMPORT_CAPABILITY, access: 'write'},
   {name: 'preview_runtime_doi_metadata', capability: LITERATURE_DOI_PREVIEW_CAPABILITY, access: 'write'},
+  {name: 'capture_runtime_research_concept_usage', capability: LITERATURE_CONCEPTS_CAPABILITY, access: 'write'},
+  {name: 'merge_runtime_duplicate_candidate', capability: LITERATURE_DUPLICATE_MERGE_CAPABILITY, access: 'write'},
+  {name: 'undo_runtime_merge_operation', capability: LITERATURE_DUPLICATE_UNDO_CAPABILITY, access: 'write'},
 ];
 
 export const LITERATURE_PLUGIN_DATA = {
