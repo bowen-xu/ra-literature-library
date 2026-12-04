@@ -2,6 +2,7 @@ import {LITERATURE_ADOPTED_TABLES, LITERATURE_FOREIGN_KEY_TARGETS, LITERATURE_TR
 import {LITERATURE_BIBLIOGRAPHY_STATEMENTS} from './plugin-data-bibliography-statements.mts';
 import {LITERATURE_CATALOG_STATEMENTS} from './plugin-data-catalog-statements.mts';
 import {LITERATURE_EVIDENCE_STATEMENTS} from './plugin-data-evidence-statements.mts';
+import {LITERATURE_KNOWLEDGE_STATEMENTS} from './plugin-data-knowledge-statements.mts';
 import {LITERATURE_MERGE_CAPTURE_STATEMENTS} from './plugin-data-merge-statements.mts';
 import {LITERATURE_METADATA_STATEMENTS} from './plugin-data-metadata-statements.mts';
 import {LITERATURE_NAL_STATEMENTS} from './plugin-data-nal-statements.mts';
@@ -329,6 +330,7 @@ export const LITERATURE_STATEMENTS: readonly StatementSpec[] = [
   ...LITERATURE_METADATA_STATEMENTS,
   ...LITERATURE_NAL_STATEMENTS,
   ...LITERATURE_MERGE_CAPTURE_STATEMENTS,
+  ...LITERATURE_KNOWLEDGE_STATEMENTS,
 ];
 
 export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
@@ -383,6 +385,10 @@ export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
   {name: 'start_runtime_pdf_import', capability: LITERATURE_PDF_IMPORT_CAPABILITY, access: 'write'},
   {name: 'preview_runtime_doi_metadata', capability: LITERATURE_DOI_PREVIEW_CAPABILITY, access: 'write'},
   {name: 'capture_runtime_research_concept_usage', capability: LITERATURE_CONCEPTS_CAPABILITY, access: 'write'},
+  {name: 'list_runtime_definition_claims', capability: LITERATURE_CONCEPTS_CAPABILITY, access: 'read'},
+  {name: 'list_runtime_research_object_revisions', capability: LITERATURE_CONCEPTS_CAPABILITY, access: 'read'},
+  {name: 'search_runtime_relation_nodes', capability: LITERATURE_CONCEPTS_CAPABILITY, access: 'read'},
+  {name: 'list_runtime_relation_assertions', capability: LITERATURE_CONCEPTS_CAPABILITY, access: 'read'},
   {name: 'merge_runtime_duplicate_candidate', capability: LITERATURE_DUPLICATE_MERGE_CAPABILITY, access: 'write'},
   {name: 'undo_runtime_merge_operation', capability: LITERATURE_DUPLICATE_UNDO_CAPABILITY, access: 'write'},
 ];

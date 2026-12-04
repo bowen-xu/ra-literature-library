@@ -3,7 +3,7 @@
  * views, reference records, evidence claims, reading units and the concept
  * search. */
 import assert from 'node:assert/strict';
-import {anchorId, attachmentId, callOp, conceptId, dupCandidateId, itemLeftId, itemRightId, matrixId, mergeOpId, projectId, type Runtime} from './literature-backend-harness.mts';
+import {anchorId, at, attachmentId, callOp, conceptId, dupCandidateId, itemLeftId, itemRightId, matrixId, mergeOpId, notePageId, projectId, type Runtime} from './literature-backend-harness.mts';
 import {LITERATURE_ATTACHMENTS_CAPABILITY, LITERATURE_CONCEPTS_CAPABILITY, LITERATURE_DERIVED_VIEWS_CAPABILITY, LITERATURE_DUPLICATE_REVIEW_CAPABILITY, LITERATURE_EVIDENCE_MATRIX_CAPABILITY, LITERATURE_EVIDENCE_READ_CAPABILITY, LITERATURE_EVIDENCE_WRITE_CAPABILITY, LITERATURE_NAL_QUERY_CAPABILITY, LITERATURE_READING_UNITS_CAPABILITY, LITERATURE_REFERENCE_RECORDS_CAPABILITY} from '../../backend/src/plugin-data-declaration.mts';
 
 export async function checkReadingAndEvidence(runtime: Runtime): Promise<void> {
@@ -261,4 +261,70 @@ export async function checkReadingAndEvidence(runtime: Runtime): Promise<void> {
   assert.equal(concepts.ok, true, concepts.ok ? '' : JSON.stringify(concepts.error));
   assert.equal((concepts.value as {id: string; preferredTerm: {text: string}}[])[0]?.id, conceptId);
   assert.equal((concepts.value as {preferredTerm: {text: string}}[])[0]?.preferredTerm.text, 'Quantum Entanglement');
+  // 28-31. Manual knowledge reads over literature tables and the Core project
+  // and note-page views: definition claims, object revisions, relation
+  // assertions and relation endpoint nodes.
+  {
+    const guard = await runtime.store.connection();
+    try {
+      await guard.raw.run("insert into concepts(id,label,explanation,disambiguation,domain,tradition,period,provenance_kind,revision,created_at,updated_at) values('concept-source','Entanglement (old)','Former spelling of the concept','','Physics','','','human_original',1,?1,?1)", [at]);
+      await guard.raw.run("insert into concept_identity_events(id,operation,survivor_concept_id,source_concept_ids_json,snapshot_json,rationale,created_at) values('identity-1','merge',?1,'[\"concept-source\"]','{}','synthetic merge',?2)", [conceptId, at]);
+      await guard.raw.run("insert into concept_identity_mappings(source_concept_id,canonical_concept_id,merge_event_id,created_at) values('concept-source',?1,'identity-1',?2)", [conceptId, at]);
+      await guard.raw.run("insert into definition_claims(id,concept_id,statement,scope_note,provenance_kind,epistemic_role,revision,created_at,updated_at) values('def-1',?1,'Non-local correlation.','Human written.','human_original','definition',2,?2,?2),('def-2','concept-source','Former statement.','','human_original','definition',1,?2,?2)", [conceptId, at]);
+      await guard.raw.run("insert into research_object_revisions(id,object_kind,object_id,revision,snapshot_json,editor_kind,change_reason,created_at) values('rev-1','definition_claim','def-1',1,?1,'human','manual_create',?2),('rev-2','definition_claim','def-1',2,?3,'human','manual_edit',?2)", [JSON.stringify({statement: 'Draft'}), at, JSON.stringify({statement: 'Non-local correlation.'})]);
+      await guard.raw.run("insert into relation_assertions(id,project_id,subject_kind,subject_id,subject_label_snapshot,predicate_kind,object_kind,object_id,object_label_snapshot,scope_note,provenance_kind,epistemic_role,revision,created_at,updated_at) values('rel-1',?1,'concept',?2,'Entanglement','supports','paper',?3,'Left Paper','Table 2','human_original','assertion',1,?4,?4),('rel-2',null,'paper',?3,'Left Paper','discusses','note_page',?5,'Reading Note','','human_original','assertion',3,'2026-12-02T00:00:00.000Z','2026-12-02T00:00:00.000Z')", [projectId, conceptId, itemLeftId, at, notePageId]);
+    } finally {
+      await guard.close();
+    }
+  }
+  const knowledge = (operation: string, payload: Readonly<Record<string, unknown>>) =>
+    callOp(context, litKey, LITERATURE_CONCEPTS_CAPABILITY, operation, payload);
+
+  // 28. list_runtime_definition_claims: a merged source concept's definitions are read through its mapping.
+  const definitions = await knowledge('list_runtime_definition_claims', {conceptId: 'concept-source'});
+  assert.equal(definitions.ok, true, definitions.ok ? '' : JSON.stringify(definitions.error));
+  assert.deepEqual((definitions.value as {id: string; conceptId: string; revision: number; evidenceCount: number}[]).map(claim => [claim.id, claim.conceptId, claim.revision, claim.evidenceCount]),
+    [['def-2', 'concept-source', 1, 0], ['def-1', conceptId, 2, 0]]);
+  assert.equal((definitions.value as {scopeNote: string}[])[1]?.scopeNote, 'Human written.');
+
+  // 29. list_runtime_research_object_revisions (+ kind validation before any read)
+  const unsupported = await knowledge('list_runtime_research_object_revisions', {objectKind: 'note', objectId: 'def-1'});
+  assert.equal(unsupported.ok, false);
+  assert.equal(unsupported.error.code, 'invalid_input');
+  assert.equal(unsupported.error.message, '不支持的研究对象类型');
+  const revisions = await knowledge('list_runtime_research_object_revisions', {objectKind: 'definition_claim', objectId: 'def-1'});
+  assert.equal(revisions.ok, true, revisions.ok ? '' : JSON.stringify(revisions.error));
+  assert.deepEqual((revisions.value as {revision: number; snapshot: {statement: string}; editorKind: string; changeReason: string; createdAt: string}[])
+    .map(revision => [revision.revision, revision.snapshot.statement, revision.editorKind, revision.changeReason, revision.createdAt]),
+  [[2, 'Non-local correlation.', 'human', 'manual_edit', at], [1, 'Draft', 'human', 'manual_create', at]]);
+
+  // 30. search_runtime_relation_nodes (+ query length validation; every node kind is searched)
+  const tooLong = await knowledge('search_runtime_relation_nodes', {query: '关'.repeat(501)});
+  assert.equal(tooLong.ok, false);
+  assert.equal(tooLong.error.code, 'invalid_input');
+  assert.equal(tooLong.error.message, '关系端点检索词过长');
+  const entangled = await knowledge('search_runtime_relation_nodes', {query: '  entangle  '});
+  assert.equal(entangled.ok, true, entangled.ok ? '' : JSON.stringify(entangled.error));
+  // The merged source concept is not offered as an endpoint.
+  assert.deepEqual(entangled.value, [{kind: 'concept', id: conceptId, label: 'Entanglement', detail: 'Physics'}]);
+  const everyKind = await knowledge('search_runtime_relation_nodes', {query: ''});
+  assert.equal(everyKind.ok, true, everyKind.ok ? '' : JSON.stringify(everyKind.error));
+  const nodes = everyKind.value as {kind: string; id: string; label: string; detail: string}[];
+  assert.deepEqual([...new Set(nodes.map(node => node.kind))], ['concept', 'definition_claim', 'reading_unit', 'paper', 'note_page']);
+  assert.deepEqual(nodes.find(node => node.kind === 'note_page'), {kind: 'note_page', id: notePageId, label: 'Reading Note', detail: '笔记页面'});
+  assert.deepEqual(nodes.find(node => node.id === 'def-2'), {kind: 'definition_claim', id: 'def-2', label: 'Former statement.', detail: ''});
+  assert.deepEqual(nodes.find(node => node.id === itemLeftId), {kind: 'paper', id: itemLeftId, label: 'Left Paper', detail: 'journalArticle'});
+
+  // 31. list_runtime_relation_assertions: by project with the Core project title, or altogether.
+  const scoped = await knowledge('list_runtime_relation_assertions', {projectId});
+  assert.equal(scoped.ok, true, scoped.ok ? '' : JSON.stringify(scoped.error));
+  assert.deepEqual(scoped.value, [{
+    id: 'rel-1', projectId, projectTitle: 'Literature Backend Test', subject: {kind: 'concept', id: conceptId, label: 'Entanglement', detail: ''},
+    predicateKind: 'supports', object: {kind: 'paper', id: itemLeftId, label: 'Left Paper', detail: ''}, scopeNote: 'Table 2',
+    provenanceKind: 'human_original', epistemicRole: 'assertion', revision: 1, evidenceCount: 0, createdAt: at, updatedAt: at,
+  }]);
+  const everyRelation = await knowledge('list_runtime_relation_assertions', {projectId: null});
+  assert.equal(everyRelation.ok, true, everyRelation.ok ? '' : JSON.stringify(everyRelation.error));
+  assert.deepEqual((everyRelation.value as {id: string}[]).map(relation => relation.id), ['rel-2', 'rel-1']);
+  assert.equal('projectId' in (everyRelation.value as object[])[0]!, false);
 }
