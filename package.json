@@ -42,6 +42,7 @@
     "check": "pnpm typecheck && pnpm test && pnpm typecheck:backend && pnpm test:backend",
     "test:backend": "node --experimental-strip-types --test backend/src/*.test.mts host/src/*.test.mts",
     "test:acceptance:backend": "node --experimental-transform-types tests/acceptance/backend-operations.mts",
+    "test:acceptance:session-start": "node --experimental-transform-types tests/acceptance/session-start.mts",
     "test:acceptance:takeback": "node --experimental-transform-types tests/acceptance/pdf-import-takeback.mts",
     "test:acceptance:records-upgrade": "node --experimental-transform-types tests/acceptance/core-plugin-owned-records-upgrade.mts",
     "test:acceptance:references-upgrade": "node --experimental-transform-types tests/acceptance/core-record-references-upgrade.mts",
