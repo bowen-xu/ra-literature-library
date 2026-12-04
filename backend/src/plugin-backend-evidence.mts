@@ -14,6 +14,7 @@ import {
 } from './evidence-matrix.mts';
 import {decideEvidenceWrite, evidenceWriteRejectionMessage} from './evidence-write.mts';
 import {prepareReadingUnit, type StructuredReadingUnitDraft} from './reading-units.mts';
+import {canonicalJson} from './knowledge-support.mts';
 
 type Row = readonly DataValue[];
 
@@ -515,7 +516,7 @@ export function createLiteratureEvidenceHandlers(): Readonly<Record<string, Oper
           textParam(draft.epistemicRole),
         ]);
       }
-      const snapshot = JSON.stringify({
+      const snapshot = canonicalJson({
         id,
         projectId: draft.projectId,
         paperId: draft.paperId,
@@ -524,7 +525,8 @@ export function createLiteratureEvidenceHandlers(): Readonly<Record<string, Oper
         body: plan.body,
         provenanceKind: plan.rules.provenanceKind,
         epistemicRole: draft.epistemicRole,
-        revision: safeNum(revision, 'revision'),
+        // The original snapshot carries the revision as a 64-bit integer.
+        revision,
       });
       await context.write('research-revision-insert', [
         textParam(randomUUID()), textParam(plan.rules.objectKind), textParam(id),

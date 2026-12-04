@@ -9,10 +9,9 @@ import {
   type OperationContext,
   type OperationHandler,
 } from '../../.dependencies/sdk/web/workbench-backend-sdk/lib/plugin-backend.js';
-import {encodeCanonicalJsonValue} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/json-wire.js';
-import type {JsonEncodeValue} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/serde-json.js';
 import {rustTrim} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/rust-values.js';
 import {
+  canonicalJson,
   decide,
   exists,
   fieldString,
@@ -98,13 +97,7 @@ function relationDraft(payload: JsonValue) {
   };
 }
 
-/** The original canonical JSON of a revision snapshot: keys in sorted order,
- * and a 64-bit integer written as the encoder writes it. */
-const snapshotOf = (value: object): string => {
-  const json: JsonEncodeValue = value as unknown as JsonEncodeValue;
-  return new TextDecoder().decode(encodeCanonicalJsonValue(json));
-};
-const digestOf = (value: object): string => createHash('sha256').update(snapshotOf(value)).digest('hex');
+const digestOf = (value: object): string => createHash('sha256').update(canonicalJson(value)).digest('hex');
 const characters = (value: string | null): bigint | null => value === null ? null : BigInt([...value].length);
 
 /** A revision snapshot that is not JSON is reported, never dropped. */
@@ -150,7 +143,7 @@ async function readRelation(context: OperationContext, id: string): Promise<Rela
 async function saveRevision(context: OperationContext, objectKind: string, objectId: string, revision: bigint, snapshot: object,
   editorKind: string, changeReason: string): Promise<void> {
   await context.write('research-revision-insert', [textParam(randomUUID()), textParam(objectKind), textParam(objectId), intParam(revision),
-    textParam(snapshotOf(snapshot)), textParam(editorKind), textParam(changeReason)]);
+    textParam(canonicalJson(snapshot)), textParam(editorKind), textParam(changeReason)]);
 }
 /** A relation endpoint: its kind and id are validated before the node is read. */
 async function resolveNode(context: OperationContext, node: NodeRef): Promise<Node> {

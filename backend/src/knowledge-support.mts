@@ -94,14 +94,24 @@ export async function exists(context: OperationContext, statement: string, id: s
   if (row === undefined) throw new BackendFailure('storage_error', `知识数据库操作失败：Query returned no rows（${statement}）`);
   return rowInt(row, 0, statement) !== 0;
 }
-/** The original storage encoding of a revision snapshot: its contract shape, then
- * canonical JSON. Keys are sorted, 64-bit integers are integers, and an empty option is omitted. */
-export function snapshotJson(shape: Shape, value: unknown): string {
+/** Canonical JSON, as the original Core writers stored a snapshot: keys sorted,
+ * 64-bit integers as integers, an empty option omitted. */
+export function canonicalJson(value: object): string {
   try {
-    return new TextDecoder().decode(encodeCanonicalJsonValue(writeShape(shape, value) as JsonEncodeValue));
+    return new TextDecoder().decode(encodeCanonicalJsonValue(value as unknown as JsonEncodeValue));
   } catch (cause) {
     throw invalid(String(cause));
   }
+}
+/** The original storage encoding of a revision snapshot: its contract shape, then canonical JSON. */
+export function snapshotJson(shape: Shape, value: unknown): string {
+  let shaped: object;
+  try {
+    shaped = writeShape(shape, value) as object;
+  } catch (cause) {
+    throw invalid(String(cause));
+  }
+  return canonicalJson(shaped);
 }
 /** The payload as an object, or the original invalid input. */
 export function payloadRecord(payload: JsonValue | undefined, message: string): ObjectValue {

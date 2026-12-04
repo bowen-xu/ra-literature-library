@@ -251,6 +251,13 @@ export async function checkReadingAndEvidence(runtime: Runtime): Promise<void> {
   assert.equal((savedUnit.value as {projectTitle: string; paperTitle: string; evidenceCount: number}).projectTitle, 'Literature Backend Test');
   assert.equal((savedUnit.value as {paperTitle: string}).paperTitle, 'Left Paper');
   assert.equal((savedUnit.value as {evidenceCount: number}).evidenceCount, 1);
+  // Its stored revision is the original canonical snapshot: sorted keys, the revision as an integer.
+  const unitId = (savedUnit.value as {id: string}).id;
+  assert.deepEqual(await runtime.store.query(db => db.all('select revision, snapshot_json from research_object_revisions where object_kind = ?1 and object_id = ?2', ['reading_unit', unitId])),
+    [{revision: 1, snapshot_json: JSON.stringify({
+      body: 'Achieves 95% accuracy across benchmarks.', epistemicRole: 'source_paraphrase', id: unitId, paperId: itemLeftId, projectId,
+      provenanceKind: 'human_original', revision: 1, title: 'Main Result', unitKind: 'key_result',
+    })}]);
 
   const unitsList = await callOp(context, litKey, LITERATURE_READING_UNITS_CAPABILITY, 'list_runtime_structured_reading_units', {projectId, paperId: itemLeftId});
   assert.equal(unitsList.ok, true);

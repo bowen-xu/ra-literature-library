@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import type {DataValue, JsonValue, OperationContext} from '../../.dependencies/sdk/web/workbench-backend-sdk/lib/plugin-backend.js';
+import {createLiteratureEvidenceHandlers} from './plugin-backend-evidence.mts';
 import {createLiteratureMergeAndCaptureHandlers} from './plugin-backend-merge-capture.mts';
 import {createLiteratureNalAndConceptHandlers} from './plugin-backend-nal-concepts.mts';
 
@@ -106,4 +107,21 @@ test('an unresolved usage stores a usage snapshot without a concept, and no conc
   const usage = JSON.parse(storedRevisions[1]!.snapshot) as Record<string, unknown>;
   assert.deepEqual(Object.keys(usage), ['anchorId', 'attachmentId', 'contentSha256', 'createdAt', 'id', 'pageIndex', 'pageLabel', 'paperId', 'paperTitle', 'provenanceKind', 'quoteExact', 'revision', 'term', 'updatedAt', 'usageText']);
   assert.deepEqual([usage.pageLabel, usage.term], ['p. 5', termSnapshot]);
+});
+
+test('a saved structured reading unit stores its revision with sorted keys, as the original Core writer did', async () => {
+  const unitRow = [nil, nil, nil, nil, nil, text('approach'), text('Method'), text('Steps.'), text('human_original'), text('source_paraphrase'), int(1n), int(0n), text(at), text(at)];
+  const turn = run('save_runtime_structured_reading_unit', {draft: {
+    id: null, projectId: 'project-1', paperId: 'paper-1', unitKind: 'approach', title: ' Method ', body: 'Steps.', epistemicRole: 'source_paraphrase', expectedRevision: null,
+  }}, {
+    'reading-units-read': (args: readonly DataValue[]) => [[args[0]!, ...unitRow.slice(1)]], 'reading-units-template-read': [],
+  });
+  await createLiteratureEvidenceHandlers().save_runtime_structured_reading_unit!(turn.context);
+  const storedRevisions = turn.calls.filter(call => call.kind === 'write' && call.target === 'research-revision-insert');
+  assert.deepEqual(storedRevisions.map(call => [textOf(call.args[1]), textOf(call.args[2]), `${call.args[3]?.kind}:${String(call.args[3]?.value)}`, textOf(call.args[5])]),
+    [['reading_unit', '<uuid>', 'integer:1', 'human']]);
+  // The original keeps the draft's paper and project and the normalized title.
+  assert.equal(textOf(storedRevisions[0]!.args[4]), stored({
+    body: 'Steps.', epistemicRole: 'source_paraphrase', id: '<uuid>', paperId: 'paper-1', projectId: 'project-1', provenanceKind: 'human_original', revision: 1, title: 'Method', unitKind: 'approach',
+  }));
 });
