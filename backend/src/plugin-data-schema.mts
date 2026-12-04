@@ -3,6 +3,7 @@
  * them into the package's `data` declaration. */
 
 export const LITERATURE_ADOPTED_TABLES: readonly string[] = [
+  'agent_paper_submission_scopes',
   'ai_attention_feedback',
   'ai_citation_assessments',
   'ai_docling_evidence_context_items',
@@ -137,6 +138,7 @@ export const LITERATURE_ADOPTED_TABLES: readonly string[] = [
 
 export const LITERATURE_FOREIGN_KEY_TARGETS: readonly string[] = [
   'agent_conversations',
+  'agent_submissions',
   'ai_candidate_revisions',
   'ai_candidates',
   'ai_evidence_bundles',

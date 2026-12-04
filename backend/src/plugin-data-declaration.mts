@@ -8,6 +8,7 @@ import {LITERATURE_KNOWLEDGE_STATEMENTS} from './plugin-data-knowledge-statement
 import {LITERATURE_MERGE_CAPTURE_STATEMENTS} from './plugin-data-merge-statements.mts';
 import {LITERATURE_METADATA_STATEMENTS} from './plugin-data-metadata-statements.mts';
 import {LITERATURE_NAL_STATEMENTS} from './plugin-data-nal-statements.mts';
+import {LITERATURE_SESSION_STATEMENTS} from './plugin-data-session-statements.mts';
 
 export interface StatementFieldSpec {
   readonly dataType: 'integer' | 'real' | 'text' | 'blob';
@@ -52,6 +53,8 @@ export const LITERATURE_DOI_PREVIEW_CAPABILITY = 'literature.doi-preview';
 export const LITERATURE_DUPLICATE_MERGE_CAPABILITY = 'literature.duplicate-merge';
 export const LITERATURE_DUPLICATE_UNDO_CAPABILITY = 'literature.duplicate-undo';
 export const LITERATURE_RESEARCH_EXPORT_CAPABILITY = 'literature.research-export';
+/** Reading sessions of the kind this package provides; Core asks for their scope. */
+export const LITERATURE_READING_SESSIONS_CAPABILITY = 'literature.reading-sessions';
 
 const text: StatementFieldSpec = {dataType: 'text', nullable: false};
 const nullableText: StatementFieldSpec = {dataType: 'text', nullable: true};
@@ -330,6 +333,7 @@ export const LITERATURE_STATEMENTS: readonly StatementSpec[] = [
   ...LITERATURE_EVIDENCE_STATEMENTS,
   ...LITERATURE_CATALOG_STATEMENTS,
   ...LITERATURE_BIBLIOGRAPHY_STATEMENTS,
+  ...LITERATURE_SESSION_STATEMENTS,
   ...LITERATURE_METADATA_STATEMENTS,
   ...LITERATURE_NAL_STATEMENTS,
   ...LITERATURE_MERGE_CAPTURE_STATEMENTS,
@@ -404,6 +408,7 @@ export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
   {name: 'export_runtime_research_knowledge', capability: LITERATURE_RESEARCH_EXPORT_CAPABILITY, access: 'read'},
   {name: 'merge_runtime_duplicate_candidate', capability: LITERATURE_DUPLICATE_MERGE_CAPABILITY, access: 'write'},
   {name: 'undo_runtime_merge_operation', capability: LITERATURE_DUPLICATE_UNDO_CAPABILITY, access: 'write'},
+  {name: 'check_reading_scope', capability: LITERATURE_READING_SESSIONS_CAPABILITY, access: 'read'},
 ];
 
 export const LITERATURE_PLUGIN_DATA = {
@@ -418,7 +423,7 @@ export const LITERATURE_PLUGIN_DATA = {
     'core_ai_run_stages_v1', 'core_ai_evidence_bundles_v1', 'core_ai_candidates_v1', 'core_ai_candidate_revisions_v1',
     'core_ai_candidate_summary_versions_v1'] as readonly string[],
   participants: ['core.tags', 'core.project-members', 'core.notes', 'core.content-objects', 'core.docling', 'core.ai', 'core.os', 'core.http',
-    'core.external-files'] as readonly string[],
+    'core.external-files', 'core.agent-sessions'] as readonly string[],
   migrations: [] as readonly {readonly version: number; readonly path: string}[],
   statements: LITERATURE_STATEMENTS,
   operations: LITERATURE_BACKEND_OPERATIONS,

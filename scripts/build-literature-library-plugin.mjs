@@ -26,7 +26,7 @@ await buildFrontendPlugin({
     "literature.analysis-workflow", "literature.evidence-matrix", "literature.evidence-read",
     "literature.derived-views", "literature.evidence-write", "literature.research-export",
     "literature.browser-capture", "literature.reading-history", "literature.paper-confirmation",
-    "literature.bibliography",
+    "literature.bibliography", "literature.reading-sessions",
   ],
   nativeOperations: [],
   pluginData: LITERATURE_PLUGIN_DATA,
