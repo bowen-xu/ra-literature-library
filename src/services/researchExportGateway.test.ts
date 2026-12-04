@@ -60,4 +60,17 @@ describe("research export domain adapter", () => {
     await expect(gateway.exportAll("/synthetic")).rejects.toMatchObject({code: "export_failed", message: "safe cause"});
     await expect(gateway.cancel()).rejects.toMatchObject({code: "export_failed", message: "研究知识导出失败；原始资料未改变"});
   });
+  it("keeps the original message when the plugin runtime port prefixes the code and the package key", async () => {
+    const key = "c".repeat(64);
+    for (const code of ["invalid_target", "destination_exists", "too_large", "busy", "operation_cancelled", "export_failed"] as const) {
+      const message = `导出被拒绝 ${code}`;
+      const failure = Object.assign(new Error(`${code}: ${message} · packageKey=${key}`), {code});
+      const gateway = createResearchExportGateway({exportAll: async () => {throw failure;}, cancel: async () => {throw failure;}});
+      await expect(gateway.exportAll("/synthetic")).rejects.toMatchObject({name: "ResearchExportGatewayError", code, message});
+    }
+    // A code outside the domain keeps its own text beside the safe default code.
+    const foreign = Object.assign(new Error("plugin_transport_aborted: 调用方已停止等待；已接受的操作不会撤销。"), {code: "plugin_transport_aborted"});
+    await expect(createResearchExportGateway({exportAll: async () => {throw foreign;}, cancel: async () => {throw foreign;}}).exportAll("/synthetic"))
+      .rejects.toMatchObject({code: "export_failed", message: "plugin_transport_aborted: 调用方已停止等待；已接受的操作不会撤销。"});
+  });
 });

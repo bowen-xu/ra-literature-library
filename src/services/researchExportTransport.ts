@@ -40,9 +40,10 @@ function exportError(reason: unknown): ResearchExportGatewayError {
     const code = typeof value.code === "string" && knownCodes.includes(value.code as ResearchExportErrorCode)
       ? value.code as ResearchExportErrorCode
       : "export_failed";
-    const message = typeof value.message === "string" && value.message.trim().length > 0
-      ? value.message
-      : "研究知识导出失败；原始资料未改变";
+    // The runtime port reports `code: message · packageKey=…`; the domain error carries the code itself.
+    const text = typeof value.message === "string" ? value.message : "";
+    const own = text.startsWith(`${code}: `) ? text.slice(code.length + 2).split(" · ")[0]! : text;
+    const message = own.trim().length > 0 ? own : "研究知识导出失败；原始资料未改变";
     return new ResearchExportGatewayError(code, message, {cause: reason});
   }
   return new ResearchExportGatewayError("export_failed", "研究知识导出失败；原始资料未改变");

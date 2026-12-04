@@ -83,14 +83,9 @@ function requestedOperations(): Set<string> {
   return requested;
 }
 
-/** Requests that no backend serves yet. They lost their Core command route when
- * the transport's command fallback was removed (Core 4f4626f9) and still have to
- * be migrated into this package's backend; until then each fails with
- * `plugin_operation_unavailable`. Remove an entry once its operation is declared. */
-const NOT_YET_IN_THE_BACKEND = new Set([
-  "literature.research-export/cancel_runtime_research_export",
-  "literature.research-export/export_runtime_research_knowledge",
-]);
+/** Requests that no backend serves. An operation that loses its Core command route fails with
+ * `plugin_operation_unavailable`; every request the adapter makes is declared by now. */
+const NOT_YET_IN_THE_BACKEND = new Set<string>([]);
 
 it("requests every operation under a capability the backend declares it under", () => {
   const declared = declaredOperations();

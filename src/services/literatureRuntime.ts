@@ -405,10 +405,21 @@ export function createRuntimeLiteraturePort(transport: PluginTransport): Runtime
     if (result?.kind !== kind || result[kind] === undefined) return mismatch();
     return result[kind] as T;
   }
+  // The original export manager admitted one export at a time and refused a second one as busy.
+  // A plugin operation has no cancel channel, so the guard stands here, before a second request
+  // reaches the backend; an export that was accepted always runs to its end.
+  let exportRunning = false;
   return Object.freeze({
     researchExport: Object.freeze({
-      exportAll: (targetDirectory: string) => call<import("../public/contracts/domainGateways").ResearchExportReport>("literature.research-export", "export_runtime_research_knowledge", {request: {targetDirectory}}),
-      cancel: () => call<boolean>("literature.research-export", "cancel_runtime_research_export"),
+      async exportAll(targetDirectory: string) {
+        if (exportRunning) throw new RuntimeLiteratureError({code: "busy", message: "已有研究知识导出正在运行"}, undefined);
+        exportRunning = true;
+        try {
+          return await call<import("../public/contracts/domainGateways").ResearchExportReport>("literature.research-export", "export_runtime_research_knowledge", {request: {targetDirectory}});
+        } finally {exportRunning = false;}
+      },
+      // The original answer for "no running export was cancelled".
+      cancel: async () => false,
     }),
     literature: Object.freeze({
       list: (query?: string) => call<readonly LiteratureItem[]>("literature.catalog-read", "list_runtime_literature", {query}),

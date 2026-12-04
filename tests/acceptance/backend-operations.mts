@@ -5,7 +5,8 @@
 // PluginNativeOperationService. The operation groups live in
 // `literature-backend-reading.mts`, `literature-backend-catalog.mts`,
 // `literature-backend-knowledge.mts`, `literature-backend-identity.mts` and
-// `literature-backend-algorithms.mts`.
+// `literature-backend-algorithms.mts`; the whole-library export is in
+// `literature-backend-export.mts`.
 import assert from 'node:assert/strict';
 import {rm} from 'node:fs/promises';
 import {
@@ -20,6 +21,7 @@ import {
 } from '../../backend/src/plugin-data-declaration.mts';
 import {algorithmRuns, checkConceptAlgorithms} from './literature-backend-algorithms.mts';
 import {checkCatalogAndOperations} from './literature-backend-catalog.mts';
+import {checkResearchExport, checkResearchExportAfterReopen, type ExportCounts} from './literature-backend-export.mts';
 import {
   anchorId,
   attachmentId,
@@ -38,6 +40,7 @@ import {checkKnowledgeWrites, createdDefinitionStatement, createdRelationScopeNo
 import {checkReadingAndEvidence} from './literature-backend-reading.mts';
 
 const profile = await createProfile();
+let exportCounts: ExportCounts | undefined;
 
 try {
   // Phase 1: adopt all 130 literature + 34 writing tables together and run every operation it declares.
@@ -61,6 +64,7 @@ try {
       await checkCatalogAndOperations(runtime, profile);
       // Last: the algorithms seed two papers of their own, which the library listing above does not expect.
       await checkConceptAlgorithms(runtime);
+      exportCounts = await checkResearchExport(runtime);
     } finally {
       await runtime.close();
     }
@@ -143,6 +147,9 @@ try {
       const replayedAnalysis = await callOp(context, litKey, LITERATURE_CONCEPTS_CAPABILITY, 'analyze_runtime_concept_evolution', {conceptId: ' alg-concept-1 '}, 'req-algorithm-evolution-1');
       assert.equal(replayedAnalysis.ok, true);
       assert.deepEqual(replayedAnalysis.value, algorithmRuns.evolution);
+
+      // The whole-library export reads the reopened store with the same counts as before the reopen.
+      await checkResearchExportAfterReopen(runtime, exportCounts!);
     } finally {
       await runtime.close();
     }

@@ -1,7 +1,8 @@
 /** Research knowledge export preparation migrated from native/research_export.rs. */
 
+import {encodePrettyJsonValue} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/json-wire.js';
 import type {JsonValue} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/src/json-wire.ts';
-import type {PreparedResearchExportV1, ResearchExportDatasetV1, ResearchExportRejectionV1, ResearchExportSnapshotV1} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/src/research-export.ts';
+import type {PreparedResearchExportV1, ResearchExportRejectionV1, ResearchExportSnapshotV1} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/src/research-export.ts';
 
 export const RESEARCH_EXPORT_DATASET_NAMES = [
   'projects', 'papers', 'creators', 'paperCreators', 'paperIdentifiers', 'paperMetadataProvenance', 'projectPapers', 'tags', 'paperTags', 'attachments', 'sourceAnchors', 'claims', 'claimEvidenceLinks', 'notePages', 'notePageBlocks', 'readingNoteSources', 'noteLinks', 'notePageTags', 'readingNoteTags', 'projectNotePages', 'projectReadingNotes', 'noteRevisions', 'noteBlockAssets', 'noteRevisionAssets', 'structuredReadingUnits', 'readingUnitEvidenceLinks', 'terms', 'concepts', 'conceptTerms', 'termUsages', 'definitionClaims', 'definitionEvidenceLinks', 'relationAssertions', 'relationEvidenceLinks', 'researchObjectRevisions', 'conceptIdentityEvents', 'conceptIdentityMappings', 'conceptIdentityRelationImpacts', 'readingProfiles', 'paperReadingProfileSelections', 'paperReadingProfileSelectionRevisions', 'referenceRecords', 'referenceRecordRevisions', 'evidenceMatrices', 'evidenceMatrixRevisions', 'evidenceMatrixCells', 'evidenceMatrixCellRevisions', 'derivedResearchViews', 'derivedResearchViewRevisions', 'aiRuns', 'aiScopeItems', 'aiRunStages', 'aiEvidenceBundles', 'aiEvidenceItems', 'aiCandidates', 'aiCandidateRevisions', 'aiCandidateSummaryVersions', 'aiReviewDecisions', 'aiEvidenceInspections', 'aiCitationAssessments', 'aiOverviewRetryRuns', 'aiOverviewProfileRuns', 'aiAttentionFeedback', 'aiSuggestionRunContexts', 'aiSuggestionItemDecisions', 'aiMatrixSynthesisRunContexts', 'aiMatrixSynthesisInputCells',
@@ -13,7 +14,11 @@ const objectRecord = (record: JsonValue): Readonly<Record<string, JsonValue>> | 
 const textField = (record: JsonValue, field: string): string => {const object = objectRecord(record); const value = object?.[field]; return typeof value === 'string' ? value : '';};
 const nonEmptyText = (record: JsonValue, field: string): string | undefined => {const value = textField(record, field).trim(); return value === '' ? undefined : value;};
 
-interface Bundle {readonly schemaVersion: 1; readonly applicationVersion: string; readonly exportedAt: string; readonly scope: 'all_research_knowledge'; readonly containsAiCandidateHistory: true; readonly objectCount: number; readonly sourceCount: number; readonly recordCount: number; readonly datasets: readonly ResearchExportDatasetV1[]}
+/** The manifest as the original serde_json value: its counts are integers, a stored integer stays an
+ * exact integer and a stored real stays a real. (Object literal types, so the shared encoder's
+ * value type accepts them; the SDK's same-shaped interfaces carry no index signature.) */
+type Dataset = {readonly name: string; readonly records: readonly JsonValue[]};
+type Bundle = {readonly schemaVersion: bigint; readonly applicationVersion: string; readonly exportedAt: string; readonly scope: 'all_research_knowledge'; readonly containsAiCandidateHistory: true; readonly objectCount: bigint; readonly sourceCount: bigint; readonly recordCount: bigint; readonly datasets: readonly Dataset[]}
 
 function section(output: string[], records: readonly JsonValue[], title: string, fields: readonly string[]): void {
   output.push(`## ${title}（${records.length}）\n`);
@@ -41,7 +46,7 @@ export function prepareResearchExport(snapshot: ResearchExportSnapshotV1): Prepa
   if (snapshot.datasets.length !== RESEARCH_EXPORT_DATASET_NAMES.length || snapshot.datasets.some((dataset, index) => dataset.name !== RESEARCH_EXPORT_DATASET_NAMES[index])) return {kind: 'invalidSnapshot'};
   let recordCount = 0, objectCount = 0, sourceCount = 0;
   for (const dataset of snapshot.datasets) {recordCount += dataset.records.length; if (recordCount > MAX_EXPORT_RECORDS) return {kind: 'tooLarge'}; if (objectDatasets.has(dataset.name)) objectCount += dataset.records.length; if (dataset.name === 'sourceAnchors') sourceCount = dataset.records.length;}
-  const bundle: Bundle = {schemaVersion: 1, applicationVersion: snapshot.applicationVersion, exportedAt: snapshot.exportedAt, scope: 'all_research_knowledge', containsAiCandidateHistory: true, objectCount, sourceCount, recordCount, datasets: snapshot.datasets};
-  let manifestJson: string; try {manifestJson = JSON.stringify(bundle, null, 2);} catch (cause) {return {kind: 'serialization', message: cause instanceof Error ? cause.message : String(cause)};}
-  return {exportedAt: bundle.exportedAt, manifestJson, markdown: markdown(bundle), objectCount: BigInt(objectCount), sourceCount: BigInt(sourceCount)};
+  const bundle: Bundle = {schemaVersion: 1n, applicationVersion: snapshot.applicationVersion, exportedAt: snapshot.exportedAt, scope: 'all_research_knowledge', containsAiCandidateHistory: true, objectCount: BigInt(objectCount), sourceCount: BigInt(sourceCount), recordCount: BigInt(recordCount), datasets: snapshot.datasets};
+  let manifestJson: string; try {manifestJson = new TextDecoder().decode(encodePrettyJsonValue(bundle));} catch (cause) {return {kind: 'serialization', message: cause instanceof Error ? cause.message : String(cause)};}
+  return {exportedAt: bundle.exportedAt, manifestJson, markdown: markdown(bundle), objectCount: bundle.objectCount, sourceCount: bundle.sourceCount};
 }

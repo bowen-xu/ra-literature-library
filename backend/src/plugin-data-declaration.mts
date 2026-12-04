@@ -3,6 +3,7 @@ import {LITERATURE_ALGORITHM_STATEMENTS} from './plugin-data-algorithm-statement
 import {LITERATURE_BIBLIOGRAPHY_STATEMENTS} from './plugin-data-bibliography-statements.mts';
 import {LITERATURE_CATALOG_STATEMENTS} from './plugin-data-catalog-statements.mts';
 import {LITERATURE_EVIDENCE_STATEMENTS} from './plugin-data-evidence-statements.mts';
+import {LITERATURE_EXPORT_STATEMENTS} from './plugin-data-export-statements.mts';
 import {LITERATURE_KNOWLEDGE_STATEMENTS} from './plugin-data-knowledge-statements.mts';
 import {LITERATURE_MERGE_CAPTURE_STATEMENTS} from './plugin-data-merge-statements.mts';
 import {LITERATURE_METADATA_STATEMENTS} from './plugin-data-metadata-statements.mts';
@@ -50,6 +51,7 @@ export const LITERATURE_PDF_IMPORT_CAPABILITY = 'literature.pdf-import';
 export const LITERATURE_DOI_PREVIEW_CAPABILITY = 'literature.doi-preview';
 export const LITERATURE_DUPLICATE_MERGE_CAPABILITY = 'literature.duplicate-merge';
 export const LITERATURE_DUPLICATE_UNDO_CAPABILITY = 'literature.duplicate-undo';
+export const LITERATURE_RESEARCH_EXPORT_CAPABILITY = 'literature.research-export';
 
 const text: StatementFieldSpec = {dataType: 'text', nullable: false};
 const nullableText: StatementFieldSpec = {dataType: 'text', nullable: true};
@@ -333,6 +335,7 @@ export const LITERATURE_STATEMENTS: readonly StatementSpec[] = [
   ...LITERATURE_MERGE_CAPTURE_STATEMENTS,
   ...LITERATURE_KNOWLEDGE_STATEMENTS,
   ...LITERATURE_ALGORITHM_STATEMENTS,
+  ...LITERATURE_EXPORT_STATEMENTS,
 ];
 
 export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
@@ -398,6 +401,7 @@ export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
   {name: 'analyze_runtime_concept_evolution', capability: LITERATURE_CONCEPTS_CAPABILITY, access: 'write'},
   {name: 'analyze_runtime_shared_foundations', capability: LITERATURE_CONCEPTS_CAPABILITY, access: 'write'},
   {name: 'get_runtime_concept_algorithm_run', capability: LITERATURE_CONCEPTS_CAPABILITY, access: 'read'},
+  {name: 'export_runtime_research_knowledge', capability: LITERATURE_RESEARCH_EXPORT_CAPABILITY, access: 'read'},
   {name: 'merge_runtime_duplicate_candidate', capability: LITERATURE_DUPLICATE_MERGE_CAPABILITY, access: 'write'},
   {name: 'undo_runtime_merge_operation', capability: LITERATURE_DUPLICATE_UNDO_CAPABILITY, access: 'write'},
 ];
@@ -407,8 +411,14 @@ export const LITERATURE_PLUGIN_DATA = {
   foreignKeyTargets: LITERATURE_FOREIGN_KEY_TARGETS,
   triggers: LITERATURE_TRIGGERS,
   views: [] as readonly string[],
-  reads: ['core_projects_v1', 'core_project_members_v1', 'core_note_pages_v1', 'core_note_blocks_v1', 'core_tags_v1', 'core_content_objects_v1'] as readonly string[],
-  participants: ['core.tags', 'core.project-members', 'core.notes', 'core.content-objects', 'core.docling', 'core.ai', 'core.os', 'core.http'] as readonly string[],
+  // The export lists Core-owned note and AI run records through the public views of migrations 243 and 244.
+  reads: ['core_projects_v1', 'core_project_members_v1', 'core_note_pages_v1', 'core_note_blocks_v1', 'core_tags_v1', 'core_content_objects_v1',
+    'core_note_links_v1', 'core_note_page_tags_v1', 'core_project_note_pages_v1', 'core_project_reading_notes_v1', 'core_note_revisions_v1',
+    'core_note_block_assets_v1', 'core_note_revision_assets_v1', 'core_reading_note_tags_v1', 'core_ai_runs_v1', 'core_ai_scope_items_v1',
+    'core_ai_run_stages_v1', 'core_ai_evidence_bundles_v1', 'core_ai_candidates_v1', 'core_ai_candidate_revisions_v1',
+    'core_ai_candidate_summary_versions_v1'] as readonly string[],
+  participants: ['core.tags', 'core.project-members', 'core.notes', 'core.content-objects', 'core.docling', 'core.ai', 'core.os', 'core.http',
+    'core.external-files'] as readonly string[],
   migrations: [] as readonly {readonly version: number; readonly path: string}[],
   statements: LITERATURE_STATEMENTS,
   operations: LITERATURE_BACKEND_OPERATIONS,
