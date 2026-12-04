@@ -151,6 +151,12 @@ test('a failed version read, dataset read or record keeps the phase and the caus
   const tooLarge = await refusal(large);
   assert.deepEqual([tooLarge.code, tooLarge.message], ['too_large', '研究知识导出超过 100,000 条记录或 64 MiB 安全上限']);
   assert.deepEqual(large.participants.map(call => call.action), ['applicationVersion']);
+  // The prepared files must also fit the one request that publishes them; nothing is sent.
+  const wide = turn(request('/tmp/target'), {reads: {...library(), [dataset('papers').id]: Array.from({length: 300}, (_, index) =>
+    row('papers', {id: text(`paper-${String(index).padStart(4, '0')}`), abstract_text: text('x'.repeat(64 * 1024))}))}});
+  const frame = await refusal(wide);
+  assert.deepEqual([frame.code, frame.message], ['too_large', '研究知识导出超过后台传输的单帧上限（16 MiB）；原始资料未改变']);
+  assert.deepEqual(wide.participants.map(call => call.action), ['applicationVersion']);
 });
 
 test('the refusals of the publish keep the original codes, and a wrong publish answer is refused', async () => {

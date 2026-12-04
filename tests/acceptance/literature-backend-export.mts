@@ -7,8 +7,8 @@ import {mkdtemp, readdir, readFile, rm} from 'node:fs/promises';
 import {chmod} from 'node:fs/promises';
 import {join} from 'node:path';
 import {RESEARCH_EXPORT_DATASETS} from '../../backend/src/plugin-data-export-statements.mts';
-import {LITERATURE_RESEARCH_EXPORT_CAPABILITY} from '../../backend/src/plugin-data-declaration.mts';
-import {callOp, literatureRoot, type Runtime} from './literature-backend-harness.mts';
+import {LITERATURE_ATTACHMENTS_CAPABILITY, LITERATURE_RESEARCH_EXPORT_CAPABILITY} from '../../backend/src/plugin-data-declaration.mts';
+import {at, attachmentId, callOp, literatureRoot, type Runtime} from './literature-backend-harness.mts';
 
 interface Report {readonly folderName: string; readonly fileCount: number; readonly objectCount: number; readonly sourceCount: number}
 /** The counts of one export, for the cold reopen to match. */
@@ -104,6 +104,24 @@ export async function checkResearchExport(runtime: Runtime): Promise<ExportCount
     } finally {
       await chmod(target, 0o700);
     }
+    // 4. A dataset whose rows do not fit one backend frame is refused by Core before anything is
+    //    published, naming the dataset. The backend that was waiting for that result is replaced,
+    //    so the next operation of the same plugin is answered.
+    await store.query(async db => {
+      for (let index = 0; index < 300; index += 1) {
+        await db.run("insert into bibliographic_items(id,item_type,title,abstract_text,created_at,updated_at) values(?1,'journalArticle',?2,?3,?4,?4)",
+          [`oversize-${index}`, `Oversize ${index}`, 'x'.repeat(64 * 1024), at]);
+      }
+    });
+    try {
+      refused(await callOp(context, litKey, LITERATURE_RESEARCH_EXPORT_CAPABILITY, 'export_runtime_research_knowledge', {request: {targetDirectory: target}}),
+        {code: 'plugin_backend_frame_too_large', statement: 'research-export-papers', outcome: 'rolledBack'});
+      assert.deepEqual(await readdir(target), [exported.folderName]);
+    } finally {
+      await store.query(db => db.run("delete from bibliographic_items where id like 'oversize-%'"));
+    }
+    const indexed = await callOp(context, litKey, LITERATURE_ATTACHMENTS_CAPABILITY, 'runtime_attachment_is_indexed', {attachmentId});
+    assert.equal(indexed.ok && indexed.value, true);
     // The published directory stays after the profile's store is closed; the counts are compared after the cold reopen.
     return {recordCount, objectCount, sourceCount, datasets: expected.map(dataset => [dataset.name, dataset.records.length])};
   } finally {

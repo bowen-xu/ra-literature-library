@@ -72,5 +72,9 @@ describe("research export domain adapter", () => {
     const foreign = Object.assign(new Error("plugin_transport_aborted: 调用方已停止等待；已接受的操作不会撤销。"), {code: "plugin_transport_aborted"});
     await expect(createResearchExportGateway({exportAll: async () => {throw foreign;}, cancel: async () => {throw foreign;}}).exportAll("/synthetic"))
       .rejects.toMatchObject({code: "export_failed", message: "plugin_transport_aborted: 调用方已停止等待；已接受的操作不会撤销。"});
+    // A dataset beyond one backend frame is the size limit of the export.
+    const frame = Object.assign(new Error("plugin_backend_frame_too_large: 语句结果超过后台传输的单帧上限（16 MiB）。 · packageKey=" + key), {code: "plugin_backend_frame_too_large"});
+    await expect(createResearchExportGateway({exportAll: async () => {throw frame;}, cancel: async () => {throw frame;}}).exportAll("/synthetic"))
+      .rejects.toMatchObject({name: "ResearchExportGatewayError", code: "too_large", message: "研究知识导出超过后台传输的单帧上限；原始资料未改变"});
   });
 });

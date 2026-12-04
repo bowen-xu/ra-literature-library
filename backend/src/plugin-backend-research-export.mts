@@ -3,10 +3,16 @@
  * `prepareResearchExport`, and published through Core's `core.external-files`
  * participant as one new directory: written and synced in a temporary directory
  * beside the target, then renamed, so a refused or failed export leaves nothing.
- * The report and the error codes are the original ones. */
+ * The report and the error codes are the original ones.
+ *
+ * Two size limits apply. The original one is 100,000 records and 64 MiB. The
+ * backend protocol adds one frame of 16 MiB: a dataset's rows travel from Core in
+ * one frame (Core refuses a larger result as `plugin_backend_frame_too_large`),
+ * and the two files travel to Core in one request, which is checked here. */
 import {isAbsolute} from 'node:path';
 import {
   BackendFailure,
+  MAX_PLUGIN_BACKEND_FRAME_BYTES,
   type DataValue,
   type JsonValue,
   type OperationHandler,
@@ -36,7 +42,9 @@ const PUBLISH_CODES: Readonly<Record<string, readonly [code: string, message: st
   file_too_large: ['too_large', TOO_LARGE],
   operation_cancelled: ['operation_cancelled', '研究知识导出已取消，未生成不完整目录'],
 };
-const tooLarge = (): BackendFailure => new BackendFailure('too_large', TOO_LARGE);
+const tooLarge = (message: string = TOO_LARGE): BackendFailure => new BackendFailure('too_large', message);
+/** The two files reach Core as one request of the backend protocol. Beyond one frame nothing is sent. */
+const FRAME_TOO_LARGE = `研究知识导出超过后台传输的单帧上限（${MAX_PLUGIN_BACKEND_FRAME_BYTES / (1024 * 1024)} MiB）；原始资料未改变`;
 const failed = (phase: string, cause: BackendFailure): BackendFailure => new BackendFailure('export_failed', EXPORT_FAILED, {phase, cause: cause.code});
 const snakeToCamel = (value: string): string => {
   let output = '', uppercase = false;
@@ -121,12 +129,14 @@ export function createLiteratureResearchExportHandlers(): Readonly<Record<string
       if ('kind' in prepared) throw prepared.kind === 'tooLarge' ? tooLarge() : new BackendFailure('export_failed', EXPORT_FAILED, {phase: 'prepare', cause: prepared.kind});
       if (Buffer.byteLength(prepared.manifestJson) + Buffer.byteLength(prepared.markdown) > MAX_EXPORT_BYTES) throw tooLarge();
       const folderName = exportFolderName(prepared.exportedAt);
+      const publication = {
+        targetDirectory, directoryName: folderName,
+        files: [{name: 'manifest.json', text: prepared.manifestJson}, {name: 'research-knowledge.md', text: prepared.markdown}],
+      };
+      if (Buffer.byteLength(JSON.stringify(publication)) >= MAX_PLUGIN_BACKEND_FRAME_BYTES) throw tooLarge(FRAME_TOO_LARGE);
       let published: JsonValue;
       try {
-        published = await context.callParticipant('core.external-files', 'publishGeneratedDirectory', {
-          targetDirectory, directoryName: folderName,
-          files: [{name: 'manifest.json', text: prepared.manifestJson}, {name: 'research-knowledge.md', text: prepared.markdown}],
-        });
+        published = await context.callParticipant('core.external-files', 'publishGeneratedDirectory', publication);
       } catch (cause) {
         throw publishRefused(cause);
       }

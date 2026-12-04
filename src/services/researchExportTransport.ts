@@ -42,6 +42,10 @@ function exportError(reason: unknown): ResearchExportGatewayError {
       : "export_failed";
     // The runtime port reports `code: message · packageKey=…`; the domain error carries the code itself.
     const text = typeof value.message === "string" ? value.message : "";
+    // A dataset that does not fit one backend frame is the domain's size limit, not a failed export.
+    if (value.code === "plugin_backend_frame_too_large") {
+      return new ResearchExportGatewayError("too_large", "研究知识导出超过后台传输的单帧上限；原始资料未改变", {cause: reason});
+    }
     const own = text.startsWith(`${code}: `) ? text.slice(code.length + 2).split(" · ")[0]! : text;
     const message = own.trim().length > 0 ? own : "研究知识导出失败；原始资料未改变";
     return new ResearchExportGatewayError(code, message, {cause: reason});
