@@ -3,13 +3,15 @@
 // tables in the same AppStore) and execution of every operation it declares,
 // through Core's dispatchPluginOperation + PluginDataService and without
 // PluginNativeOperationService. The operation groups live in
-// `literature-backend-reading.mts` and `literature-backend-catalog.mts`.
+// `literature-backend-reading.mts`, `literature-backend-catalog.mts` and
+// `literature-backend-knowledge.mts`.
 import assert from 'node:assert/strict';
 import {rm} from 'node:fs/promises';
 import {
   LITERATURE_ADOPTED_TABLES,
   LITERATURE_ATTACHMENTS_CAPABILITY,
   LITERATURE_BACKEND_OPERATIONS,
+  LITERATURE_CONCEPTS_CAPABILITY,
   LITERATURE_DERIVED_VIEWS_CAPABILITY,
   LITERATURE_DUPLICATE_REVIEW_CAPABILITY,
   LITERATURE_NAL_QUERY_CAPABILITY,
@@ -17,8 +19,10 @@ import {
 } from '../../backend/src/plugin-data-declaration.mts';
 import {checkCatalogAndOperations} from './literature-backend-catalog.mts';
 import {
+  anchorId,
   attachmentId,
   callOp,
+  conceptId,
   createProfile,
   dupCandidateId,
   itemLeftId,
@@ -27,6 +31,7 @@ import {
   projectId,
   seedFixtureData,
 } from './literature-backend-harness.mts';
+import {checkKnowledgeWrites, createdDefinitionStatement, createdRelationScopeNote} from './literature-backend-knowledge.mts';
 import {checkReadingAndEvidence} from './literature-backend-reading.mts';
 
 const profile = await createProfile();
@@ -48,6 +53,7 @@ try {
       }
       await seedFixtureData(store);
       await checkReadingAndEvidence(runtime);
+      await checkKnowledgeWrites(runtime);
       await checkCatalogAndOperations(runtime, profile);
     } finally {
       await runtime.close();
@@ -85,6 +91,34 @@ try {
       const refsAfterReopen = await callOp(context, litKey, LITERATURE_REFERENCE_RECORDS_CAPABILITY, 'list_runtime_reference_records', {paperId: itemLeftId});
       assert.equal(refsAfterReopen.ok, true);
       assert.equal((refsAfterReopen.value as {matchedItemId: string}[])[0]?.matchedItemId, itemRightId);
+
+      // The manual knowledge writes persist: the created definition with its evidence and
+      // revisions, the edited claim, and the created relation with its revision.
+      const definitionsAfterReopen = await callOp(context, litKey, LITERATURE_CONCEPTS_CAPABILITY, 'list_runtime_definition_claims', {conceptId: 'concept-source'});
+      assert.equal(definitionsAfterReopen.ok, true);
+      const createdClaims = (definitionsAfterReopen.value as {id: string; conceptId: string; statement: string; revision: number; evidenceCount: number}[])
+        .filter(claim => claim.statement === createdDefinitionStatement);
+      assert.equal(createdClaims.length, 1);
+      assert.deepEqual(pick(createdClaims[0]!, ['conceptId', 'revision', 'evidenceCount']), {conceptId, revision: 1, evidenceCount: 1});
+      const replayedDefinition = await callOp(context, litKey, LITERATURE_CONCEPTS_CAPABILITY, 'save_runtime_definition_claim', {draft: {
+        id: null, conceptId: 'concept-source', statement: '  Non-local correlations persist.  ', scopeNote: ' Laboratory scope ', anchorId,
+        expectedRevision: null, changeReason: null,
+      }}, 'req-definition-1');
+      assert.equal(replayedDefinition.ok, true);
+      assert.equal((replayedDefinition.value as {id: string}).id, createdClaims[0]!.id);
+      // The replay is the committed answer again: no second claim was created.
+      const afterReplay = await callOp(context, litKey, LITERATURE_CONCEPTS_CAPABILITY, 'list_runtime_definition_claims', {conceptId: 'concept-source'});
+      assert.equal(afterReplay.ok, true);
+      assert.equal((afterReplay.value as {statement: string}[]).filter(claim => claim.statement === createdDefinitionStatement).length, 1);
+      const editedRevisions = await callOp(context, litKey, LITERATURE_CONCEPTS_CAPABILITY, 'list_runtime_research_object_revisions', {objectKind: 'definition_claim', objectId: 'def-1'});
+      assert.equal(editedRevisions.ok, true);
+      assert.equal((editedRevisions.value as {revision: number; snapshot: {statement: string}}[])[0]?.snapshot.statement, 'Edited correlation.');
+      const relationsAfterReopen = await callOp(context, litKey, LITERATURE_CONCEPTS_CAPABILITY, 'list_runtime_relation_assertions', {projectId});
+      assert.equal(relationsAfterReopen.ok, true);
+      const relations = relationsAfterReopen.value as {id: string; scopeNote: string; revision: number; evidenceCount: number; projectTitle: string}[];
+      assert.deepEqual(pick(relations.find(relation => relation.scopeNote === createdRelationScopeNote) ?? {}, ['revision', 'evidenceCount', 'projectTitle']),
+        {revision: 1, evidenceCount: 1, projectTitle: 'Literature Backend Test'});
+      assert.equal(relations.find(relation => relation.id === 'rel-1')?.revision, 2);
     } finally {
       await runtime.close();
     }
@@ -101,4 +135,8 @@ try {
   }));
 } finally {
   await rm(profile.root, {recursive: true, force: true});
+}
+
+function pick(record: Record<string, unknown>, keys: readonly string[]): Record<string, unknown> {
+  return Object.fromEntries(keys.map(key => [key, record[key]]));
 }

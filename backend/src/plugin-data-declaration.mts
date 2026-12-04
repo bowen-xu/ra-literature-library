@@ -389,6 +389,8 @@ export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
   {name: 'list_runtime_research_object_revisions', capability: LITERATURE_CONCEPTS_CAPABILITY, access: 'read'},
   {name: 'search_runtime_relation_nodes', capability: LITERATURE_CONCEPTS_CAPABILITY, access: 'read'},
   {name: 'list_runtime_relation_assertions', capability: LITERATURE_CONCEPTS_CAPABILITY, access: 'read'},
+  {name: 'save_runtime_definition_claim', capability: LITERATURE_CONCEPTS_CAPABILITY, access: 'write'},
+  {name: 'save_runtime_relation_assertion', capability: LITERATURE_CONCEPTS_CAPABILITY, access: 'write'},
   {name: 'merge_runtime_duplicate_candidate', capability: LITERATURE_DUPLICATE_MERGE_CAPABILITY, access: 'write'},
   {name: 'undo_runtime_merge_operation', capability: LITERATURE_DUPLICATE_UNDO_CAPABILITY, access: 'write'},
 ];

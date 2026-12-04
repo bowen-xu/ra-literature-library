@@ -92,8 +92,6 @@ const NOT_YET_IN_THE_BACKEND = new Set([
   "literature.concepts/analyze_runtime_shared_foundations",
   "literature.concepts/apply_runtime_concept_identity",
   "literature.concepts/get_runtime_concept_algorithm_run",
-  "literature.concepts/save_runtime_definition_claim",
-  "literature.concepts/save_runtime_relation_assertion",
   "literature.research-export/cancel_runtime_research_export",
   "literature.research-export/export_runtime_research_knowledge",
 ]);

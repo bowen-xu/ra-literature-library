@@ -355,6 +355,8 @@ export const BACKEND_WRITE_OPERATIONS = new Set<string>([
   "start_runtime_pdf_import",
   "preview_runtime_doi_metadata",
   "capture_runtime_research_concept_usage",
+  "save_runtime_definition_claim",
+  "save_runtime_relation_assertion",
   "merge_runtime_duplicate_candidate",
   "undo_runtime_merge_operation",
 ]);
