@@ -8,7 +8,9 @@ import {randomUUID} from 'node:crypto';
 import {mkdir} from 'node:fs/promises';
 import type {ModelMessage} from '@research-assistant/agent-core/model';
 import {executionProfileForHost} from '../../../../ra-workbench/services/core/src/agent/execution-profile.mts';
-import {READING} from '../../../../ra-workbench/services/core/src/agent/host-instructions.mts';
+import {SessionKindProviders} from '../../../../ra-workbench/services/core/src/agent/session-kinds.mts';
+import {decodeSubmissionKinds} from '../../../../ra-workbench/services/core/src/plugin-data/submission-kinds.mts';
+import {LITERATURE_AGENT, READING_INSTRUCTIONS} from '../../backend/src/submission-kind.mts';
 import * as readingStart from '../../../../ra-workbench/services/core/src/agent/reading-start.mts';
 import {pluginToolSource, type PluginToolCall} from '../../../../ra-workbench/services/core/src/agent/plugin-tools.mts';
 import {SqliteSubmissionStore} from '../../../../ra-workbench/services/core/src/agent/repository/submissions.mts';
@@ -31,7 +33,11 @@ async function reading(declared: boolean): Promise<{first: Carried; calls: Plugi
   const t = {after(fn: () => Promise<void>) {cleanups.push(fn);}} as never;
   try {
     const calls: PluginToolCall[] = [];
-    const f = await fixture(t, true), base = f.store.withTestPaperReadingSource(readingResponseSource());
+    const f = await fixture(t, true);
+    // The kind of submission this package provides, as its declaration states it: Core assembles the instructions.
+    const kinds = SessionKindProviders.new([{pluginId: 'ra-literature-library', packageKey: 'a'.repeat(64), submissionKinds: [...decodeSubmissionKinds(LITERATURE_AGENT.submissionKinds, () => assert.fail('the declaration is refused'))]}]);
+    assert.ok(kinds.providers !== null);
+    const base = f.store.withTestPaperReadingSource(readingResponseSource()).withSessionKinds(kinds.providers);
     // With a selected package that declares one tool over a read operation of its own.
     const store = declared ? base.withAgentToolSource(pluginToolSource([{pluginId: 'sample-lookup', packageKey: 'a'.repeat(64), agentTools: [{name: 'lookup', description: 'Look up one entry.', parameters: {type: 'object', properties: {}}, operation: 'lookup_entry', capability: 'sample.storage'}]}],
       async call => {calls.push(call); return {entries: [{id: 'a', label: 'Alpha'}]};})) : base;
@@ -67,7 +73,7 @@ async function reading(declared: boolean): Promise<{first: Carried; calls: Plugi
 const {first} = await reading(false);
 const observed = {system: first.system.map(digest), tools: digest(first.tools as never), names: names(first.tools), messages: first.messages};
 // The instructions are those of the reading kind, and everything after them is as recorded.
-assert.equal(first.system.length, RECORDED.system.length); assert.ok(first.system[0]!.startsWith(READING));
+assert.equal(first.system.length, RECORDED.system.length); assert.ok(first.system[0]!.startsWith(READING_INSTRUCTIONS), 'the instructions are not those this package declares');
 assert.deepEqual(observed.system, RECORDED.system, `the system message changed: ${JSON.stringify(observed)}`);
 assert.deepEqual(observed.names, RECORDED.names, `the tools changed: ${JSON.stringify(observed)}`);
 assert.equal(observed.tools, RECORDED.tools, `a tool definition changed: ${JSON.stringify(observed)}`);

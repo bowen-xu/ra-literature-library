@@ -9,6 +9,8 @@ import {randomUUID} from 'node:crypto';
 import {mkdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {JsonCredentialStore} from '../../../../ra-workbench/services/core/src/ai/credential.mts';
+import {SessionKindProviders} from '../../../../ra-workbench/services/core/src/agent/session-kinds.mts';
+import {LITERATURE_AGENT} from '../../backend/src/submission-kind.mts';
 import {PaperPrepareIntent} from '../../../../ra-workbench/services/core/src/data-interface/sql-immediate/paper-prepare.mts';
 import {executionProfileForHost} from '../../../../ra-workbench/services/core/src/agent/execution-profile.mts';
 import {AgentModelResolver} from '../../../../ra-workbench/services/core/src/agent/model.mts';
@@ -45,7 +47,9 @@ try {
   });
   const frozen = (state: Awaited<ReturnType<typeof stored>>) => JSON.stringify({submission: state.submission, scope: state.scope, images: state.images, grants: state.grants, binding: state.binding});
   const receipt = {conversationId: conversation, requestId: record.request_id, paperId: paper, paperContextSnapshotId: snapshot};
-  const readingStore = () => f.store.withTestPaperReadingSource(f.selected);
+  // The kind of submission this package provides; Core assembles the instructions from its declaration.
+  const kinds = SessionKindProviders.new([{pluginId: 'ra-literature-library', packageKey: 'a'.repeat(64), submissionKinds: [...LITERATURE_AGENT.submissionKinds]}]);
+  const readingStore = () => f.store.withTestPaperReadingSource(f.selected).withSessionKinds(kinds.providers ?? undefined);
 
   // 1. Prepared, not started.
   const prepared = await stored();

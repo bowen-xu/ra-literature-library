@@ -1,5 +1,6 @@
 import {buildFrontendPlugin} from "../.dependencies/sdk/tooling/frontend-plugin-build.mjs";
 import {LITERATURE_PLUGIN_DATA} from "../backend/src/plugin-data-declaration.mts";
+import {LITERATURE_AGENT} from "../backend/src/submission-kind.mts";
 
 await buildFrontendPlugin({
   role: "source",
@@ -29,4 +30,5 @@ await buildFrontendPlugin({
   ],
   nativeOperations: [],
   pluginData: LITERATURE_PLUGIN_DATA,
+  agent: LITERATURE_AGENT,
 });
