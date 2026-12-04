@@ -203,6 +203,15 @@ export async function checkCatalogAndOperations(runtime: Runtime, profile: Profi
   }, 'req-concept-stale');
   assert.equal(staleConcept.ok, false);
   assert.equal(staleConcept.error.code, 'conflict');
+  // The stored concept revisions keep the original contract encoding: keys sorted, integers as integers.
+  const conceptRevisions = await store.query(db => db.all<{revision: number; snapshot_json: string}>(
+    'select revision, snapshot_json from research_object_revisions where object_kind = ?1 and object_id = ?2 order by revision', ['concept', newConceptId]));
+  assert.deepEqual(conceptRevisions.map(revision => [revision.revision, Object.keys(JSON.parse(revision.snapshot_json) as object)]), [1, 2].map(revision => [revision,
+    ['createdAt', 'definitionCount', 'disambiguation', 'domain', 'explanation', 'id', 'label', 'period', 'preferredTerm', 'provenanceKind', 'revision', 'sourceCount', 'terms', 'tradition', 'updatedAt']]));
+  assert.deepEqual(conceptRevisions.map(revision => {
+    const snapshot = JSON.parse(revision.snapshot_json) as {revision: number; explanation: string; tradition: string; terms: {text: string}[]};
+    return [snapshot.revision, snapshot.explanation, snapshot.tradition, snapshot.terms.map(term => term.text), /"revision":[1-2](,|\})/u.test(revision.snapshot_json)];
+  }), [[1, 'Local realism bound.', 'Copenhagen', ['Bell Inequality'], true], [2, 'Updated local hidden variable bound.', 'Quantum', ['Bell Inequality'], true]]);
 
   // 38-40. read_runtime_nal_network, ensure_runtime_nal_annotation (core.notes.createPage), mutate_runtime_nal_network
   const nalNet0 = await callOp(context, litKey, LITERATURE_NAL_BOOTSTRAP_CAPABILITY, 'read_runtime_nal_network');
@@ -379,6 +388,14 @@ export async function checkCatalogAndOperations(runtime: Runtime, profile: Profi
   assert.equal(capturedVal.concept.label, 'Quantum Nonlocality');
   assert.equal(capturedVal.usage.anchorId, anchorId);
   assert.ok(capturedVal.definitionClaim.statement.includes('Bell'));
+  // The stored usage revision keeps the original contract encoding too: its term is the term object,
+  // and the anchor's missing page label is left out rather than stored as null.
+  const capturedUsage = (captured.value as {usage: {id: string}; concept: {id: string}}).usage;
+  const usageSnapshot = JSON.parse((await store.query(db => db.get<{snapshot_json: string}>(
+    "select snapshot_json from research_object_revisions where object_kind = 'term_usage' and object_id = ?1", [capturedUsage.id])))!.snapshot_json) as Record<string, unknown>;
+  assert.deepEqual(Object.keys(usageSnapshot), ['anchorId', 'attachmentId', 'conceptId', 'contentSha256', 'createdAt', 'id', 'pageIndex', 'paperId', 'paperTitle', 'provenanceKind', 'quoteExact', 'revision', 'term', 'updatedAt', 'usageText']);
+  assert.deepEqual([usageSnapshot.conceptId, usageSnapshot.usageText, (usageSnapshot.term as {text: string}).text],
+    [(captured.value as {concept: {id: string}}).concept.id, 'Nonlocality violates local hidden variable theories.', 'Quantum Nonlocality']);
 
   // 46-47. merge_runtime_duplicate_candidate & undo_runtime_merge_operation (moves attachments/projects/NAL, then restores!)
   const mergeCandId = uuid('e');

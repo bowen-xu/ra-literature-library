@@ -9,6 +9,9 @@ import {
 import {normalizeDetails, prepareTerm, validateDetails, type ConceptDetails} from './concepts.mts';
 import type {NalStatement, NalTerm} from './nal-mutation.mts';
 import {readConcept, readTerm} from './plugin-backend-evidence.mts';
+import {snapshotJson} from './knowledge-support.mts';
+import {ConceptSerde, TermSerde} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/concepts.js';
+import {DefinitionClaimSerde, TermUsageSerde} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/knowledge-promotion/models.js';
 
 type Row = readonly DataValue[];
 type JsonObject = {readonly [key: string]: JsonValue};
@@ -179,7 +182,7 @@ export function createLiteratureMergeAndCaptureHandlers(): Readonly<Record<strin
         const createdTerm = await readTerm(context, termId);
         await context.write('concepts-revision-insert', [
           textParam(randomUUID()), textParam('term'), textParam(termId),
-          intParam(1n), textParam(JSON.stringify(createdTerm)), textParam('human'), textParam('manual_create'),
+          intParam(1n), textParam(snapshotJson(TermSerde.shape, createdTerm)), textParam('human'), textParam('manual_create'),
         ]);
       }
 
@@ -210,7 +213,7 @@ export function createLiteratureMergeAndCaptureHandlers(): Readonly<Record<strin
         const actualConcept = await readConcept(context, conceptId) as JsonObject;
         await context.write('concepts-revision-insert', [
           textParam(randomUUID()), textParam('concept'), textParam(conceptId), intParam(1n),
-          textParam(JSON.stringify(actualConcept)), textParam('human'), textParam(norm.changeReason ?? 'selection_capture'),
+          textParam(snapshotJson(ConceptSerde.shape, actualConcept)), textParam('human'), textParam(norm.changeReason ?? 'selection_capture'),
         ]);
         await indexConceptSemantic(context, actualConcept);
         definitionStatement = optStr(resolution, 'definitionStatement', '定义陈述无效');
@@ -231,7 +234,7 @@ export function createLiteratureMergeAndCaptureHandlers(): Readonly<Record<strin
           const updatedConcept = await readConcept(context, conceptId) as JsonObject;
           await context.write('concepts-revision-insert', [
             textParam(randomUUID()), textParam('concept'), textParam(conceptId),
-            intParam(BigInt(Number(updatedConcept.revision))), textParam(JSON.stringify(updatedConcept)),
+            intParam(BigInt(Number(updatedConcept.revision))), textParam(snapshotJson(ConceptSerde.shape, updatedConcept)),
             textParam('human'), textParam('selection_capture_alias'),
           ]);
           await indexConceptSemantic(context, updatedConcept);
@@ -264,7 +267,7 @@ export function createLiteratureMergeAndCaptureHandlers(): Readonly<Record<strin
         };
         await context.write('concepts-revision-insert', [
           textParam(randomUUID()), textParam('definition_claim'), textParam(defId), intParam(1n),
-          textParam(JSON.stringify(definitionClaim)), textParam('human'), textParam('selection_capture'),
+          textParam(snapshotJson(DefinitionClaimSerde.shape, definitionClaim)), textParam('human'), textParam('selection_capture'),
         ]);
       }
 
@@ -300,9 +303,20 @@ export function createLiteratureMergeAndCaptureHandlers(): Readonly<Record<strin
         updatedAt: rowText(ur, 15, 'kp-term-usage-read'),
       };
       if (existingUsage[0] === undefined) {
+        // The stored snapshot is the original contract's term usage: its term is the term object,
+        // and an absent concept or page label is omitted rather than stored as null.
+        const usageTerm = await readTerm(context, termId);
         await context.write('concepts-revision-insert', [
           textParam(randomUUID()), textParam('term_usage'), textParam(usageId), intParam(1n),
-          textParam(JSON.stringify(usage)), textParam('human'), textParam('selection_capture'),
+          textParam(snapshotJson(TermUsageSerde.shape, {
+            id: rowText(ur, 0, 'kp-term-usage-read'), term: usageTerm, conceptId: rowOptText(ur, 2, 'kp-term-usage-read'),
+            anchorId: rowText(ur, 3, 'kp-term-usage-read'), paperId: rowText(ur, 4, 'kp-term-usage-read'), paperTitle: rowText(ur, 5, 'kp-term-usage-read'),
+            attachmentId: rowText(ur, 6, 'kp-term-usage-read'), contentSha256: rowText(ur, 7, 'kp-term-usage-read'), pageIndex: Number(rowInt(ur, 8, 'kp-term-usage-read')),
+            pageLabel: rowOptText(ur, 9, 'kp-term-usage-read'), quoteExact: rowText(ur, 10, 'kp-term-usage-read'), usageText: rowText(ur, 11, 'kp-term-usage-read'),
+            provenanceKind: rowText(ur, 12, 'kp-term-usage-read'), revision: Number(rowInt(ur, 13, 'kp-term-usage-read')),
+            createdAt: rowText(ur, 14, 'kp-term-usage-read'), updatedAt: rowText(ur, 15, 'kp-term-usage-read'),
+          })),
+          textParam('human'), textParam('selection_capture'),
         ]);
       }
 

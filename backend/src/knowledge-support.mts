@@ -8,6 +8,9 @@ import {
   type JsonValue,
   type OperationContext,
 } from '../../.dependencies/sdk/web/workbench-backend-sdk/lib/plugin-backend.js';
+import {writeShape, type Shape} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/serde.js';
+import {encodeCanonicalJsonValue} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/json-wire.js';
+import type {JsonEncodeValue} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/serde-json.js';
 import {knowledgeValidation} from './analysis-workflow.mts';
 
 export type Row = readonly DataValue[];
@@ -90,6 +93,15 @@ export async function exists(context: OperationContext, statement: string, id: s
   const row = (await context.read(statement, [textParam(id)]))[0];
   if (row === undefined) throw new BackendFailure('storage_error', `知识数据库操作失败：Query returned no rows（${statement}）`);
   return rowInt(row, 0, statement) !== 0;
+}
+/** The original storage encoding of a revision snapshot: its contract shape, then
+ * canonical JSON. Keys are sorted, 64-bit integers are integers, and an empty option is omitted. */
+export function snapshotJson(shape: Shape, value: unknown): string {
+  try {
+    return new TextDecoder().decode(encodeCanonicalJsonValue(writeShape(shape, value) as JsonEncodeValue));
+  } catch (cause) {
+    throw invalid(String(cause));
+  }
 }
 /** The payload as an object, or the original invalid input. */
 export function payloadRecord(payload: JsonValue | undefined, message: string): ObjectValue {

@@ -30,6 +30,8 @@ import {
 } from './nal-mutation.mts';
 import {readCatalogItem} from './plugin-backend-catalog.mts';
 import {readConcept, readTerm} from './plugin-backend-evidence.mts';
+import {snapshotJson} from './knowledge-support.mts';
+import {KnowledgeConceptSerde, KnowledgeTermSerde} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/knowledge-snapshot.js';
 
 type Row = readonly DataValue[];
 type JsonObject = {readonly [key: string]: JsonValue};
@@ -357,7 +359,7 @@ export function createLiteratureNalAndConceptHandlers(): Readonly<Record<string,
         const createdTerm = await readTerm(context, termId);
         await context.write('concepts-revision-insert', [
           textParam(randomUUID()), textParam(rules.termObjectKind), textParam(termId),
-          intParam(BigInt(rules.initialRevision)), textParam(JSON.stringify(createdTerm)),
+          intParam(BigInt(rules.initialRevision)), textParam(snapshotJson(KnowledgeTermSerde.shape, createdTerm)),
           textParam(rules.editorKind), textParam(rules.termReason),
         ]);
       }
@@ -396,7 +398,7 @@ export function createLiteratureNalAndConceptHandlers(): Readonly<Record<string,
       const actual = await readConcept(context, conceptId) as JsonObject;
       await context.write('concepts-revision-insert', [
         textParam(randomUUID()), textParam(rules.conceptObjectKind), textParam(conceptId),
-        intParam(BigInt(Number(actual.revision))), textParam(JSON.stringify(actual)),
+        intParam(BigInt(Number(actual.revision))), textParam(snapshotJson(KnowledgeConceptSerde.shape, actual)),
         textParam(rules.editorKind), textParam(rules.conceptReason),
       ]);
       const renderedText = renderConceptIdentity(actual);
