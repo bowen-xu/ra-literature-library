@@ -293,7 +293,7 @@ async function readStructuredReadingUnit(context: OperationContext, id: string):
 
 // --- Concepts Search ---
 
-async function readTerm(context: OperationContext, id: string): Promise<JsonValue> {
+export async function readTerm(context: OperationContext, id: string): Promise<JsonValue> {
   const rows = await context.read('concepts-term-read', [textParam(id)]);
   const row = rows[0];
   if (row === undefined) throw new BackendFailure('not_found', '找不到术语');
@@ -309,7 +309,7 @@ async function readTerm(context: OperationContext, id: string): Promise<JsonValu
   };
 }
 
-async function readConcept(context: OperationContext, id: string): Promise<JsonValue> {
+export async function readConcept(context: OperationContext, id: string): Promise<JsonValue> {
   const mainRows = await context.read('concepts-main', [textParam(id)]);
   const main = mainRows[0];
   if (main === undefined) throw new BackendFailure('not_found', '找不到研究概念');

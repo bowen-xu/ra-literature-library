@@ -27,14 +27,12 @@ await buildFrontendPlugin({
     "literature.browser-capture", "literature.reading-history", "literature.paper-confirmation",
   ],
   nativeOperations: [
-    "list_runtime_trashed_literature",
     "undo_runtime_merge_operation", "merge_runtime_duplicate_candidate",
-    "save_runtime_research_concept", "capture_runtime_research_concept_usage",
+    "capture_runtime_research_concept_usage",
     "attach_runtime_pdf_path",
     "reveal_runtime_attachments_in_file_manager",
     "start_runtime_pdf_import",
     "preview_runtime_doi_metadata",
-    "read_runtime_nal_network", "ensure_runtime_nal_annotation", "mutate_runtime_nal_network",
   ],
   pluginData: LITERATURE_PLUGIN_DATA,
 });

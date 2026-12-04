@@ -31,6 +31,9 @@ import {
   LITERATURE_IMPORT_JOBS_CAPABILITY,
   LITERATURE_LIFECYCLE_CAPABILITY,
   LITERATURE_METADATA_CAPABILITY,
+  LITERATURE_NAL_ANNOTATION_CAPABILITY,
+  LITERATURE_NAL_BOOTSTRAP_CAPABILITY,
+  LITERATURE_NAL_MUTATION_CAPABILITY,
   LITERATURE_NAL_QUERY_CAPABILITY,
   LITERATURE_READING_UNITS_CAPABILITY,
   LITERATURE_REFERENCE_RECORDS_CAPABILITY,
@@ -575,6 +578,111 @@ try {
       }, 'req-att-remove-1');
       assert.equal(removed.ok, true, removed.ok ? '' : JSON.stringify(removed.error));
       assert.deepEqual(removed.value, {fileStatus: 'retained', warning: null});
+
+      // 36. list_runtime_trashed_literature (trash -> listTrash -> restoreTrash)
+      const trashed = await callOp(context, litKey, LITERATURE_LIFECYCLE_CAPABILITY, 'apply_runtime_literature_lifecycle', {
+        request: {kind: 'trash', itemId: newItemId},
+      }, 'req-trash-for-list');
+      assert.equal(trashed.ok, true);
+      const trashList = await callOp(context, litKey, LITERATURE_CATALOG_READ_CAPABILITY, 'list_runtime_trashed_literature', {query: null});
+      assert.equal(trashList.ok, true, trashList.ok ? '' : JSON.stringify(trashList.error));
+      assert.equal((trashList.value as {id: string}[]).some(item => item.id === newItemId), true);
+      await callOp(context, litKey, LITERATURE_LIFECYCLE_CAPABILITY, 'apply_runtime_literature_lifecycle', {
+        request: {kind: 'restoreTrash', itemId: newItemId},
+      }, 'req-untrash-after-list');
+
+      // 37. save_runtime_research_concept (create -> update -> revision conflict)
+      const createdConcept = await callOp(context, litKey, LITERATURE_CONCEPTS_CAPABILITY, 'save_runtime_research_concept', {
+        draft: {
+          id: null, label: 'Bell Inequality', explanation: 'Local realism bound.',
+          disambiguation: 'Quantum foundations', domain: 'Physics', tradition: 'Copenhagen', period: '1964',
+          preferredTerm: 'Bell Inequality', language: 'en', changeReason: 'manual_create', expectedRevision: null,
+        },
+      }, 'req-concept-create-1');
+      assert.equal(createdConcept.ok, true, createdConcept.ok ? '' : JSON.stringify(createdConcept.error));
+      const newConceptId = (createdConcept.value as {id: string; revision: number}).id;
+      assert.equal((createdConcept.value as {revision: number}).revision, 1);
+
+      const updatedConcept = await callOp(context, litKey, LITERATURE_CONCEPTS_CAPABILITY, 'save_runtime_research_concept', {
+        draft: {
+          id: newConceptId, label: 'Bell Inequality', explanation: 'Updated local hidden variable bound.',
+          disambiguation: 'Quantum foundations', domain: 'Physics', tradition: 'Quantum', period: '1964',
+          preferredTerm: 'Bell Inequality', language: 'en', changeReason: 'manual_edit', expectedRevision: 1,
+        },
+      }, 'req-concept-update-1');
+      assert.equal(updatedConcept.ok, true, updatedConcept.ok ? '' : JSON.stringify(updatedConcept.error));
+      assert.equal((updatedConcept.value as {revision: number}).revision, 2);
+
+      const staleConcept = await callOp(context, litKey, LITERATURE_CONCEPTS_CAPABILITY, 'save_runtime_research_concept', {
+        draft: {
+          id: newConceptId, label: 'Bell Inequality', explanation: 'Stale',
+          disambiguation: '', domain: '', tradition: '', period: '',
+          preferredTerm: 'Bell Inequality', language: 'en', changeReason: null, expectedRevision: 1,
+        },
+      }, 'req-concept-stale');
+      assert.equal(staleConcept.ok, false);
+      assert.equal(staleConcept.error.code, 'conflict');
+
+      // 38-40. read_runtime_nal_network, ensure_runtime_nal_annotation (core.notes.createPage), mutate_runtime_nal_network
+      const nalNet0 = await callOp(context, litKey, LITERATURE_NAL_BOOTSTRAP_CAPABILITY, 'read_runtime_nal_network');
+      assert.equal(nalNet0.ok, true, nalNet0.ok ? '' : JSON.stringify(nalNet0.error));
+      const nalRev0 = (nalNet0.value as {revision: number; concepts: {id: string}[]}).revision;
+      assert.equal((nalNet0.value as {concepts: {id: string}[]}).concepts.some(c => c.id === newConceptId), true);
+
+      const ann1 = await callOp(context, litKey, LITERATURE_NAL_ANNOTATION_CAPABILITY, 'ensure_runtime_nal_annotation', {
+        request: {targetKind: 'concept', targetId: newConceptId, title: 'Bell Note'},
+      }, 'req-nal-ann-1');
+      assert.equal(ann1.ok, true, ann1.ok ? '' : JSON.stringify(ann1.error));
+      const annPageId = (ann1.value as {notePageId: string}).notePageId;
+      assert.ok(annPageId.length > 0);
+      // Idempotent second call returns same annotation
+      const ann2 = await callOp(context, litKey, LITERATURE_NAL_ANNOTATION_CAPABILITY, 'ensure_runtime_nal_annotation', {
+        request: {targetKind: 'concept', targetId: newConceptId, title: 'Bell Note'},
+      }, 'req-nal-ann-2');
+      assert.equal(ann2.ok, true);
+      assert.equal((ann2.value as {notePageId: string}).notePageId, annPageId);
+
+      // Mutate NAL: set concept kind -> relation, enable transitivity, add statement, verify revision conflict
+      const nalAfterAnn = await callOp(context, litKey, LITERATURE_NAL_BOOTSTRAP_CAPABILITY, 'read_runtime_nal_network');
+      const rev1 = (nalAfterAnn.value as {revision: number}).revision;
+      assert.equal(rev1, nalRev0 + 1);
+
+      const relKind = await callOp(context, litKey, LITERATURE_NAL_MUTATION_CAPABILITY, 'mutate_runtime_nal_network', {
+        mutation: {kind: 'set_concept_kind', conceptId: newConceptId, conceptKind: 'relation'},
+        expectedRevision: rev1,
+      }, 'req-nal-mut-1');
+      assert.equal(relKind.ok, true, relKind.ok ? '' : JSON.stringify(relKind.error));
+      const rev2 = (relKind.value as {revision: number}).revision;
+      assert.equal(rev2, rev1 + 1);
+
+      const transOn = await callOp(context, litKey, LITERATURE_NAL_MUTATION_CAPABILITY, 'mutate_runtime_nal_network', {
+        mutation: {kind: 'set_transitivity', relationConceptId: newConceptId, enabled: true},
+        expectedRevision: rev2,
+      }, 'req-nal-mut-2');
+      assert.equal(transOn.ok, true, transOn.ok ? '' : JSON.stringify(transOn.error));
+      assert.equal((transOn.value as {rules: {relationConceptId: string}[]}).rules.some(r => r.relationConceptId === newConceptId), true);
+      const rev3 = (transOn.value as {revision: number}).revision;
+
+      const addStmt = await callOp(context, litKey, LITERATURE_NAL_MUTATION_CAPABILITY, 'mutate_runtime_nal_network', {
+        mutation: {
+          kind: 'add_statements',
+          statements: [{
+            id: 'stmt-1', origin: 'human',
+            subject: {kind: 'paper', id: itemLeftId},
+            predicate: {kind: 'concept', id: conceptId},
+          }],
+        },
+        expectedRevision: rev3,
+      }, 'req-nal-mut-3');
+      assert.equal(addStmt.ok, true, addStmt.ok ? '' : JSON.stringify(addStmt.error));
+      assert.equal((addStmt.value as {statements: {id: string}[]}).statements.some(s => s.id === 'stmt-1'), true);
+
+      const staleMut = await callOp(context, litKey, LITERATURE_NAL_MUTATION_CAPABILITY, 'mutate_runtime_nal_network', {
+        mutation: {kind: 'delete_statement', id: 'stmt-1'},
+        expectedRevision: rev1,
+      }, 'req-nal-mut-stale');
+      assert.equal(staleMut.ok, false);
+      assert.equal(staleMut.error.code, 'conflict');
     } finally {
       await dataService.shutdown();
       await store.sharedAgentConnection().close();

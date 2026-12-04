@@ -346,6 +346,9 @@ const BACKEND_WRITE_OPERATIONS = new Set<string>([
   "apply_runtime_literature_import_jobs",
   "apply_runtime_literature_metadata",
   "remove_runtime_literature_attachment",
+  "save_runtime_research_concept",
+  "ensure_runtime_nal_annotation",
+  "mutate_runtime_nal_network",
 ]);
 
 let literatureRequestCounter = 0;
