@@ -34,6 +34,8 @@ interface Preparation {
   readonly requestId: string;
   readonly receipt: {readonly kind: string; readonly version: number; readonly fingerprint: string};
   readonly expectedEpoch: string | null;
+  /** The request as the flow states it. Core carries the binding and the scope unread;
+   * this package alone reads them (plan 5.18, third step, fifth item). */
   readonly request: {
     readonly paperId: string;
     readonly snapshotId: string;
@@ -51,9 +53,10 @@ function preparation(payload: JsonValue): Preparation {
   const kind = string(receipt, 'kind', '准备种类无效。'), fingerprint = string(receipt, 'fingerprint', '准备指纹无效。');
   if (typeof receipt.version !== 'number' || !Number.isInteger(receipt.version) || receipt.version <= 0 || !/^[0-9a-f]{64}$/u.test(fingerprint)) throw invalid('准备标识无效。');
   const request = object(stated.request, '阅读提交请求无效。');
-  const retrieval = request.retrieval == null ? null : {
-    traceId: string(object(request.retrieval, '检索选择无效。'), 'traceId', '检索标识无效。'),
-    query: string(object(request.retrieval, '检索选择无效。'), 'query', '检索问题无效。'),
+  const binding = object(request.binding, '阅读提交请求无效。'), scope = object(request.scope, '阅读提交请求无效。');
+  const retrieval = scope.retrieval == null ? null : {
+    traceId: string(object(scope.retrieval, '检索选择无效。'), 'traceId', '检索标识无效。'),
+    query: string(object(scope.retrieval, '检索选择无效。'), 'query', '检索问题无效。'),
   };
   if (!Array.isArray(request.userInput)) throw invalid('提交输入无效。');
   if (request.conversationId !== conversationId || request.requestId !== requestId) throw invalid('提交准备请求不一致。');
@@ -63,9 +66,9 @@ function preparation(payload: JsonValue): Preparation {
     receipt: {kind, version: receipt.version, fingerprint},
     expectedEpoch: stated.expectedEpoch == null ? null : string(stated, 'expectedEpoch', '纪元标识无效。'),
     request: {
-      paperId: string(request, 'paperId', '文献标识无效。'),
-      snapshotId: string(request, 'paperContextSnapshotId', '上下文快照标识无效。'),
-      contextHash: string(request, 'expectedContextHash', '上下文哈希无效。'),
+      paperId: string(binding, 'resourceId', '文献标识无效。'),
+      snapshotId: string(scope, 'snapshotId', '上下文快照标识无效。'),
+      contextHash: string(scope, 'contextHash', '上下文哈希无效。'),
       retrieval,
       text: string(request, 'text', '提交文本无效。'),
       userInput: request.userInput,

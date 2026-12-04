@@ -11,7 +11,7 @@ const binding = (kind: 'paper' | 'retrieval' = 'paper', overrides: Readonly<Reco
   anchor: kind === 'paper' ? {paperId: ITEM, snapshotId: SNAPSHOT, attachmentId: 'attachment'} : {paperId: ITEM, snapshotId: SNAPSHOT, traceId: 'trace-1'}, ...overrides,
 });
 const saved = (sources: readonly JsonValue[], images: readonly JsonValue[] = []): JsonValue => ({turnId: TURN, contextSnapshotId: SNAPSHOT, sources, images});
-const scope = {conversationId: CONVERSATION, resourceId: ITEM, submission: {requestId: REQUEST, snapshotId: SNAPSHOT}};
+const scope = {conversationId: CONVERSATION, resourceId: ITEM, submission: {requestId: REQUEST, scope: {snapshotId: SNAPSHOT}}};
 const bindingOnly = {...scope, submission: null};
 
 type Call = {readonly kind: 'read' | 'participant'; readonly target: string; readonly args: readonly unknown[]};
@@ -65,7 +65,7 @@ test('without a conversation, an item that does not exist is unbound, and a subm
   const {context, calls} = turn(target as unknown as JsonValue, {item: []});
   assert.equal((await refusal(session()(context))).code, 'unbound');
   assert.deepEqual(calls, [{kind: 'read', target: 'reading-scope-item', args: [text(ITEM)]}]);
-  const asked = turn({...target, submission: {requestId: REQUEST, snapshotId: SNAPSHOT}} as unknown as JsonValue);
+  const asked = turn({...target, submission: {requestId: REQUEST, scope: {snapshotId: SNAPSHOT}}} as unknown as JsonValue);
   assert.equal((await refusal(session()(asked.context))).code, 'invalid_input');
   assert.deepEqual(asked.calls, []);
 });

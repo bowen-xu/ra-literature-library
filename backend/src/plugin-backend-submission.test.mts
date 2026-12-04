@@ -15,7 +15,7 @@ const bytes = (value: Uint8Array): string => new TextDecoder().decode(value);
 const CONVERSATION = '10000000-0000-4000-8000-000000000d01', ITEM = '10000000-0000-4000-8000-000000000d02', OTHER = '10000000-0000-4000-8000-000000000d03';
 const REQUEST = '10000000-0000-4000-8000-000000000d04', TURN = '10000000-0000-4000-8000-000000000d05', CONTEXT = '10000000-0000-4000-8000-000000000d06';
 const ATTACHMENT = 'attachment-1', PARSE = 'parse-run-1', CONTENT = 'b'.repeat(64), IMAGE = 'c'.repeat(64);
-const EPOCH = '10000000-0000-4000-8000-0000000000e1', FENCE = '42', FAMILY = 'agent.paper.submission.prepare';
+const EPOCH = '10000000-0000-4000-8000-0000000000e1', FENCE = '42', FAMILY = 'agent.submission.prepare';
 const USER_INPUT = [{type: 'text', text: 'Explain', textElements: []}];
 const QUERY = 'retrieval query';
 
@@ -120,12 +120,12 @@ function turn(payload: JsonValue, answers: Answers = {}) {
   };
   return {context, calls};
 }
-/** What Core states for a request over a snapshot, with its retrieval selection when it names one. */
+/** What Core states for a request over a snapshot, with its retrieval selection when it names one: the binding and the scope are this package's to read, and Core carries both unread. */
 function stated(snapshot: SnapshotDigestInput = SNAPSHOT, retrieval: {traceId: string; query: string} | null = null, over: Readonly<Record<string, unknown>> = {}): JsonValue {
   const hash = digestSnapshot(snapshot);
   return {
     conversationId: CONVERSATION, requestId: REQUEST, receipt: {kind: FAMILY, version: 1, fingerprint: 'a'.repeat(64)}, expectedEpoch: null,
-    request: {conversationId: CONVERSATION, requestId: REQUEST, paperId: ITEM, paperContextSnapshotId: `paper-context-${hash}`, expectedContextHash: hash, retrieval, text: 'Explain',
+    request: {conversationId: CONVERSATION, requestId: REQUEST, binding: {kind: 'paper', resourceId: ITEM}, scope: {snapshotId: `paper-context-${hash}`, contextHash: hash, retrieval}, text: 'Explain',
       userInput: USER_INPUT, model: null, sessionConfig: null, turnConfig: null},
     host: {remoteCompactionV2: null, userInput: USER_INPUT, skillInstructions: [], text: 'Explain', model: {providerId: 'sample', modelId: 'synthetic', revision: null},
       reasoningEffort: null, serviceTier: null, context: [], instructions: [], instructionConfigs: [], skills: []},

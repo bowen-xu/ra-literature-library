@@ -22,8 +22,8 @@ try {
   const record = await runtime.prepare(item, 'Explain 🙂');
   const receipt = {conversationId: item.conversation, requestId: record.request_id, paperId: item.id, paperContextSnapshotId: item.snapshot};
   const request = {conversationId: item.conversation, paperId: item.id};
-  /** How Core states the scope to the package: the submission for a restore, the binding alone for a queue. */
-  const scope = {conversationId: item.conversation, resourceId: item.id, submission: {requestId: record.request_id, snapshotId: item.snapshot}};
+  /** How Core states the scope to the package: the saved submission and the scope claimed for it — this package's alone to read — for a restore, the binding alone for a queue. */
+  const scope = {conversationId: item.conversation, resourceId: item.id, submission: {requestId: record.request_id, scope: {snapshotId: item.snapshot}}};
   const binding = {conversationId: item.conversation, resourceId: item.id, submission: null};
   const restore = () => submission.restore(runtime!.reading, receipt);
   const read = () => queue.read(runtime!.reading, request);

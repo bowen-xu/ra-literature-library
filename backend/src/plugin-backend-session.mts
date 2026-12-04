@@ -10,7 +10,12 @@
  * Without a conversation (`conversationId` null; plan 5.18, third step, fourth item) Core
  * asks, before it creates one, whether a conversation may be bound to the item. It may when
  * the item exists — in the trash or not — as Core once checked in its own table before it
- * bound one. */
+ * bound one.
+ *
+ * The scope a check claims for the saved submission (`submission.scope`; plan 5.18, third
+ * step, fifth item) is this package's alone to read: Core carries it unread and asks here
+ * whether the submission was saved under it. For this kind it names the context snapshot
+ * of the item (`snapshotId`); the other fields a preparation names are not read here. */
 import {
   BackendFailure,
   type DataValue,
@@ -70,7 +75,8 @@ export function createLiteratureSessionHandlers(): Readonly<Record<string, Opera
       const conversationId = requireString(request, 'conversationId', '会话标识无效。');
       const submission = request.submission === null ? null : requireObject(request.submission, '提交标识无效。');
       const requestId = submission === null ? '' : requireString(submission, 'requestId', '提交标识无效。');
-      const snapshotId = submission === null ? '' : requireString(submission, 'snapshotId', '上下文快照标识无效。');
+      const scope = submission === null ? null : requireObject(submission.scope, '上下文范围无效。');
+      const snapshotId = scope === null ? '' : requireString(scope, 'snapshotId', '上下文快照标识无效。');
 
       // The conversation is active and bound to this item, and the item is a usable host of a session.
       await requireItemScope({read, callParticipant}, conversationId, itemId);
