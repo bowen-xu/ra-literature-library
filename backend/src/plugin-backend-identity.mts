@@ -7,7 +7,6 @@
 import {createHash, randomUUID} from 'node:crypto';
 import {
   BackendFailure,
-  type DataValue,
   type JsonValue,
   type OperationContext,
   type OperationHandler,
@@ -18,12 +17,25 @@ import {writeShape} from '../../../../ra-workbench-sdk/packages/workbench-backen
 import {encodeCanonicalJsonValue, encodeJsonValue} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/json-wire.js';
 import type {JsonEncodeValue} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/serde-json.js';
 import {rustTrim} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/rust-values.js';
-import {knowledgeValidation} from './analysis-workflow.mts';
 import {readConcept} from './plugin-backend-evidence.mts';
 import {indexConceptSemantic} from './plugin-backend-merge-capture.mts';
+import {
+  checked,
+  decide,
+  exists,
+  fieldRevision,
+  fieldString,
+  intParam,
+  invalid,
+  isRecord,
+  notFound,
+  revisionConflict,
+  rowInt,
+  rowText,
+  textParam,
+  type ObjectValue,
+} from './knowledge-support.mts';
 
-type Row = readonly DataValue[];
-type ObjectValue = {readonly [key: string]: JsonValue};
 type Summary = {
   readonly id: string; readonly label: string; readonly revision: number; readonly termCount: number;
   readonly definitionCount: number; readonly sourceCount: number;
@@ -38,38 +50,8 @@ type SplitDraft = {readonly mergeEventId: string; readonly sourceConceptIds: rea
 type MergeRequest = {readonly kind: 'preview' | 'merge'; readonly draft: MergeDraft}
 type SplitRequest = {readonly kind: 'split'; readonly draft: SplitDraft}
 type ListRequest = {readonly kind: 'list'}
-/** One answer of the package's knowledge decision. */
-type Decision = {
-  readonly kind: string; readonly rejection?: string | {readonly kind: string; readonly currentRevision?: bigint | number} | null;
-  readonly result?: {readonly Ok?: unknown; readonly Err?: string};
-}
 type SerdeSummary = Parameters<typeof ConceptMergeImpactSerde.encode>[0]['survivor'];
 
-const textParam = (value: string): DataValue => ({kind: 'text', value});
-const intParam = (value: bigint): DataValue => ({kind: 'integer', value});
-const isRecord = (value: JsonValue | undefined): value is ObjectValue =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
-const invalid = (message: string): BackendFailure => new BackendFailure('invalid_input', message);
-const notFound = (): BackendFailure => new BackendFailure('not_found', '找不到研究对象或来源锚点');
-const revisionConflict = (currentRevision: bigint | number | undefined): BackendFailure => new BackendFailure('revision_conflict',
-  `对象版本冲突；当前版本为 ${String(currentRevision)}`, currentRevision === undefined ? undefined : {currentRevision: Number(currentRevision)});
-/** The package's knowledge decision; only its original answer is accepted. */
-const decide = (input: unknown): Decision => {const value: Decision = knowledgeValidation(input); return value;};
-function checked(input: unknown): void {
-  const decision = decide(input), rejection = decision.rejection ?? null;
-  if (decision.kind !== 'checked' || rejection !== null && typeof rejection !== 'string') throw new BackendFailure('temporary_unavailable', '知识校验暂不可用');
-  if (rejection !== null) throw invalid(rejection);
-}
-const rowText = (row: Row, index: number, statement: string): string => {
-  const value = row[index];
-  if (value?.kind !== 'text') throw new BackendFailure('storage_error', `知识数据库操作失败：Invalid column type: expected TEXT（${statement}[${index}]）`);
-  return value.value;
-};
-const rowInt = (row: Row, index: number, statement: string): number => {
-  const value = row[index];
-  if (value?.kind !== 'integer') throw new BackendFailure('storage_error', `知识数据库操作失败：Invalid column type: expected INTEGER（${statement}[${index}]）`);
-  return Number(value.value);
-};
 const textOf = (bytes: Uint8Array): string => new TextDecoder().decode(bytes);
 /** The original digest input of an identity decision: the value as its contract encodes it. */
 const digest = (value: object): string => {
@@ -79,17 +61,6 @@ const digest = (value: object): string => {
 /** The original byte order of relation identifiers. */
 const rustOrder = (left: string, right: string): number => Buffer.compare(Buffer.from(left), Buffer.from(right));
 
-function fieldString(record: ObjectValue, key: string, message: string): string {
-  const value = record[key];
-  if (typeof value !== 'string') throw invalid(message);
-  return value;
-}
-function fieldRevision(record: ObjectValue, key: string, message: string): number {
-  const value = record[key];
-  // Any i64 is accepted; the original revision decision answers a stale or negative one.
-  if (typeof value !== 'number' || !Number.isSafeInteger(value)) throw invalid(message);
-  return value;
-}
 /** The request as the adapter sends it: the payload's `request` field. */
 function requestOf(payload: JsonValue): ObjectValue {
   const request = isRecord(payload) ? payload.request : undefined;
@@ -123,11 +94,6 @@ async function summary(context: OperationContext, id: string): Promise<Summary> 
     id: rowText(row, 0, statement), label: rowText(row, 1, statement), revision: rowInt(row, 2, statement), termCount: rowInt(row, 3, statement),
     definitionCount: rowInt(row, 4, statement), sourceCount: rowInt(row, 5, statement),
   };
-}
-async function exists(context: OperationContext, statement: string, id: string): Promise<boolean> {
-  const row = (await context.read(statement, [textParam(id)]))[0];
-  if (row === undefined) throw new BackendFailure('storage_error', `知识数据库操作失败：Query returned no rows（${statement}）`);
-  return rowInt(row, 0, statement) !== 0;
 }
 /** The revision of a merge target must match; a target already in another active mapping is refused. */
 async function target(context: OperationContext, id: string, source: boolean): Promise<void> {

@@ -5,7 +5,6 @@
 import {createHash, randomUUID} from 'node:crypto';
 import {
   BackendFailure,
-  type DataValue,
   type JsonValue,
   type OperationContext,
   type OperationHandler,
@@ -13,10 +12,23 @@ import {
 import {encodeCanonicalJsonValue} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/json-wire.js';
 import type {JsonEncodeValue} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/serde-json.js';
 import {rustTrim} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/rust-values.js';
-import {knowledgeValidation} from './analysis-workflow.mts';
+import {
+  decide,
+  exists,
+  fieldString,
+  intParam,
+  isRecord,
+  notFound,
+  optionalTextParam,
+  rejectionOf,
+  revisionConflict,
+  rowInt,
+  rowNullableText,
+  rowText,
+  textParam,
+  type ObjectValue,
+} from './knowledge-support.mts';
 
-type Row = readonly DataValue[];
-type ObjectValue = {readonly [key: string]: JsonValue};
 type Node = {readonly kind: string; readonly id: string; readonly label: string; readonly detail: string}
 /** A relation endpoint as its revision snapshot records it. */
 type Endpoint = {readonly kind: string; readonly id: string; readonly label: string}
@@ -31,18 +43,6 @@ type Relation = {
   readonly evidenceCount: number; readonly createdAt: string; readonly updatedAt: string;
 }
 interface RelationSearchPlan {readonly kinds: readonly string[]; readonly finalLimit: bigint | number}
-/** One answer of the package's knowledge decision. */
-type Decision = {
-  readonly kind: string; readonly rejection?: string | {readonly kind: string; readonly currentRevision?: bigint | number} | null;
-  readonly result?: {readonly Ok?: unknown; readonly Err?: string};
-}
-
-const textParam = (value: string): DataValue => ({kind: 'text', value});
-const optionalTextParam = (value: string | null): DataValue => value === null ? {kind: 'null', value: null} : {kind: 'text', value};
-const intParam = (value: bigint): DataValue => ({kind: 'integer', value});
-const isRecord = (value: JsonValue | undefined): value is ObjectValue =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
-
 /** The original argument structs: every named field is required. */
 function argument(payload: JsonValue, key: string): string {
   const value = isRecord(payload) ? payload[key] : undefined;
@@ -59,11 +59,6 @@ function optionalArgument(payload: JsonValue, key: string): string | null {
 function draftOf(payload: JsonValue, message: string): ObjectValue {
   const value = isRecord(payload) ? payload.draft : undefined;
   if (!isRecord(value)) throw new BackendFailure('invalid_input', message);
-  return value;
-}
-function fieldString(record: ObjectValue, key: string, message: string): string {
-  const value = record[key];
-  if (typeof value !== 'string') throw new BackendFailure('invalid_input', message);
   return value;
 }
 function fieldOption(record: ObjectValue, key: string, message: string): string | null {
@@ -103,36 +98,6 @@ function relationDraft(payload: JsonValue) {
   };
 }
 
-const mismatch = (statement: string, column: number, expected: string): BackendFailure =>
-  new BackendFailure('storage_error', `知识数据库操作失败：Invalid column type: expected ${expected}（${statement}[${column}]）`);
-const rowText = (row: Row, index: number, statement: string): string => {
-  const value = row[index];
-  if (value?.kind !== 'text') throw mismatch(statement, index, 'TEXT');
-  return value.value;
-};
-const rowNullableText = (row: Row, index: number, statement: string): string | null => {
-  const value = row[index];
-  if (value?.kind === 'null') return null;
-  if (value?.kind !== 'text') throw mismatch(statement, index, 'TEXT');
-  return value.value;
-};
-const rowInt = (row: Row, index: number, statement: string): number => {
-  const value = row[index];
-  if (value?.kind !== 'integer') throw mismatch(statement, index, 'INTEGER');
-  return Number(value.value);
-};
-const notFound = (): BackendFailure => new BackendFailure('not_found', '找不到研究对象或来源锚点');
-const revisionConflict = (currentRevision: bigint | number | undefined): BackendFailure => new BackendFailure('revision_conflict',
-  `对象版本冲突；当前版本为 ${String(currentRevision)}`, currentRevision === undefined ? undefined : {currentRevision: Number(currentRevision)});
-const decide = (input: unknown): Decision => {const value: Decision = knowledgeValidation(input); return value;};
-/** The rejection of a `checked` decision, or null. */
-function rejectionOf(decision: Decision): string | null {
-  const rejection = decision.rejection ?? null;
-  if (decision.kind !== 'checked' || rejection !== null && typeof rejection !== 'string') {
-    throw new BackendFailure('temporary_unavailable', '知识校验暂不可用');
-  }
-  return rejection as string | null;
-}
 /** The original canonical JSON of a revision snapshot: keys in sorted order,
  * and a 64-bit integer written as the encoder writes it. */
 const snapshotOf = (value: object): string => {
@@ -181,11 +146,6 @@ async function readRelation(context: OperationContext, id: string): Promise<Rela
     revision: rowInt(row, 13, statement), evidenceCount: rowInt(row, 14, statement), createdAt: rowText(row, 15, statement),
     updatedAt: rowText(row, 16, statement),
   };
-}
-async function exists(context: OperationContext, statement: string, id: string): Promise<boolean> {
-  const row = (await context.read(statement, [textParam(id)]))[0];
-  if (row === undefined) throw mismatch(statement, 0, 'INTEGER');
-  return rowInt(row, 0, statement) !== 0;
 }
 async function saveRevision(context: OperationContext, objectKind: string, objectId: string, revision: bigint, snapshot: object,
   editorKind: string, changeReason: string): Promise<void> {
