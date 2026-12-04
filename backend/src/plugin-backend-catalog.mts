@@ -70,7 +70,7 @@ const safeNum = (v: bigint, g: string): number => {
 const DOI_RE = /10(?:\.[0-9]{4,})?\/[^\p{White_Space}]*[^\p{White_Space}.,]/u;
 const DOI_PREFIXES = ['https://dx.doi.org/', 'http://dx.doi.org/', 'https://doi.org/', 'http://doi.org/', 'dx.doi.org/', 'doi.org/', 'info:doi/', 'info:doi:', 'doi:'] as const;
 
-function cleanDoiValue(raw: string): string | null {
+export function cleanDoiValue(raw: string): string | null {
   let value = raw.trim();
   const lower = value.toLowerCase();
   if (lower.startsWith('http:') || lower.startsWith('https:')) {
@@ -273,7 +273,7 @@ export async function persistCatalogPlan(context: OperationContext, plan: Catalo
 
 // --- Import Jobs Read ---
 
-async function readImportJob(context: OperationContext, jobId: string): Promise<JsonValue> {
+export async function readImportJob(context: OperationContext, jobId: string): Promise<JsonValue> {
   const headerRows = await context.read('import-jobs-header', [textParam(jobId)]);
   const row = headerRows[0];
   if (row === undefined) throw new BackendFailure('not_found', '找不到文献或附件');

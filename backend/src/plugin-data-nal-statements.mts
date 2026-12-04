@@ -54,4 +54,15 @@ export const LITERATURE_NAL_STATEMENTS: readonly LiteratureStatementSpec[] = [
   {id: 'concepts-term-lookup', path: 'data/nal-bootstrap-term-lookup.v1.sql', access: 'read', parameters: [text, text], columns: [text]},
   {id: 'concepts-term-insert', path: 'data/nal-bootstrap-term-insert.v1.sql', access: 'write', parameters: [text, text, text, text, text], columns: []},
   {id: 'concepts-revision-insert', path: 'data/nal-bootstrap-research-revision-insert.v1.sql', access: 'write', parameters: [text, text, text, integer, text, text, text], columns: []},
+  // External PDF attach, PDF batch import, and DOI metadata preview
+  {id: 'attachment-active-parent', path: 'data/attachment-active-parent.v1.sql', access: 'read', parameters: [text], columns: [integer]},
+  {id: 'attachment-same-item-hash', path: 'data/attachment-same-item-hash.v1.sql', access: 'read', parameters: [text, text], columns: [integer]},
+  {id: 'attachment-insert', path: 'data/attachment-insert.v1.sql', access: 'write', parameters: [text, text, text, text, text], columns: []},
+  {id: 'attachment-other-items', path: 'data/attachment-other-items.v1.sql', access: 'read', parameters: [text, text], columns: [text]},
+  {id: 'pdf-import-create-header', path: 'data/pdf-import-create-header.v1.sql', access: 'write', parameters: [text, integer], columns: []},
+  {id: 'pdf-import-mark-running', path: 'data/pdf-import-mark-running.v1.sql', access: 'write', parameters: [text], columns: []},
+  {id: 'pdf-import-progress', path: 'data/pdf-import-progress.v1.sql', access: 'write', parameters: [text], columns: []},
+  {id: 'doi-preview-candidate-insert', path: 'data/doi-preview-candidate-insert.v1.sql', access: 'write', parameters: [text, nullableText, text, text, text, text, text], columns: []},
+  {id: 'doi-preview-job-queued', path: 'data/doi-preview-job-queued.v1.sql', access: 'write', parameters: [text], columns: []},
+  {id: 'doi-preview-result-failed', path: 'data/doi-preview-result-failed.v1.sql', access: 'write', parameters: [text, text], columns: []},
 ];

@@ -29,10 +29,6 @@ await buildFrontendPlugin({
   nativeOperations: [
     "undo_runtime_merge_operation", "merge_runtime_duplicate_candidate",
     "capture_runtime_research_concept_usage",
-    "attach_runtime_pdf_path",
-    "reveal_runtime_attachments_in_file_manager",
-    "start_runtime_pdf_import",
-    "preview_runtime_doi_metadata",
   ],
   pluginData: LITERATURE_PLUGIN_DATA,
 });

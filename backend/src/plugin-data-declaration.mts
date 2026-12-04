@@ -40,6 +40,8 @@ export const LITERATURE_METADATA_CAPABILITY = 'literature.metadata';
 export const LITERATURE_NAL_BOOTSTRAP_CAPABILITY = 'literature.nal-bootstrap';
 export const LITERATURE_NAL_ANNOTATION_CAPABILITY = 'literature.nal-annotation';
 export const LITERATURE_NAL_MUTATION_CAPABILITY = 'literature.nal-mutation';
+export const LITERATURE_PDF_IMPORT_CAPABILITY = 'literature.pdf-import';
+export const LITERATURE_DOI_PREVIEW_CAPABILITY = 'literature.doi-preview';
 
 const text: StatementFieldSpec = {dataType: 'text', nullable: false};
 const nullableText: StatementFieldSpec = {dataType: 'text', nullable: true};
@@ -599,6 +601,10 @@ export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
   {name: 'read_runtime_nal_network', capability: LITERATURE_NAL_BOOTSTRAP_CAPABILITY, access: 'read'},
   {name: 'ensure_runtime_nal_annotation', capability: LITERATURE_NAL_ANNOTATION_CAPABILITY, access: 'write'},
   {name: 'mutate_runtime_nal_network', capability: LITERATURE_NAL_MUTATION_CAPABILITY, access: 'write'},
+  {name: 'attach_runtime_pdf_path', capability: LITERATURE_ATTACHMENTS_CAPABILITY, access: 'write'},
+  {name: 'reveal_runtime_attachments_in_file_manager', capability: LITERATURE_ATTACHMENTS_CAPABILITY, access: 'read'},
+  {name: 'start_runtime_pdf_import', capability: LITERATURE_PDF_IMPORT_CAPABILITY, access: 'write'},
+  {name: 'preview_runtime_doi_metadata', capability: LITERATURE_DOI_PREVIEW_CAPABILITY, access: 'write'},
 ];
 
 export const LITERATURE_PLUGIN_DATA = {
@@ -607,7 +613,7 @@ export const LITERATURE_PLUGIN_DATA = {
   triggers: LITERATURE_TRIGGERS,
   views: [] as readonly string[],
   reads: ['core_projects_v1', 'core_project_members_v1', 'core_note_pages_v1', 'core_note_blocks_v1', 'core_tags_v1', 'core_content_objects_v1'] as readonly string[],
-  participants: ['core.tags', 'core.project-members', 'core.notes', 'core.content-objects', 'core.docling', 'core.ai'] as readonly string[],
+  participants: ['core.tags', 'core.project-members', 'core.notes', 'core.content-objects', 'core.docling', 'core.ai', 'core.os', 'core.http'] as readonly string[],
   migrations: [] as readonly {readonly version: number; readonly path: string}[],
   statements: LITERATURE_STATEMENTS,
   operations: LITERATURE_BACKEND_OPERATIONS,

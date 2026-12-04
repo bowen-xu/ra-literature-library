@@ -349,6 +349,9 @@ const BACKEND_WRITE_OPERATIONS = new Set<string>([
   "save_runtime_research_concept",
   "ensure_runtime_nal_annotation",
   "mutate_runtime_nal_network",
+  "attach_runtime_pdf_path",
+  "start_runtime_pdf_import",
+  "preview_runtime_doi_metadata",
 ]);
 
 let literatureRequestCounter = 0;

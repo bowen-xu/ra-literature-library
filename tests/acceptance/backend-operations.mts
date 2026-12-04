@@ -3,6 +3,7 @@
 // tables in the same AppStore) and execution of its 10 pure-SQL operations via
 // Core's dispatchPluginOperation + PluginDataService WITHOUT PluginNativeOperationService.
 import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
 import {cp, mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -24,6 +25,7 @@ import {
   LITERATURE_CATALOG_SAVE_CAPABILITY,
   LITERATURE_CONCEPTS_CAPABILITY,
   LITERATURE_DERIVED_VIEWS_CAPABILITY,
+  LITERATURE_DOI_PREVIEW_CAPABILITY,
   LITERATURE_DUPLICATE_REVIEW_CAPABILITY,
   LITERATURE_EVIDENCE_MATRIX_CAPABILITY,
   LITERATURE_EVIDENCE_READ_CAPABILITY,
@@ -35,6 +37,7 @@ import {
   LITERATURE_NAL_BOOTSTRAP_CAPABILITY,
   LITERATURE_NAL_MUTATION_CAPABILITY,
   LITERATURE_NAL_QUERY_CAPABILITY,
+  LITERATURE_PDF_IMPORT_CAPABILITY,
   LITERATURE_READING_UNITS_CAPABILITY,
   LITERATURE_REFERENCE_RECORDS_CAPABILITY,
 } from '../../backend/src/plugin-data-declaration.mts';
@@ -185,6 +188,7 @@ await mkdir(dataDir, {recursive: true});
 await mkdir(packagesDir, {recursive: true});
 await stageBothBuiltPlugins(packagesDir);
 
+const revealedPaths: string[][] = [];
 async function openRuntime() {
   const catalog = new RuntimePluginCatalog(packagesDir).withNativeWritingPreview(true);
   const listing = await catalog.discover();
@@ -192,7 +196,9 @@ async function openRuntime() {
   const writingPkg = listing.packages.find(item => item.manifest.id === 'writing_projects');
   assert.ok(litPkg, 'literature_library package discovered');
   assert.ok(writingPkg, 'writing_projects package discovered');
-  const dataService = new PluginDataService(catalog);
+  const dataService = new PluginDataService(catalog, {
+    revealFiles: async (_dir, paths) => {revealedPaths.push([...paths]);},
+  });
   const litData = await dataService.declaration(litPkg.packageKey);
   const writingData = await dataService.declaration(writingPkg.packageKey);
   assert.ok(litData && writingData, 'both plugin data declarations loaded');
@@ -683,6 +689,92 @@ try {
       }, 'req-nal-mut-stale');
       assert.equal(staleMut.ok, false);
       assert.equal(staleMut.error.code, 'conflict');
+
+      // 41-42. attach_runtime_pdf_path & reveal_runtime_attachments_in_file_manager
+      const pdfFile1 = path.join(root, 'attached-paper.pdf');
+      await writeFile(pdfFile1, '%PDF-1.7\n%real-attached-pdf\n');
+      const attached = await callOp(context, litKey, LITERATURE_ATTACHMENTS_CAPABILITY, 'attach_runtime_pdf_path', {
+        itemId: newItemId, path: pdfFile1,
+      }, 'req-attach-pdf-1');
+      assert.equal(attached.ok, true, attached.ok ? '' : JSON.stringify(attached.error));
+      const newAttId = (attached.value as {id: string; displayName: string}).id;
+      assert.equal((attached.value as {displayName: string}).displayName, 'attached-paper.pdf');
+
+      const dupAttach = await callOp(context, litKey, LITERATURE_ATTACHMENTS_CAPABILITY, 'attach_runtime_pdf_path', {
+        itemId: newItemId, path: pdfFile1,
+      }, 'req-attach-pdf-dup');
+      assert.equal(dupAttach.ok, false);
+      assert.equal(dupAttach.error.code, 'conflict');
+
+      const revealed = await callOp(context, litKey, LITERATURE_ATTACHMENTS_CAPABILITY, 'reveal_runtime_attachments_in_file_manager', {
+        attachmentIds: [newAttId],
+      });
+      assert.equal(revealed.ok, true, revealed.ok ? '' : JSON.stringify(revealed.error));
+      assert.equal(revealedPaths.length, 1);
+      assert.equal(revealedPaths[0]?.length, 1);
+
+      // 43. start_runtime_pdf_import (1 valid PDF + 1 corrupt non-PDF)
+      const pdfImportOk = path.join(root, 'batch-good.pdf');
+      const pdfImportBad = path.join(root, 'batch-corrupt.pdf');
+      await writeFile(pdfImportOk, '%PDF-1.7\n%batch-import-content\n');
+      await writeFile(pdfImportBad, 'not a pdf file');
+      const pdfJob = await callOp(context, litKey, LITERATURE_PDF_IMPORT_CAPABILITY, 'start_runtime_pdf_import', {
+        candidates: [
+          {
+            path: pdfImportOk,
+            draft: {
+              id: null, itemType: 'journalArticle', title: 'Batch PDF Paper', abstractText: '', issuedYear: 2026,
+              containerTitle: '', conferenceName: '', proceedingsTitle: '', place: '', volume: '', issue: '',
+              pages: '', doi: '', url: '', language: 'en', bibtexKey: 'batchpdf2026', rawBibtex: null,
+              creators: [], tags: ['PDFBatch'], sourceKind: 'pdf_filename',
+            },
+          },
+          {
+            path: pdfImportBad,
+            draft: {
+              id: null, itemType: 'journalArticle', title: 'Corrupt PDF', abstractText: '', issuedYear: null,
+              containerTitle: '', conferenceName: '', proceedingsTitle: '', place: '', volume: '', issue: '',
+              pages: '', doi: '', url: '', language: '', bibtexKey: '', rawBibtex: null,
+              creators: [], tags: [], sourceKind: 'pdf_filename',
+            },
+          },
+        ],
+      }, 'req-pdf-batch-1');
+      assert.equal(pdfJob.ok, true, pdfJob.ok ? '' : JSON.stringify(pdfJob.error));
+      const pdfJobVal = pdfJob.value as {state: string; results: {state: string; itemId: string | null}[]};
+      assert.equal(pdfJobVal.state, 'completed_with_errors');
+      assert.deepEqual(pdfJobVal.results.map(x => x.state), ['imported', 'failed']);
+      assert.ok(pdfJobVal.results[0]?.itemId);
+
+      // 44. preview_runtime_doi_metadata (via core.http.getMetadata against local loopback CSL-JSON server)
+      const doiServer = createServer((_req, res) => {
+        res.writeHead(200, {'Content-Type': 'application/vnd.citationstyles.csl+json'});
+        res.end(JSON.stringify({
+          type: 'article-journal',
+          title: 'Loopback DOI Paper',
+          author: [{family: 'Aspect', given: 'Alain'}],
+          issued: {'date-parts': [[2022]]},
+          'container-title': 'Physical Review Letters',
+          DOI: '10.1103/physrevlett.129.000001',
+        }));
+      });
+      await new Promise<void>(resolve => doiServer.listen(0, '127.0.0.1', () => resolve()));
+      try {
+        const addr = doiServer.address();
+        assert.ok(addr && typeof addr === 'object');
+        const doiPreview = await callOp(context, litKey, LITERATURE_DOI_PREVIEW_CAPABILITY, 'preview_runtime_doi_metadata', {
+          doi: '10.1103/PhysRevLett.129.000001',
+          itemId: null,
+          resolverBaseUrl: `http://127.0.0.1:${addr.port}`,
+        }, 'req-doi-preview-1');
+        assert.equal(doiPreview.ok, true, doiPreview.ok ? '' : JSON.stringify(doiPreview.error));
+        const previewVal = doiPreview.value as {id: string; sourceReference: string; draft: {title: string; issuedYear: number}};
+        assert.equal(previewVal.sourceReference, '10.1103/physrevlett.129.000001');
+        assert.equal(previewVal.draft.title, 'Loopback DOI Paper');
+        assert.equal(previewVal.draft.issuedYear, 2022);
+      } finally {
+        await new Promise<void>(resolve => doiServer.close(() => resolve()));
+      }
     } finally {
       await dataService.shutdown();
       await store.sharedAgentConnection().close();
