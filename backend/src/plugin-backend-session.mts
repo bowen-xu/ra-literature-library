@@ -4,11 +4,13 @@
  * conversation is bound to the item and active, and the item is not in the trash; with a
  * submission, it exists, keeps the scope it was saved with when it has no sources, and
  * every source belongs to the item's snapshot. `unbound` ends the request as unbound;
- * anything else is reported as `unavailable`. */
+ * anything else is reported as `unavailable`. The preparation of a submission
+ * (`plugin-backend-submission.mts`) requires the same scope of the conversation and the item. */
 import {
   BackendFailure,
   type DataValue,
   type JsonValue,
+  type OperationContext,
   type OperationHandler,
 } from '../../.dependencies/sdk/web/workbench-backend-sdk/lib/plugin-backend.js';
 
@@ -34,6 +36,20 @@ const unbound = (message: string): BackendFailure => new BackendFailure('unbound
 const unavailable = (message: string): BackendFailure => new BackendFailure('unavailable', message);
 const SESSIONS = 'core.agent-sessions';
 
+/** The scope every operation of a reading session requires: the conversation is active and
+ * bound to the item, and the item is not in the trash. `unbound` when it is not. */
+export async function requireItemScope(context: Pick<OperationContext, 'read' | 'callParticipant'>, conversationId: string, itemId: string): Promise<void> {
+  let conversation: JsonValue;
+  try {conversation = await context.callParticipant(SESSIONS, 'readConversation', {conversationId});}
+  catch {throw unbound('会话未绑定这篇文献。');}
+  if (!isRecord(conversation)) throw unavailable('会话记录无效。');
+  const bindings = Array.isArray(conversation.bindings) ? conversation.bindings : [];
+  if (conversation.archived === true || !bindings.some(binding => isRecord(binding) && binding.resourceId === itemId)) throw unbound('会话未绑定这篇文献。');
+  // The item is still a usable host of a session.
+  const items = await context.read('reading-scope-item', [textParam(itemId)]);
+  if (items.length !== 1 || items[0]![0]?.kind !== 'null') throw unbound('文献不存在或已移入回收站。');
+}
+
 export function createLiteratureSessionHandlers(): Readonly<Record<string, OperationHandler>> {
   return {
     async check_reading_scope({payload, read, callParticipant}) {
@@ -44,17 +60,8 @@ export function createLiteratureSessionHandlers(): Readonly<Record<string, Opera
       const requestId = submission === null ? '' : requireString(submission, 'requestId', '提交标识无效。');
       const snapshotId = submission === null ? '' : requireString(submission, 'snapshotId', '上下文快照标识无效。');
 
-      // The conversation is active and bound to this item.
-      let conversation: JsonValue;
-      try {conversation = await callParticipant(SESSIONS, 'readConversation', {conversationId});}
-      catch {throw unbound('会话未绑定这篇文献。');}
-      if (!isRecord(conversation)) throw unavailable('会话记录无效。');
-      const bindings = Array.isArray(conversation.bindings) ? conversation.bindings : [];
-      if (conversation.archived === true || !bindings.some(binding => isRecord(binding) && binding.resourceId === itemId)) throw unbound('会话未绑定这篇文献。');
-
-      // The item is still a usable host of a session.
-      const items = await read('reading-scope-item', [textParam(itemId)]);
-      if (items.length !== 1 || items[0]![0]?.kind !== 'null') throw unbound('文献不存在或已移入回收站。');
+      // The conversation is active and bound to this item, and the item is a usable host of a session.
+      await requireItemScope({read, callParticipant}, conversationId, itemId);
       if (submission === null) return null;
 
       // The saved submission and its sources.

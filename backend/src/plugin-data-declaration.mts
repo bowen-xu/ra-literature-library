@@ -53,7 +53,7 @@ export const LITERATURE_DOI_PREVIEW_CAPABILITY = 'literature.doi-preview';
 export const LITERATURE_DUPLICATE_MERGE_CAPABILITY = 'literature.duplicate-merge';
 export const LITERATURE_DUPLICATE_UNDO_CAPABILITY = 'literature.duplicate-undo';
 export const LITERATURE_RESEARCH_EXPORT_CAPABILITY = 'literature.research-export';
-/** Reading sessions of the kind this package provides; Core asks for their scope. */
+/** Reading sessions of the kind this package provides; Core asks for their scope, and for the preparation of their submissions. */
 export const LITERATURE_READING_SESSIONS_CAPABILITY = 'literature.reading-sessions';
 
 const text: StatementFieldSpec = {dataType: 'text', nullable: false};
@@ -409,6 +409,8 @@ export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
   {name: 'merge_runtime_duplicate_candidate', capability: LITERATURE_DUPLICATE_MERGE_CAPABILITY, access: 'write'},
   {name: 'undo_runtime_merge_operation', capability: LITERATURE_DUPLICATE_UNDO_CAPABILITY, access: 'write'},
   {name: 'check_reading_scope', capability: LITERATURE_READING_SESSIONS_CAPABILITY, access: 'read'},
+  {name: 'lookup_reading_submission', capability: LITERATURE_READING_SESSIONS_CAPABILITY, access: 'read'},
+  {name: 'prepare_reading_submission', capability: LITERATURE_READING_SESSIONS_CAPABILITY, access: 'write'},
 ];
 
 export const LITERATURE_PLUGIN_DATA = {

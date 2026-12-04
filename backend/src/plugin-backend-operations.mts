@@ -28,6 +28,7 @@ import {createLiteratureNalAndConceptHandlers} from './plugin-backend-nal-concep
 import {createLiteratureResearchHandlers} from './plugin-backend-research.mts';
 import {createLiteratureResearchExportHandlers} from './plugin-backend-research-export.mts';
 import {createLiteratureSessionHandlers} from './plugin-backend-session.mts';
+import {createLiteratureSubmissionHandlers} from './plugin-backend-submission.mts';
 
 type Row = readonly DataValue[];
 
@@ -136,6 +137,7 @@ export function createLiteratureBackendHandlers(): Readonly<Record<string, Opera
     ...createLiteratureAlgorithmHandlers(),
     ...createLiteratureResearchExportHandlers(),
     ...createLiteratureSessionHandlers(),
+    ...createLiteratureSubmissionHandlers(),
     async rename_runtime_literature_attachment(context) {
       const record = requireObject(context.payload, '附件改名请求无效。');
       const itemId = requireString(record, 'itemId', '文献标识无效。');
