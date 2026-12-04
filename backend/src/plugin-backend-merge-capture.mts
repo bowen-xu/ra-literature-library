@@ -63,7 +63,9 @@ function renderConceptIdentity(concept: JsonObject): string {
   });
 }
 
-async function indexConceptSemantic(context: OperationContext, concept: JsonObject): Promise<void> {
+/** Registers a concept's identity representation for semantic indexing, as
+ * the original concept policy does after a concept is written. */
+export async function indexConceptSemantic(context: OperationContext, concept: JsonObject): Promise<void> {
   const renderedText = renderConceptIdentity(concept);
   const inputSha256 = createHash('sha256').update(renderedText).digest('hex');
   const preferredTerm = concept.preferredTerm as JsonObject;

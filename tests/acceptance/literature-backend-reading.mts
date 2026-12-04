@@ -268,7 +268,10 @@ export async function checkReadingAndEvidence(runtime: Runtime): Promise<void> {
     const guard = await runtime.store.connection();
     try {
       await guard.raw.run("insert into concepts(id,label,explanation,disambiguation,domain,tradition,period,provenance_kind,revision,created_at,updated_at) values('concept-source','Entanglement (old)','Former spelling of the concept','','Physics','','','human_original',1,?1,?1)", [at]);
-      await guard.raw.run("insert into concept_identity_events(id,operation,survivor_concept_id,source_concept_ids_json,snapshot_json,rationale,created_at) values('identity-1','merge',?1,'[\"concept-source\"]','{}','synthetic merge',?2)", [conceptId, at]);
+      // The snapshot is the contract encoding of the merge impact; the identity event list decodes it.
+      const seededImpact = {survivor: {id: conceptId, label: 'Entanglement', revision: 1, termCount: 1, definitionCount: 0, sourceCount: 0},
+        sources: [{id: 'concept-source', label: 'Entanglement (old)', revision: 1, termCount: 1, definitionCount: 0, sourceCount: 0}], affectedRelationIds: []};
+      await guard.raw.run("insert into concept_identity_events(id,operation,survivor_concept_id,source_concept_ids_json,snapshot_json,rationale,created_at) values('identity-1','merge',?1,'[\"concept-source\"]',?2,'synthetic merge',?3)", [conceptId, JSON.stringify(seededImpact), at]);
       await guard.raw.run("insert into concept_identity_mappings(source_concept_id,canonical_concept_id,merge_event_id,created_at) values('concept-source',?1,'identity-1',?2)", [conceptId, at]);
       await guard.raw.run("insert into definition_claims(id,concept_id,statement,scope_note,provenance_kind,epistemic_role,revision,created_at,updated_at) values('def-1',?1,'Non-local correlation.','Human written.','human_original','definition',2,?2,?2),('def-2','concept-source','Former statement.','','human_original','definition',1,?2,?2)", [conceptId, at]);
       await guard.raw.run("insert into research_object_revisions(id,object_kind,object_id,revision,snapshot_json,editor_kind,change_reason,created_at) values('rev-1','definition_claim','def-1',1,?1,'human','manual_create',?2),('rev-2','definition_claim','def-1',2,?3,'human','manual_edit',?2)", [JSON.stringify({statement: 'Draft'}), at, JSON.stringify({statement: 'Non-local correlation.'})]);

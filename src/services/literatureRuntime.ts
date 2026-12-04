@@ -7,6 +7,7 @@ import type {PluginTransport, PluginTransportSettlement} from "@research-assista
 import type {NalQueryStore, NalGateway, NalQueryGateway} from "../public/contracts/nalGateway";
 import type {DerivedResearchViewGateway, EvidenceGateway, EvidenceMatrixGateway, LiteratureGateway, ReferenceRecordGateway, ResearchExportGateway, ResearchKnowledgeGateway} from "../public/contracts/domainGateways";
 import {diagnosticError, nativeTerminationMessage} from "./literatureRuntimeDiagnostics";
+import {BACKEND_WRITE_OPERATIONS} from "./literatureRuntimeWrites";
 import {attachmentBytes, readingState, readingStateArguments, type AttachmentByteResponse, type ReadingPositionResponse} from "./literatureAttachmentTransport";
 
 /** Existing methods needed by the production literature workspace. The plugin
@@ -327,40 +328,6 @@ export class RuntimeLiteratureError extends Error {
   }
 }
 
-/** The write operations this package's backend declares. Each request to one
- * of them carries a request id; the host data service refuses it otherwise. */
-export const BACKEND_WRITE_OPERATIONS = new Set<string>([
-  "rename_runtime_literature_attachment",
-  "save_runtime_reading_state",
-  "index_runtime_attachment_text",
-  "save_runtime_nal_query_collections",
-  "decide_runtime_duplicate_candidate",
-  "save_runtime_derived_research_view",
-  "save_runtime_reference_record",
-  "save_runtime_evidence_matrix",
-  "save_runtime_evidence_matrix_cell",
-  "save_runtime_evidence_claim",
-  "link_runtime_claim_to_anchor",
-  "create_runtime_claim_with_evidence",
-  "save_runtime_structured_reading_unit",
-  "save_runtime_literature_item",
-  "apply_runtime_literature_lifecycle",
-  "apply_runtime_literature_import_jobs",
-  "apply_runtime_literature_metadata",
-  "remove_runtime_literature_attachment",
-  "save_runtime_research_concept",
-  "ensure_runtime_nal_annotation",
-  "mutate_runtime_nal_network",
-  "attach_runtime_pdf_path",
-  "start_runtime_pdf_import",
-  "preview_runtime_doi_metadata",
-  "capture_runtime_research_concept_usage",
-  "save_runtime_definition_claim",
-  "save_runtime_relation_assertion",
-  "merge_runtime_duplicate_candidate",
-  "undo_runtime_merge_operation",
-]);
-
 let literatureRequestCounter = 0;
 
 function createWriteRequestId(operation: string): string {
@@ -431,7 +398,10 @@ export function createRuntimeLiteraturePort(transport: PluginTransport): Runtime
     await call("literature.lifecycle", "apply_runtime_literature_lifecycle", {request});
   }
   async function conceptIdentity<T>(request: {kind: "preview" | "merge"; draft: ConceptMergeDraft} | {kind: "split"; draft: ConceptSplitDraft} | {kind: "list"}, kind: "impact" | "event" | "events"): Promise<T> {
-    const result = record(await call("literature.concepts", "apply_runtime_concept_identity", {request}));
+    // A preview and the event list read; a merge or a split is one write with a request id.
+    const result = record(await (request.kind === "merge" || request.kind === "split"
+      ? call("literature.concepts", "apply_runtime_concept_identity", {request})
+      : call("literature.concepts", "read_runtime_concept_identity", {request})));
     if (result?.kind !== kind || result[kind] === undefined) return mismatch();
     return result[kind] as T;
   }

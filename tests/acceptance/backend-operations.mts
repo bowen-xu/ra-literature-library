@@ -3,8 +3,8 @@
 // tables in the same AppStore) and execution of every operation it declares,
 // through Core's dispatchPluginOperation + PluginDataService and without
 // PluginNativeOperationService. The operation groups live in
-// `literature-backend-reading.mts`, `literature-backend-catalog.mts` and
-// `literature-backend-knowledge.mts`.
+// `literature-backend-reading.mts`, `literature-backend-catalog.mts`,
+// `literature-backend-knowledge.mts` and `literature-backend-identity.mts`.
 import assert from 'node:assert/strict';
 import {rm} from 'node:fs/promises';
 import {
@@ -31,6 +31,7 @@ import {
   projectId,
   seedFixtureData,
 } from './literature-backend-harness.mts';
+import {checkConceptIdentity} from './literature-backend-identity.mts';
 import {checkKnowledgeWrites, createdDefinitionStatement, createdRelationScopeNote} from './literature-backend-knowledge.mts';
 import {checkReadingAndEvidence} from './literature-backend-reading.mts';
 
@@ -54,6 +55,7 @@ try {
       await seedFixtureData(store);
       await checkReadingAndEvidence(runtime);
       await checkKnowledgeWrites(runtime);
+      await checkConceptIdentity(runtime);
       await checkCatalogAndOperations(runtime, profile);
     } finally {
       await runtime.close();
@@ -119,6 +121,13 @@ try {
       assert.deepEqual(pick(relations.find(relation => relation.scopeNote === createdRelationScopeNote) ?? {}, ['revision', 'evidenceCount', 'projectTitle']),
         {revision: 1, evidenceCount: 1, projectTitle: 'Literature Backend Test'});
       assert.equal(relations.find(relation => relation.id === 'rel-1')?.revision, 2);
+
+      // The concept identity events persist: newest first, and the merge keeps only the source that was not split back out.
+      const identityAfterReopen = await callOp(context, litKey, LITERATURE_CONCEPTS_CAPABILITY, 'read_runtime_concept_identity', {request: {kind: 'list'}});
+      assert.equal(identityAfterReopen.ok, true);
+      const identityEvents = (identityAfterReopen.value as {events: {operation: string; activeSourceIds: string[]}[]}).events;
+      assert.deepEqual(identityEvents.map(event => [event.operation, event.activeSourceIds]),
+        [['split', []], ['merge', ['id-src-2']], ['merge', ['concept-source']]]);
     } finally {
       await runtime.close();
     }

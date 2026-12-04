@@ -1,5 +1,6 @@
 import type {PluginTransport} from "@research-assistant/workbench-sdk/transport";
-import {BACKEND_WRITE_OPERATIONS, createRuntimeLiteraturePort as createPort, type RuntimeLiteraturePort} from "./literatureRuntime";
+import {createRuntimeLiteraturePort as createPort, type RuntimeLiteraturePort} from "./literatureRuntime";
+import {BACKEND_WRITE_OPERATIONS} from "./literatureRuntimeWrites";
 
 export interface DeclaredCapability {readonly id: string; readonly version: number}
 type Invoke = (operation: string, args: Record<string, unknown>) => Promise<unknown>;

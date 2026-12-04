@@ -67,4 +67,26 @@ export const LITERATURE_KNOWLEDGE_STATEMENTS: readonly KnowledgeStatementSpec[] 
   {id: 'relation-node-read-note-page', path: 'data/relation-node-read-note_page.v2.sql', access: 'read', parameters: [text], columns: nodeColumns},
   {id: 'kp-project-exists', path: 'data/knowledge-promotion-project-exists.v2.sql', access: 'read', parameters: [text], columns: [integer]},
   {id: 'kp-anchor-exists', path: 'data/knowledge-promotion-anchor-exists.v1.sql', access: 'read', parameters: [text], columns: [integer]},
+  // Concept identity: merge targets, affected relations, events, mappings and relation impacts
+  {
+    id: 'concept-identity-summary', path: 'data/concept-identity-summary.v1.sql', access: 'read', parameters: [text],
+    columns: [text, text, integer, integer, integer, integer],
+  },
+  {id: 'concept-identity-mapping-exists', path: 'data/concept-identity-mapping-exists.v1.sql', access: 'read', parameters: [text], columns: [integer]},
+  {id: 'concept-identity-children-exist', path: 'data/concept-identity-children-exist.v1.sql', access: 'read', parameters: [text], columns: [integer]},
+  {id: 'concept-identity-relations', path: 'data/concept-identity-relations.v1.sql', access: 'read', parameters: [text], columns: [text, text, text]},
+  {id: 'concept-identity-events-list', path: 'data/concept-identity-events-list.v1.sql', access: 'read', parameters: [], columns: [text]},
+  {id: 'concept-identity-event-read', path: 'data/concept-identity-event-read.v1.sql', access: 'read', parameters: [text], columns: [text, text, text, text]},
+  {id: 'concept-identity-active-sources', path: 'data/concept-identity-active-sources.v1.sql', access: 'read', parameters: [text], columns: [text]},
+  {id: 'concept-identity-event-relations', path: 'data/concept-identity-event-relations.v1.sql', access: 'read', parameters: [text], columns: [text]},
+  {
+    id: 'concept-identity-event-insert', path: 'data/concept-identity-event-insert.v1.sql', access: 'write',
+    parameters: [text, text, text, text, text, text], columns: [],
+  },
+  {id: 'concept-identity-mapping-insert', path: 'data/concept-identity-mapping-insert.v1.sql', access: 'write', parameters: [text, text, text], columns: []},
+  {
+    id: 'concept-identity-impact-insert', path: 'data/concept-identity-impact-insert.v1.sql', access: 'write',
+    parameters: [text, text, text, text, text], columns: [],
+  },
+  {id: 'concept-identity-mapping-delete', path: 'data/concept-identity-mapping-delete.v1.sql', access: 'write', parameters: [text, text, text], columns: []},
 ];

@@ -18,6 +18,7 @@ import {decodeNalContent, decodeStoredNalRow, prepareNalSavePlan} from './nal-qu
 import {createLiteratureBibliographyHandlers} from './plugin-backend-bibliography.mts';
 import {createLiteratureCatalogHandlers} from './plugin-backend-catalog.mts';
 import {createLiteratureEvidenceHandlers} from './plugin-backend-evidence.mts';
+import {createLiteratureIdentityHandlers} from './plugin-backend-identity.mts';
 import {createLiteratureIoHandlers} from './plugin-backend-io.mts';
 import {createLiteratureKnowledgeHandlers} from './plugin-backend-knowledge.mts';
 import {createLiteratureMergeAndCaptureHandlers} from './plugin-backend-merge-capture.mts';
@@ -128,6 +129,7 @@ export function createLiteratureBackendHandlers(): Readonly<Record<string, Opera
     ...createLiteratureIoHandlers(),
     ...createLiteratureMergeAndCaptureHandlers(),
     ...createLiteratureKnowledgeHandlers(),
+    ...createLiteratureIdentityHandlers(),
     async rename_runtime_literature_attachment(context) {
       const record = requireObject(context.payload, '附件改名请求无效。');
       const itemId = requireString(record, 'itemId', '文献标识无效。');
