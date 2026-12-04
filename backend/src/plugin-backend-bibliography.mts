@@ -10,7 +10,7 @@ import {
   searchBibliography,
   type BibliographyCandidatesInput,
 } from './catalog.mts';
-import {readCatalogItem} from './plugin-backend-catalog.mts';
+import {cleanDoiValue, readCatalogItem} from './plugin-backend-catalog.mts';
 
 /** Read-only views of the catalog that another plugin consumes through
  * `core.plugin-operations.invokeRead`. The names, payloads and results are this
@@ -19,6 +19,8 @@ import {readCatalogItem} from './plugin-backend-catalog.mts';
 type Row = readonly DataValue[];
 
 const textParam = (value: string): DataValue => ({kind: 'text', value});
+/** The DOI rule of the catalog: a recognized DOI is extracted, anything else keeps its trimmed form. */
+const normalizedDoi = (raw: string): string => (cleanDoiValue(raw) ?? raw.trim()).toLowerCase();
 
 const isRecord = (v: JsonValue | undefined): v is {readonly [key: string]: JsonValue} =>
   v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -75,7 +77,7 @@ export function createLiteratureBibliographyHandlers(): Readonly<Record<string, 
     async read_runtime_bibliography_candidates(context) {
       const r = reqObj(context.payload, '书目候选查询请求无效');
       let input: BibliographyCandidatesInput = {
-        doi: reqStr(r, 'doi', '候选 DOI 无效'), title: reqStr(r, 'title', '候选标题无效'), primary: null, fallback: null,
+        doi: normalizedDoi(reqStr(r, 'doi', '候选 DOI 无效')), title: reqStr(r, 'title', '候选标题无效'), primary: null, fallback: null,
       };
       for (;;) {
         const plan = planBibliographyCandidates(input);
