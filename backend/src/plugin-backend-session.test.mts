@@ -50,6 +50,25 @@ async function refusal(operation: Promise<unknown>): Promise<BackendFailure> {
   assert.fail('expected a refusal');
 }
 const session = () => createLiteratureSessionHandlers().check_reading_scope!;
+/** What Core asks before it binds a conversation to the item: no conversation, the item alone. */
+const target = {conversationId: null, resourceId: ITEM, submission: null};
+
+test('without a conversation, a conversation may be bound to an item that exists, in the trash or not', async () => {
+  for (const item of [[[text(null)]], [[text('2026-12-05T00:00:00.000Z')]]]) {
+    const {context, calls} = turn(target as unknown as JsonValue, {item});
+    assert.equal(await session()(context), null);
+    assert.deepEqual(calls, [{kind: 'read', target: 'reading-scope-item', args: [text(ITEM)]}], "the Agent records are not read: there is no conversation yet");
+  }
+});
+
+test('without a conversation, an item that does not exist is unbound, and a submission is not a request', async () => {
+  const {context, calls} = turn(target as unknown as JsonValue, {item: []});
+  assert.equal((await refusal(session()(context))).code, 'unbound');
+  assert.deepEqual(calls, [{kind: 'read', target: 'reading-scope-item', args: [text(ITEM)]}]);
+  const asked = turn({...target, submission: {requestId: REQUEST, snapshotId: SNAPSHOT}} as unknown as JsonValue);
+  assert.equal((await refusal(session()(asked.context))).code, 'invalid_input');
+  assert.deepEqual(asked.calls, []);
+});
 
 test('the binding alone: the conversation is read through the participant, then the item, and nothing else', async () => {
   const {context, calls} = turn(bindingOnly);

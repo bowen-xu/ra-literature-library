@@ -45,6 +45,7 @@
     "test:acceptance:session-start": "node --experimental-transform-types tests/acceptance/session-start.mts",
     "test:acceptance:reading-recovery": "node --experimental-transform-types tests/acceptance/reading-session-recovery.mts",
     "test:acceptance:reading-images": "node --experimental-transform-types tests/acceptance/reading-images.mts",
+    "test:acceptance:reading-binding": "node --experimental-transform-types tests/acceptance/reading-binding.mts",
     "test:acceptance:reading-scope": "node --experimental-transform-types tests/acceptance/reading-scope.mts",
     "test:acceptance:takeback": "node --experimental-transform-types tests/acceptance/pdf-import-takeback.mts",
     "test:acceptance:records-upgrade": "node --experimental-transform-types tests/acceptance/core-plugin-owned-records-upgrade.mts",

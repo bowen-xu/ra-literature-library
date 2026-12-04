@@ -5,7 +5,12 @@
  * submission, it exists, keeps the scope it was saved with when it has no sources, and
  * every source belongs to the item's snapshot. `unbound` ends the request as unbound;
  * anything else is reported as `unavailable`. The preparation of a submission
- * (`plugin-backend-submission.mts`) requires the same scope of the conversation and the item. */
+ * (`plugin-backend-submission.mts`) requires the same scope of the conversation and the item.
+ *
+ * Without a conversation (`conversationId` null; plan 5.18, third step, fourth item) Core
+ * asks, before it creates one, whether a conversation may be bound to the item. It may when
+ * the item exists — in the trash or not — as Core once checked in its own table before it
+ * bound one. */
 import {
   BackendFailure,
   type DataValue,
@@ -54,8 +59,15 @@ export function createLiteratureSessionHandlers(): Readonly<Record<string, Opera
   return {
     async check_reading_scope({payload, read, callParticipant}) {
       const request = requireObject(payload, '阅读作用域检查请求无效。');
-      const conversationId = requireString(request, 'conversationId', '会话标识无效。');
       const itemId = requireString(request, 'resourceId', '文献标识无效。');
+      // No conversation yet: the item exists, or a conversation cannot be bound to it.
+      if (request.conversationId === null) {
+        if (request.submission !== null) throw new BackendFailure('invalid_input', '阅读作用域检查请求无效。');
+        const items = await read('reading-scope-item', [textParam(itemId)]);
+        if (items.length !== 1) throw unbound('文献不存在。');
+        return null;
+      }
+      const conversationId = requireString(request, 'conversationId', '会话标识无效。');
       const submission = request.submission === null ? null : requireObject(request.submission, '提交标识无效。');
       const requestId = submission === null ? '' : requireString(submission, 'requestId', '提交标识无效。');
       const snapshotId = submission === null ? '' : requireString(submission, 'snapshotId', '上下文快照标识无效。');
