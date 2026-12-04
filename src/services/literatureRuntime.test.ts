@@ -360,9 +360,10 @@ it("allows only the original admitted preview candidate to settle once after its
   const pending = new Promise<MetadataPreview>(accept => {resolve = accept;});
   let current = true;
   const invoke = vi.fn(async (command: string): Promise<unknown> => command === "preview_runtime_doi_metadata" ? pending : {kind: "done"});
+  const sent: [string, string | undefined][] = [];
   const port = createRuntimeLiteraturePort(key, caps, () => {
     if (!current) throw Object.assign(new Error("closed"), {code: "plugin_activation_context_closed"});
-  }, invoke);
+  }, invoke, (operation, requestId) => {sent.push([operation, requestId]);});
   const accepted = port.literature.previewDoi("doi");
   current = false;
   await expect(port.literature.previewDoi("new")).rejects.toMatchObject({code: "plugin_activation_context_closed"});
@@ -372,6 +373,11 @@ it("allows only the original admitted preview candidate to settle once after its
   await expect(port.literature.rejectMetadataCandidate(preview.id)).rejects.toMatchObject({code: "plugin_activation_context_closed"});
   expect(invoke.mock.calls).toEqual([["preview_runtime_doi_metadata", {packageKey: key, doi: "doi", itemId: undefined}],
     ["apply_runtime_literature_metadata", {packageKey: key, request: {kind: "reject", candidateId: preview.id}}]]);
+  // Both are declared writes, so each carries the request id the host data
+  // service requires. The settled rejection has carried its own since it was reserved.
+  expect(sent).toEqual([["preview_runtime_doi_metadata", expect.any(String)], ["apply_runtime_literature_metadata", expect.any(String)]]);
+  for (const [, requestId] of sent) expect(requestId).toMatch(/^[\w-]{1,128}$/u);
+  expect(new Set(sent.map(([, requestId]) => requestId)).size).toBe(2);
 });
 
 it("does not route an old desktop cleanup lease into a replacement App runtime", async () => {

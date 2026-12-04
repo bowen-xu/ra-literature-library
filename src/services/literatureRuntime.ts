@@ -327,7 +327,9 @@ export class RuntimeLiteratureError extends Error {
   }
 }
 
-const BACKEND_WRITE_OPERATIONS = new Set<string>([
+/** The write operations this package's backend declares. Each request to one
+ * of them carries a request id; the host data service refuses it otherwise. */
+export const BACKEND_WRITE_OPERATIONS = new Set<string>([
   "rename_runtime_literature_attachment",
   "save_runtime_reading_state",
   "index_runtime_attachment_text",
@@ -415,9 +417,10 @@ export function createRuntimeLiteraturePort(transport: PluginTransport): Runtime
     return metadataResult<T>(await call(METADATA.capability, METADATA.operation, {request}), kind);
   }
   /** Reserved while active, so a preview accepted before closing can still be
-   * rejected afterwards. A package without the capability has none. */
+   * rejected afterwards. A package without the capability has none. Rejecting
+   * is a declared write, so the reservation carries its request id from here. */
   function reserveRejection(): PluginTransportSettlement | undefined {
-    try {return transport.prepareSettlement(METADATA);} catch {return undefined;}
+    try {return transport.prepareSettlement({...METADATA, requestId: createWriteRequestId(METADATA.operation)});} catch {return undefined;}
   }
   function finishPreview(candidateId: string): void {
     unsettledPreviews.get(candidateId)?.release(); unsettledPreviews.delete(candidateId);
