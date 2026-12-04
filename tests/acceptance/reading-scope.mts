@@ -40,12 +40,17 @@ try {
   // 1. Within the scope: the submission is restored, and the package was asked once, as Core states the scope.
   assert.deepEqual(await restore(), record);
   assert.deepEqual(asked.asked, [scope]);
+  //    What a confirmation costs on this run, for the record: reported, not asserted.
+  const times: number[] = [];
+  for (let index = 0; index < 20; index++) {const started = performance.now(); await restore(); times.push(performance.now() - started);}
+  times.sort((left, right) => left - right);
+  asked.asked.length = 0;
 
   // 2. The queue asks about the conversation's binding alone, for reading and for editing.
   assert.equal((await read()).queue.inputs.length, 0);
   await queue.edit(runtime.reading, new queue.EditRequest(item.conversation, item.id, randomUUID(), 0n, null, {type: 'pause'}));
   assert.equal((await read()).queue.paused, true);
-  assert.deepEqual(asked.asked.slice(1), [binding, binding, binding]);
+  assert.deepEqual(asked.asked, [binding, binding, binding]);
 
   // 3. A receipt of another snapshot or another item is not the saved submission's scope.
   await assert.rejects(submission.restore(runtime.reading, {...receipt, paperContextSnapshotId: 'another-snapshot'}), unbound);
@@ -85,7 +90,7 @@ try {
   assert.deepEqual(again.asked, [scope]);
 
   console.info(JSON.stringify({status: 'passed', readingScope: true, realPreparation: true, realPackage: true, realBackend: true,
-    asksPerRestore: 1, coldReopen: true, syntheticData: true}));
+    asksPerRestore: 1, coldReopen: true, syntheticData: true, restoreMsMedian: Math.round(times[10]! * 100) / 100, restoreMsMax: Math.round(times[19]! * 100) / 100}));
 } finally {
   await runtime?.close();
   if (profile !== undefined) await rm(profile.root, {recursive: true, force: true});
