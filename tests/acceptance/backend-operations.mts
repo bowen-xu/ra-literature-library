@@ -562,10 +562,15 @@ try {
       const absent = await search(false, projectId, 'absent title');
       assert.equal(absent.ok, true, absent.ok ? '' : JSON.stringify(absent.error));
       assert.deepEqual(absent.value, []);
-      assert.deepEqual((await bib('read_runtime_bibliography_candidates', {query: 'doi', parameter: '10.1038/s41567-026-0001-x'})).value, [newItemId]);
-      assert.deepEqual((await bib('read_runtime_bibliography_candidates', {query: 'title', parameter: 'Left Paper'})).value, [itemLeftId]);
-      assert.deepEqual((await bib('read_runtime_bibliography_candidates', {query: 'titleFallback', parameter: 'left paper'})).value, [itemLeftId]);
-      assert.equal((await bib('read_runtime_bibliography_candidates', {query: 'year', parameter: '2026'})).ok, false);
+      // The matching plan stays in this package: an exact DOI wins, a title match
+      // follows, and an unknown DOI falls back to the title.
+      const candidates = (doi: string, title: string) => bib('read_runtime_bibliography_candidates', {doi, title});
+      assert.deepEqual((await candidates('10.1038/s41567-026-0001-x', 'Another Title')).value, {ids: [newItemId], exactDoi: true});
+      assert.deepEqual((await candidates('', 'Left Paper')).value, {ids: [itemLeftId], exactDoi: false});
+      assert.deepEqual((await candidates('10.9999/unknown', ' left paper ')).value, {ids: [itemLeftId], exactDoi: false});
+      assert.deepEqual((await candidates('', 'Absent Title')).value, {ids: [], exactDoi: false});
+      assert.equal((await candidates('', '')).ok, true);
+      assert.equal((await bib('read_runtime_bibliography_candidates', {query: 'doi', parameter: '10.1038/s41567-026-0001-x'})).ok, false);
       assert.equal((await bib('read_runtime_bibliography_imported_key', {id: itemLeftId})).value, null);
       assert.equal((await bib('read_runtime_bibliography_source_exists', {id: itemLeftId})).value, true);
       assert.equal((await bib('read_runtime_bibliography_source_exists', {id: itemMergedId})).value, false);

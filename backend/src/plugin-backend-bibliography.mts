@@ -5,7 +5,11 @@ import {
   type OperationContext,
   type OperationHandler,
 } from '../../.dependencies/sdk/web/workbench-backend-sdk/lib/plugin-backend.js';
-import {planBibliographyCandidates, searchBibliography, type BibliographyCandidatesPlan} from './catalog.mts';
+import {
+  planBibliographyCandidates,
+  searchBibliography,
+  type BibliographyCandidatesInput,
+} from './catalog.mts';
 import {readCatalogItem} from './plugin-backend-catalog.mts';
 
 /** Read-only views of the catalog that another plugin consumes through
@@ -66,16 +70,20 @@ export function createLiteratureBibliographyHandlers(): Readonly<Record<string, 
       if (projected.kind !== 'hits') throw new BackendFailure('storage_error', '书目引用检索结果无效。');
       return projected.hits.map(hit => ({...hit}));
     },
+    /** The matching plan is this package's rule: the caller supplies a DOI and a
+     * title, and the queries run here until the plan is settled. */
     async read_runtime_bibliography_candidates(context) {
       const r = reqObj(context.payload, '书目候选查询请求无效');
-      const query = reqStr(r, 'query', '候选查询类型无效');
-      const parameter = reqStr(r, 'parameter', '候选查询参数无效');
-      if (query !== 'doi' && query !== 'title' && query !== 'titleFallback') {
-        throw new BackendFailure('invalid_input', '候选查询类型无效');
+      let input: BibliographyCandidatesInput = {
+        doi: reqStr(r, 'doi', '候选 DOI 无效'), title: reqStr(r, 'title', '候选标题无效'), primary: null, fallback: null,
+      };
+      for (;;) {
+        const plan = planBibliographyCandidates(input);
+        if (plan.kind === 'ready') return {ids: plan.ids, exactDoi: plan.exactDoi};
+        const rows = await context.read(`catalog-bibliography-match-${plan.query === 'titleFallback' ? 'title-fallback' : plan.query}`, [textParam(plan.parameter)]);
+        const selected = rows.map(row => rowText(row, 0, 'bibliography candidates'));
+        input = plan.query === 'titleFallback' ? {...input, fallback: selected} : {...input, primary: selected};
       }
-      const plan: BibliographyCandidatesPlan = {kind: 'query', query, parameter};
-      const rows = await context.read(`catalog-bibliography-match-${plan.query === 'titleFallback' ? 'title-fallback' : plan.query}`, [textParam(plan.parameter)]);
-      return rows.map(row => rowText(row, 0, 'bibliography candidates'));
     },
     async read_runtime_bibliography_imported_key(context) {
       const r = reqObj(context.payload, '书目导入键读取请求无效');
