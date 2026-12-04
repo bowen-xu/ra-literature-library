@@ -30,6 +30,8 @@ export const BACKEND_WRITE_OPERATIONS = new Set<string>([
   "save_runtime_definition_claim",
   "save_runtime_relation_assertion",
   "apply_runtime_concept_identity",
+  "analyze_runtime_concept_evolution",
+  "analyze_runtime_shared_foundations",
   "merge_runtime_duplicate_candidate",
   "undo_runtime_merge_operation",
 ]);

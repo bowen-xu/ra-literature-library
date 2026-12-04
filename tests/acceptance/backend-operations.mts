@@ -4,7 +4,8 @@
 // through Core's dispatchPluginOperation + PluginDataService and without
 // PluginNativeOperationService. The operation groups live in
 // `literature-backend-reading.mts`, `literature-backend-catalog.mts`,
-// `literature-backend-knowledge.mts` and `literature-backend-identity.mts`.
+// `literature-backend-knowledge.mts`, `literature-backend-identity.mts` and
+// `literature-backend-algorithms.mts`.
 import assert from 'node:assert/strict';
 import {rm} from 'node:fs/promises';
 import {
@@ -17,6 +18,7 @@ import {
   LITERATURE_NAL_QUERY_CAPABILITY,
   LITERATURE_REFERENCE_RECORDS_CAPABILITY,
 } from '../../backend/src/plugin-data-declaration.mts';
+import {algorithmRuns, checkConceptAlgorithms} from './literature-backend-algorithms.mts';
 import {checkCatalogAndOperations} from './literature-backend-catalog.mts';
 import {
   anchorId,
@@ -57,6 +59,8 @@ try {
       await checkKnowledgeWrites(runtime);
       await checkConceptIdentity(runtime);
       await checkCatalogAndOperations(runtime, profile);
+      // Last: the algorithms seed two papers of their own, which the library listing above does not expect.
+      await checkConceptAlgorithms(runtime);
     } finally {
       await runtime.close();
     }
@@ -128,6 +132,17 @@ try {
       const identityEvents = (identityAfterReopen.value as {events: {operation: string; activeSourceIds: string[]}[]}).events;
       assert.deepEqual(identityEvents.map(event => [event.operation, event.activeSourceIds]),
         [['split', []], ['merge', ['id-src-2']], ['merge', ['concept-source']]]);
+
+      // The algorithm runs persist with their events and results; the analysis replays its stored run.
+      for (const run of [algorithmRuns.evolution, algorithmRuns.foundations]) {
+        assert.ok(run, 'phase 1 stored both runs');
+        const reread = await callOp(context, litKey, LITERATURE_CONCEPTS_CAPABILITY, 'get_runtime_concept_algorithm_run', {runId: run.id});
+        assert.equal(reread.ok, true);
+        assert.deepEqual(reread.value, run);
+      }
+      const replayedAnalysis = await callOp(context, litKey, LITERATURE_CONCEPTS_CAPABILITY, 'analyze_runtime_concept_evolution', {conceptId: ' alg-concept-1 '}, 'req-algorithm-evolution-1');
+      assert.equal(replayedAnalysis.ok, true);
+      assert.deepEqual(replayedAnalysis.value, algorithmRuns.evolution);
     } finally {
       await runtime.close();
     }

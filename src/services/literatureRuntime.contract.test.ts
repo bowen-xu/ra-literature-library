@@ -88,9 +88,6 @@ function requestedOperations(): Set<string> {
  * be migrated into this package's backend; until then each fails with
  * `plugin_operation_unavailable`. Remove an entry once its operation is declared. */
 const NOT_YET_IN_THE_BACKEND = new Set([
-  "literature.concepts/analyze_runtime_concept_evolution",
-  "literature.concepts/analyze_runtime_shared_foundations",
-  "literature.concepts/get_runtime_concept_algorithm_run",
   "literature.research-export/cancel_runtime_research_export",
   "literature.research-export/export_runtime_research_knowledge",
 ]);

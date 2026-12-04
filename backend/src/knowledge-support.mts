@@ -22,6 +22,7 @@ export const textParam = (value: string): DataValue => ({kind: 'text', value});
 export const optionalTextParam = (value: string | null): DataValue => value === null ? {kind: 'null', value: null} : {kind: 'text', value};
 export const intParam = (value: bigint): DataValue => ({kind: 'integer', value});
 export const realParam = (value: number): DataValue => ({kind: 'real', value});
+export const nullParam: DataValue = {kind: 'null', value: null};
 export const isRecord = (value: JsonValue | undefined): value is ObjectValue =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 export const invalid = (message: string): BackendFailure => new BackendFailure('invalid_input', message);
@@ -65,6 +66,12 @@ export const rowInt = (row: Row, index: number, statement: string): number => {
   if (value?.kind !== 'integer') throw mismatch(statement, index, 'INTEGER');
   return Number(value.value);
 };
+export const rowNullableInt = (row: Row, index: number, statement: string): number | null => {
+  const value = row[index];
+  if (value?.kind === 'null') return null;
+  if (value?.kind !== 'integer') throw mismatch(statement, index, 'INTEGER');
+  return Number(value.value);
+};
 /** A REAL column; SQLite returns an INTEGER value for a whole number. */
 export const rowReal = (row: Row, index: number, statement: string): number => {
   const value = row[index];
@@ -83,6 +90,11 @@ export async function exists(context: OperationContext, statement: string, id: s
   const row = (await context.read(statement, [textParam(id)]))[0];
   if (row === undefined) throw new BackendFailure('storage_error', `知识数据库操作失败：Query returned no rows（${statement}）`);
   return rowInt(row, 0, statement) !== 0;
+}
+/** The payload as an object, or the original invalid input. */
+export function payloadRecord(payload: JsonValue | undefined, message: string): ObjectValue {
+  if (!isRecord(payload)) throw invalid(message);
+  return payload;
 }
 export function fieldString(record: ObjectValue, key: string, message: string): string {
   const value = record[key];

@@ -1,4 +1,5 @@
 import {LITERATURE_ADOPTED_TABLES, LITERATURE_FOREIGN_KEY_TARGETS, LITERATURE_TRIGGERS} from './plugin-data-schema.mts';
+import {LITERATURE_ALGORITHM_STATEMENTS} from './plugin-data-algorithm-statements.mts';
 import {LITERATURE_BIBLIOGRAPHY_STATEMENTS} from './plugin-data-bibliography-statements.mts';
 import {LITERATURE_CATALOG_STATEMENTS} from './plugin-data-catalog-statements.mts';
 import {LITERATURE_EVIDENCE_STATEMENTS} from './plugin-data-evidence-statements.mts';
@@ -331,6 +332,7 @@ export const LITERATURE_STATEMENTS: readonly StatementSpec[] = [
   ...LITERATURE_NAL_STATEMENTS,
   ...LITERATURE_MERGE_CAPTURE_STATEMENTS,
   ...LITERATURE_KNOWLEDGE_STATEMENTS,
+  ...LITERATURE_ALGORITHM_STATEMENTS,
 ];
 
 export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
@@ -393,6 +395,9 @@ export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
   {name: 'save_runtime_relation_assertion', capability: LITERATURE_CONCEPTS_CAPABILITY, access: 'write'},
   {name: 'read_runtime_concept_identity', capability: LITERATURE_CONCEPTS_CAPABILITY, access: 'read'},
   {name: 'apply_runtime_concept_identity', capability: LITERATURE_CONCEPTS_CAPABILITY, access: 'write'},
+  {name: 'analyze_runtime_concept_evolution', capability: LITERATURE_CONCEPTS_CAPABILITY, access: 'write'},
+  {name: 'analyze_runtime_shared_foundations', capability: LITERATURE_CONCEPTS_CAPABILITY, access: 'write'},
+  {name: 'get_runtime_concept_algorithm_run', capability: LITERATURE_CONCEPTS_CAPABILITY, access: 'read'},
   {name: 'merge_runtime_duplicate_candidate', capability: LITERATURE_DUPLICATE_MERGE_CAPABILITY, access: 'write'},
   {name: 'undo_runtime_merge_operation', capability: LITERATURE_DUPLICATE_UNDO_CAPABILITY, access: 'write'},
 ];
