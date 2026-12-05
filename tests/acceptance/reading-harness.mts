@@ -15,6 +15,8 @@ import * as submission from '../../../../ra-workbench/services/core/src/agent/re
 import {PluginDataError} from '../../../../ra-workbench/services/core/src/plugin-data/errors.mts';
 import type {SessionKindProviders} from '../../../../ra-workbench/services/core/src/agent/session-kinds.mts';
 import {AgentModelResolver, JsonCredentialStore} from '../../../../ra-workbench/services/core/src/ai/index.mts';
+import {accept} from '../../../../ra-workbench/services/core/src/runtime-plugins/native/package.mts';
+import {NativeProfile} from '../../../../ra-workbench/services/core/src/runtime-plugins/native/profile.mts';
 import type {AppStore} from '../../../../ra-workbench/services/core/src/storage/app-store.mts';
 import {digestSnapshot, type SnapshotDigestInput} from '../../backend/src/paper-context-preview.mts';
 import {createProfile, openRuntime, type Profile, type Runtime} from './literature-backend-harness.mts';
@@ -61,6 +63,9 @@ export interface ReadingRuntime extends Runtime {
 /** A fresh or reopened profile whose store is composed from the built packages. */
 export async function openReading(profile: Profile): Promise<ReadingRuntime> {
   const runtime = await openRuntime(profile, {compose: true});
+  // Core's native admission admits the built package as it is, with everything its manifest declares
+  // (`data`, `backend` and `agent`): from 2026-12-04 it refused every package with an `agent` section.
+  assert.equal((await accept(runtime.catalog, runtime.litKey, NativeProfile.SourceTrace)).packageKey, runtime.litKey, 'Core refuses the built literature package');
   // The model routes and the credential Core's own fixtures use; no provider is called.
   const guard = await runtime.store.connection();
   try {
