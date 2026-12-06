@@ -9,6 +9,9 @@ import {readFile, rm} from 'node:fs/promises';
 import path from 'node:path';
 import type {Connection} from '../../../../ra-workbench/services/core/src/storage/connection.mts';
 import type {AppStore} from '../../../../ra-workbench/services/core/src/storage/app-store.mts';
+import type {AgentModelResolver} from '../../../../ra-workbench/services/core/src/ai/agent-configuration.mts';
+import {prepare as prepareContextSubmission, Error as ContextPrepareError} from '../../../../ra-workbench/services/core/src/agent/context-session/prepare-status.mts';
+import {applyChecked} from '../../../../ra-workbench/services/core/src/agent/repository/input-queue.mts';
 import {searchResources} from '../../../../ra-workbench/services/core/src/agent/context-session/index.mts';
 import {recommend} from '../../../../ra-workbench/services/core/src/agent/context-session/recommendation.mts';
 import {Error as ContextError} from '../../../../ra-workbench/services/core/src/agent/context-session/error.mts';
@@ -21,7 +24,7 @@ import {LITERATURE_BACKEND_OPERATIONS, LITERATURE_CATALOG_READ_CAPABILITY} from 
 import {at, attachmentId, callOp, contentSha, createProfile, itemLeftId, openRuntime, projectId, seedFixtureData} from './literature-backend-harness.mts';
 
 const id = (tag: string) => `${tag.padStart(8, '0')}-0000-4000-8000-${tag.padStart(12, '0')}`;
-const DRAFT = id('a6'), NOTE = id('a8'), PREPRINT = id('a1'), WRITING_CONVERSATION = id('bc');
+const DRAFT = id('a6'), NOTE = id('a8'), PREPRINT = id('a1'), WRITING_CONVERSATION = id('bc'), GENERAL_CONVERSATION = id('c0'), GENERAL_OPERATION = id('c1');
 
 /** Rows of the two asked kinds, beside the ones the harness seeds, each next to a state the search keeps out. */
 async function seedSearchRows(store: AppStore): Promise<void> {
@@ -81,6 +84,7 @@ const profile = await createProfile();
 // The two packages' own statements, as the built packages the profile stages declare them.
 const statement = (plugin: string, file: string) => readFile(path.join(profile.packagesDir, plugin, 'data', file), 'utf8');
 const PACKAGE_PAPERS = await statement('literature_library', 'catalog-context-search.v1.sql'), PACKAGE_FILES = await statement('writing_projects', 'project-context-file-search.v1.sql');
+let contextEpoch = '';
 try {
   const runtime = await openRuntime(profile, {compose: true});
   try {
@@ -177,6 +181,7 @@ try {
     const seedGuard = await store.connection();
     try {await seedGuard.raw.run("insert into agent_conversations(id,title) values(?1,'Context')", [conversation]);} finally {await seedGuard.close();}
     const environment = await readConfigurationEnvironment(store, {operationId: operation, conversationId: conversation});
+    contextEpoch = environment.epoch;
     const config = new ContextConfigurationIntent(operation, conversation, environment.epoch, 0n,
       {schemaVersion: 1, persistent: [paper], temporary: []});
     const connection = await store.connection(), raw = connection.raw, originalGet = raw.get.bind(raw), rawGet = raw.get;
@@ -249,6 +254,68 @@ try {
       assert.equal((await saveConfigurationProven(store, writingIntent)).replayed, false);
       assert.ok(!observed.some(sql => sql.includes('f.relative_path as label')), 'configuration queried Core writing label SQL');
     } finally {raw.get = rawGet;}
+    const generalConversation = GENERAL_CONVERSATION, generalOperation = GENERAL_OPERATION;
+    const generalGuard = await store.connection();
+    try {await generalGuard.raw.run("insert into agent_conversations(id,title) values(?1,'General context')", [generalConversation]);} finally {await generalGuard.close();}
+    const models = {prepare: async () => ({identity: () => ({providerId: 'synthetic', modelId: 'fixture', revision: null}), reasoningEffort: () => null, serviceTier: () => null})} as unknown as AgentModelResolver;
+    const prepareRequest = {conversationId: generalConversation, requestId: generalOperation, text: 'Review the source', userInput: [], resources: [paper.resource], retrieval: null, model: null, queue: null};
+    observed.length = 0;
+    raw.get = async <T,>(sql: string, ...parameters: unknown[]) => {observed.push(sql); return originalGet<T>(sql, ...parameters);};
+    try {
+      const first = await prepareContextSubmission(store, models, prepareRequest, environment.epoch);
+      assert.equal(first.status.type, 'committed');
+      assert.equal(first.status.proof.replayed, false);
+      assert.ok(!observed.some(sql => sql.includes('a.display_name as label')), 'preparation queried Core label SQL');
+      const neverModel = {prepare: async () => {throw new Error('replay must not prepare a model');}} as unknown as AgentModelResolver;
+      const replay = await prepareContextSubmission(failingStore, neverModel, prepareRequest, environment.epoch);
+      assert.equal(replay.status.type, 'committed');
+      assert.equal(replay.status.proof.replayed, true);
+      const failureRequest = {...prepareRequest, requestId: id('c2')};
+      await assert.rejects(prepareContextSubmission(failingStore, neverModel, failureRequest, id('c8')), cause => cause instanceof ContextPrepareError
+        && cause.original instanceof SqlImmediateFailure && cause.original.kind === 'Conflict' && cause.original.diagnostic()?.safeCause === 'data_epoch_changed');
+      await assert.rejects(prepareContextSubmission(failingStore, models, failureRequest, environment.epoch), cause => cause instanceof ContextPrepareError
+        && cause.kind === 'Storage' && cause.original instanceof SqlImmediateFailure && cause.original.kind === 'Unavailable');
+      const checkGuard = await store.connection();
+      try {
+        assert.equal(Number((await checkGuard.raw.get('select count(*) as n from data_sql_operation_receipts where operation_id=?1', [failureRequest.requestId]))?.n), 0);
+        assert.equal(Number((await checkGuard.raw.get('select count(*) as n from agent_submissions where request_id=?1', [failureRequest.requestId]))?.n), 0);
+      } finally {await checkGuard.close();}
+      let enteredPreparation!: () => void, releasePreparation!: () => void;
+      const arrivedPreparation = new Promise<void>(resolve => {enteredPreparation = resolve;});
+      const gatePreparation = new Promise<void>(resolve => {releasePreparation = resolve;});
+      const slow = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'd'.repeat(64), contextSources: [
+        {kind: 'paper', label: 'label', labelCapability: 'sample.label'},
+      ]}], async input => {enteredPreparation(); await gatePreparation; return {resource: (input.question as {resource: unknown}).resource, label: 'frozen'};}).providers;
+      assert.ok(slow);
+      const changing = {...prepareRequest, requestId: id('c3'), resources: [structuredClone(paper.resource)]};
+      const pendingPreparation = prepareContextSubmission(store.withContextSourceProviders(slow), models, changing, environment.epoch);
+      await arrivedPreparation;
+      changing.resources[0]!.resourceId = id('a2');
+      releasePreparation();
+      const frozen = await pendingPreparation;
+      assert.equal(frozen.status.type, 'committed');
+      const anchor = JSON.parse(frozen.status.result.input.context[0]!.anchor!);
+      assert.equal(anchor.resource.resourceId, itemLeftId);
+      const groupRequest = {...prepareRequest, requestId: id('c4'), resources: [{...group, kind: 'paperGroup' as const, newMemberAccess: 'readOnly' as const, groupAccess: 'readOnly' as const}]};
+      const groupedPreparation = await prepareContextSubmission(store.withContextSourceProviders(grouped), models, groupRequest, environment.epoch);
+      assert.equal(groupedPreparation.status.type, 'committed');
+      assert.equal(asks, 0);
+      const duplicateRequest = {...prepareRequest, requestId: id('c9'), resources: [paper.resource, paper.resource]};
+      const duplicate = await prepareContextSubmission(store.withContextSourceProviders(grouped), models, duplicateRequest, environment.epoch);
+      assert.equal(duplicate.status.type, 'committed');
+      assert.equal(asks, 0);
+      const queueInput = id('c5');
+      await store.sharedAgentConnection().withGuard(guard => applyChecked(guard.raw, generalConversation, id('c6'), 0n,
+        {kind: 'add', input: {id: queueInput, text: prepareRequest.text, userInput: [], origin: null}}, async () => {}));
+      const queuedRequest = {...prepareRequest, requestId: id('c7'), queue: {inputId: queueInput, expectedRevision: 1n}};
+      const queued = await prepareContextSubmission(store, models, queuedRequest, environment.epoch);
+      assert.equal(queued.status.type, 'committed');
+      assert.equal(queued.status.result.queue?.expectedRevision, 2n);
+      const queuedReplay = await prepareContextSubmission(failingStore, neverModel, queuedRequest, environment.epoch);
+      assert.equal(queuedReplay.status.type, 'committed');
+      assert.equal(queuedReplay.status.proof.replayed, true);
+      assert.equal(queuedReplay.status.result.queue?.expectedRevision, 2n);
+    } finally {raw.get = rawGet;}
     // A change in the library is the next search's: the first item goes to the trash.
     const guard = await store.connection();
     try {await guard.raw.run('update bibliographic_items set trashed_at=?1 where id=?2', [at, itemLeftId]);} finally {await guard.close();}
@@ -267,6 +334,11 @@ try {
     const reopened = await readConfigurationEnvironment(again.store, {operationId: id('be'), conversationId: WRITING_CONVERSATION});
     assert.equal(reopened.configuration?.revision, 1n);
     assert.deepEqual(reopened.configuration?.state, {schemaVersion: 1, persistent: [{label: 'candidate', resource: {kind: 'manuscriptFile', resourceId: DRAFT, path: 'chapters/main.tex'}}], temporary: []});
+    const neverModel = {prepare: async () => {throw new Error('cold replay must not prepare a model');}} as unknown as AgentModelResolver;
+    const coldReplay = await prepareContextSubmission(again.store, neverModel, {conversationId: GENERAL_CONVERSATION, requestId: GENERAL_OPERATION,
+      text: 'Review the source', userInput: [], resources: [{kind: 'paper', resourceId: itemLeftId, attachmentId, pageIndex: null}], retrieval: null, model: null, queue: null}, contextEpoch);
+    assert.equal(coldReplay.status.type, 'committed');
+    assert.equal(coldReplay.status.proof.replayed, true);
     for (const query of QUERIES) assert.deepEqual(await searchResources(again.store, query), await searchResources(again.store.withContextSourceProviders(undefined), query), query);
   } finally {
     await again.close();
