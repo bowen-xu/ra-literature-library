@@ -521,6 +521,19 @@ try {
       assert.ok(noteSnapshot.text.includes('Inventory note fixture'));
       assert.equal(noteSpy.seen().filter(sql => sql === inventoryStatement).length, 1);
       assert.ok(!noteSpy.seen().includes(coreInventory));
+      const contractGuard = await store.connection();
+      try {await contractGuard.raw.run('insert into agent_text_tool_contracts(conversation_id,request_id,version) values(?1,?2,2) on conflict(conversation_id,request_id) do update set version=2', [writableRecord.conversation_id, writableRecord.request_id]);} finally {await contractGuard.close();}
+      const noteTools = new ResourceTools(store, writableRecord, null);
+      const noteList = await noteTools.evaluate({...discoveryCall, arguments: {resourceType: 'note'}}) as {sources: {sourceId: string; resourceId: string}[]};
+      const noteSource = noteList.sources.find(source => source.resourceId === readingPage);
+      assert.ok(noteSource);
+      const noteReadCall = {name: 'research_read_source', namespace: null, rawArgumentsJson: null, callId: id('fa'), arguments: {sourceId: noteSource.sourceId}};
+      const noteReadSpy = selects(store);
+      let noteRead;
+      try {noteRead = await noteTools.evaluate(noteReadCall);} finally {noteReadSpy.restore();}
+      assert.ok(JSON.stringify(noteRead, (_key, value) => typeof value === 'bigint' ? value.toString() : value).includes('Inventory note fixture'));
+      assert.equal(noteReadSpy.seen().filter(sql => sql === inventoryStatement).length, 1);
+      assert.ok(!noteReadSpy.seen().includes(coreInventory));
       const preflightSpy = selects(store);
       try {await noteBackend.preflight([{path: notePath, destination: null, before: noteSnapshot, after: noteSnapshot.text, edits: []}]);} finally {preflightSpy.restore();}
       assert.equal(preflightSpy.seen().filter(sql => sql === inventoryStatement).length, 1);
@@ -535,6 +548,8 @@ try {
       assert.ok(failingNotes);
       await assert.rejects(new NoteBackend(store.withContextSourceProviders(failingNotes), writableRecord).read(notePath, false, false));
       assert.equal(failedNoteQuestions, 1);
+      await assert.rejects(new ResourceTools(store.withContextSourceProviders(failingNotes), writableRecord, null).evaluate(noteReadCall));
+      assert.equal(failedNoteQuestions, 2);
       const removeNoteGuard = await store.connection();
       try {await removeNoteGuard.raw.run("update reading_note_sources set paper_id_snapshot='other' where page_id=?1", [readingPage]);} finally {await removeNoteGuard.close();}
       try {await assert.rejects(noteBackend.read(notePath, false, false));} finally {
