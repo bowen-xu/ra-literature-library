@@ -18,7 +18,9 @@ import {ResourceTools} from '../../../../ra-workbench/services/core/src/agent/co
 import {Flow} from '../../../../ra-workbench/services/core/src/ai/structured-resource-validation/flow.mts';
 import {searchResources, prepareContext} from '../../../../ra-workbench/services/core/src/agent/context-session/index.mts';
 import {recommend} from '../../../../ra-workbench/services/core/src/agent/context-session/recommendation.mts';
-import {labelWithScope} from '../../../../ra-workbench/services/core/src/agent/context-session/resource-grants.mts';
+import {labelWithScope, grants} from '../../../../ra-workbench/services/core/src/agent/context-session/resource-grants.mts';
+import {NoteBackend} from '../../../../ra-workbench/services/core/src/agent/text-tools/note.mts';
+import {insertReadingFixture} from '../../../../ra-workbench/services/core/tests/original/notes/context-fixture.mts';
 import {labelIdentity} from '../../../../ra-workbench/services/core/src/agent/context-session/label-questions.mts';
 import {observeInventory} from '../../../../ra-workbench/services/core/src/agent/context-session/inventory-questions.mts';
 import {authorize as authorizeStructured, attempt as attemptStructured, Cache as StructuredCache} from '../../../../ra-workbench/services/core/src/runtime-plugins/literature-trace/service/structured-source/worker.mts';
@@ -503,6 +505,42 @@ try {
       assert.ok(inventorySpy.seen().includes(inventoryStatement), 'the package inventory statement did not run');
       assert.ok(!inventorySpy.seen().includes(coreInventory), 'Core read the package inventory');
       assert.deepEqual(packageList, await new ResourceTools(own, singleGroupRecord, null).evaluate(discoveryCall));
+      const noteGuard = await store.connection();
+      let readingPage, writableContext;
+      try {
+        readingPage = await insertReadingFixture(noteGuard.raw, id('ab'), 'Inventory note fixture');
+        await noteGuard.raw.run('update reading_note_sources set paper_id_snapshot=?2 where page_id=?1', [readingPage, itemLeftId]);
+        writableContext = await grants(noteGuard.raw, [{...singleGroup, newMemberAccess: 'readWrite', groupAccess: 'readWrite'}], writingFixture());
+      } finally {await noteGuard.close();}
+      const writableRecord = {...singleGroupRecord, input: {...singleGroupRecord.input, context: writableContext}};
+      const noteBackend = new NoteBackend(store, writableRecord);
+      const notePath = `source://notes/${readingPage}`;
+      const noteSpy = selects(store);
+      let noteSnapshot;
+      try {noteSnapshot = await noteBackend.read(notePath, false, false);} finally {noteSpy.restore();}
+      assert.ok(noteSnapshot.text.includes('Inventory note fixture'));
+      assert.equal(noteSpy.seen().filter(sql => sql === inventoryStatement).length, 1);
+      assert.ok(!noteSpy.seen().includes(coreInventory));
+      const preflightSpy = selects(store);
+      try {await noteBackend.preflight([{path: notePath, destination: null, before: noteSnapshot, after: noteSnapshot.text, edits: []}]);} finally {preflightSpy.restore();}
+      assert.equal(preflightSpy.seen().filter(sql => sql === inventoryStatement).length, 1);
+      assert.ok(!preflightSpy.seen().includes(coreInventory));
+      const readonlyBackend = new NoteBackend(store, singleGroupRecord);
+      const readonlySnapshot = await readonlyBackend.read(notePath, false, false);
+      await assert.rejects(readonlyBackend.preflight([{path: notePath, destination: null, before: readonlySnapshot, after: readonlySnapshot.text, edits: []}]));
+      let failedNoteQuestions = 0;
+      const failingNotes = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
+        {kind: 'paperGroup', inventory: 'inventory', inventoryCapability: 'sample.inventory'},
+      ]}], async () => {failedNoteQuestions += 1; throw new Error('synthetic unavailable');}).providers;
+      assert.ok(failingNotes);
+      await assert.rejects(new NoteBackend(store.withContextSourceProviders(failingNotes), writableRecord).read(notePath, false, false));
+      assert.equal(failedNoteQuestions, 1);
+      const removeNoteGuard = await store.connection();
+      try {await removeNoteGuard.raw.run("update reading_note_sources set paper_id_snapshot='other' where page_id=?1", [readingPage]);} finally {await removeNoteGuard.close();}
+      try {await assert.rejects(noteBackend.read(notePath, false, false));} finally {
+        const restoreNoteGuard = await store.connection();
+        try {await restoreNoteGuard.raw.run('update reading_note_sources set paper_id_snapshot=?2 where page_id=?1', [readingPage, itemLeftId]);} finally {await restoreNoteGuard.close();}
+      }
       const pdfSource = (packageList as {sources: {sourceId: string; attachmentId?: string}[]}).sources.find(source => source.attachmentId === attachmentId);
       assert.ok(pdfSource);
       const pdfCall = {name: 'research_read_source', namespace: null, rawArgumentsJson: null, callId: id('fe'), arguments: {sourceId: pdfSource.sourceId}};
