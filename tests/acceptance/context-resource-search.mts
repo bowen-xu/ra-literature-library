@@ -541,6 +541,36 @@ try {
         const restoreNoteGuard = await store.connection();
         try {await restoreNoteGuard.raw.run('update reading_note_sources set paper_id_snapshot=?2 where page_id=?1', [readingPage, itemLeftId]);} finally {await restoreNoteGuard.close();}
       }
+      const changes = [{path: notePath, destination: null, before: noteSnapshot, after: noteSnapshot.text, edits: []}];
+      let commitAsks = 0;
+      const changingNotes = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
+        {kind: 'paperGroup', inventory: 'inventory', inventoryCapability: 'sample.inventory'},
+      ]}], async input => {
+        commitAsks += 1;
+        if (commitAsks === 2) {
+          const guard = await store.connection();
+          try {await guard.raw.run("update reading_note_sources set paper_id_snapshot='other' where page_id=?1", [readingPage]);} finally {await guard.close();}
+        }
+        return providers.question('paperGroup', 'inventory', input.question!, input.signal);
+      }).providers;
+      assert.ok(changingNotes);
+      try {
+        await assert.rejects(new NoteBackend(store.withContextSourceProviders(changingNotes), writableRecord).commit('inventory-note-race', changes));
+        assert.equal(commitAsks, 2);
+        assert.equal(await noteBackend.query('inventory-note-race'), null);
+      } finally {
+        const guard = await store.connection();
+        try {await guard.raw.run('update reading_note_sources set paper_id_snapshot=?2 where page_id=?1', [readingPage, itemLeftId]);} finally {await guard.close();}
+      }
+      const commitSpy = selects(store);
+      let committed;
+      try {committed = await noteBackend.commit('inventory-note-success', changes);} finally {commitSpy.restore();}
+      assert.equal(committed[0]?.status, 'applied');
+      assert.equal(commitSpy.seen().filter(sql => sql === inventoryStatement).length, 2);
+      assert.ok(!commitSpy.seen().includes(coreInventory));
+      const questionsBeforeReplay = failedNoteQuestions;
+      assert.deepEqual(await new NoteBackend(store.withContextSourceProviders(failingNotes), writableRecord).commit('inventory-note-success', changes), committed);
+      assert.equal(failedNoteQuestions, questionsBeforeReplay);
       const pdfSource = (packageList as {sources: {sourceId: string; attachmentId?: string}[]}).sources.find(source => source.attachmentId === attachmentId);
       assert.ok(pdfSource);
       const pdfCall = {name: 'research_read_source', namespace: null, rawArgumentsJson: null, callId: id('fe'), arguments: {sourceId: pdfSource.sourceId}};
