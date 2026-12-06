@@ -501,6 +501,68 @@ try {
       assert.ok(inventorySpy.seen().includes(inventoryStatement), 'the package inventory statement did not run');
       assert.ok(!inventorySpy.seen().includes(coreInventory), 'Core read the package inventory');
       assert.deepEqual(packageList, await new ResourceTools(own, singleGroupRecord, null).evaluate(discoveryCall));
+      const pdfSource = (packageList as {sources: {sourceId: string; attachmentId?: string}[]}).sources.find(source => source.attachmentId === attachmentId);
+      assert.ok(pdfSource);
+      const pdfCall = {name: 'research_read_source', namespace: null, rawArgumentsJson: null, callId: id('fe'), arguments: {sourceId: pdfSource.sourceId}};
+      const preparationSpy = selects(store);
+      const originalDocling = store.doclingPreparation;
+      store.doclingPreparation = () => undefined;
+      try {await new ResourceTools(store, singleGroupRecord, null).prepareContent(pdfCall);} finally {preparationSpy.restore(); store.doclingPreparation = originalDocling;}
+      assert.equal(preparationSpy.seen().filter(sql => sql === inventoryStatement).length, 2);
+      assert.ok(!preparationSpy.seen().includes(coreInventory));
+      const searchPreparationSpy = selects(store);
+      store.doclingPreparation = () => undefined;
+      try {await new ResourceTools(store, singleGroupRecord, null).prepareContent({...pdfCall, name: 'research_search_sources', arguments: {query: 'sample', sourceId: pdfSource.sourceId}});} finally {searchPreparationSpy.restore(); store.doclingPreparation = originalDocling;}
+      assert.equal(searchPreparationSpy.seen().filter(sql => sql === inventoryStatement).length, 2);
+      assert.ok(!searchPreparationSpy.seen().includes(coreInventory));
+      let preparationAsks = 0, startedDocling = false;
+      const changingInventory = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
+        {kind: 'paperGroup', inventory: 'inventory', inventoryCapability: 'sample.inventory'},
+      ]}], async input => {
+        preparationAsks += 1;
+        if (preparationAsks === 2) {
+          const changedGuard = await store.connection();
+          try {await changedGuard.raw.run("update attachments set attachment_kind='html' where id=?1", [attachmentId]);} finally {await changedGuard.close();}
+        }
+        return await providers.question('paperGroup', 'inventory', input.question!, input.signal);
+      }).providers;
+      assert.ok(changingInventory);
+      const changingStore = store.withContextSourceProviders(changingInventory);
+      changingStore.doclingPreparation = () => ({ensure: async () => {startedDocling = true; throw new Error('must not start');}} as unknown as ReturnType<AppStore['doclingPreparation']>);
+      try {
+        await assert.rejects(new ResourceTools(changingStore, singleGroupRecord, null).prepareContent(pdfCall),
+          cause => cause instanceof ContextError && cause.kind === 'SourceUnavailable');
+        assert.equal(preparationAsks, 2);
+        assert.equal(startedDocling, false);
+      } finally {
+        const restoreGuard = await store.connection();
+        try {await restoreGuard.raw.run("update attachments set attachment_kind='pdf' where id=?1", [attachmentId]);} finally {await restoreGuard.close();}
+      }
+      let secondPreparation!: () => void;
+      const secondPreparationEntered = new Promise<void>(resolve => {secondPreparation = resolve;});
+      let cancelAsks = 0;
+      const cancelPreparation = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
+        {kind: 'paperGroup', inventory: 'inventory', inventoryCapability: 'sample.inventory'},
+      ]}], async input => {
+        cancelAsks += 1;
+        if (cancelAsks === 2) {
+          assert.ok(input.signal);
+          secondPreparation();
+          await new Promise<void>((_resolve, reject) => input.signal!.addEventListener('abort', () => reject(input.signal!.reason), {once: true}));
+        }
+        return await providers.question('paperGroup', 'inventory', input.question!, input.signal);
+      }).providers;
+      assert.ok(cancelPreparation);
+      const preparationAbort = new AbortController();
+      const canceledPreparation = new ResourceTools(store.withContextSourceProviders(cancelPreparation), singleGroupRecord, null).prepareContent(pdfCall, preparationAbort.signal);
+      await secondPreparationEntered;
+      preparationAbort.abort();
+      await assert.rejects(canceledPreparation, cause => typeof cause === 'object' && cause !== null && 'code' in cause && cause.code === 'Canceled');
+      const structuredSpy = selects(store);
+      store.doclingPreparation = () => undefined;
+      try {await new ResourceTools(store, singleGroupRecord, null).prepareContent({...pdfCall, arguments: {...pdfCall.arguments, view: 'structured'}});} finally {structuredSpy.restore(); store.doclingPreparation = originalDocling;}
+      assert.ok(!structuredSpy.seen().includes(inventoryStatement));
+      assert.ok(structuredSpy.seen().includes(coreInventory));
       const addedAttachment = id('f9');
       const addedGuard = await store.connection();
       try {await addedGuard.raw.run("insert into attachments(id,item_id,content_sha256,display_name,attachment_kind,created_at) values(?1,?2,?3,'new-source.pdf','pdf',?4)", [addedAttachment, itemLeftId, contentSha, at]);} finally {await addedGuard.close();}
