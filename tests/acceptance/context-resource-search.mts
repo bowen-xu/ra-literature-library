@@ -5,6 +5,7 @@
 // providers runs Core's own SQL, the search as it always was: for every query below the two
 // answer the same, before and after a cold reopen.
 import assert from 'node:assert/strict';
+import {test} from 'node:test';
 import {readFile, rm} from 'node:fs/promises';
 import path from 'node:path';
 import type {Connection} from '../../../../ra-workbench/services/core/src/storage/connection.mts';
@@ -20,6 +21,8 @@ import {saveConfigurationProven, readConfigurationEnvironment, readConfiguration
 import {ContextConfigurationFailure, ContextConfigurationIntent} from '../../../../ra-workbench/services/core/src/data-interface/sql-immediate/context-configuration.mts';
 import {SqlImmediateFailure} from '../../../../ra-workbench/services/core/src/data-interface/sql-immediate/types.mts';
 import {source as writingFixture} from '../../../../ra-workbench/services/core/tests/original/writing-resources/test-sources.mts';
+import {fixture as writingBindingFixture} from '../../../../ra-workbench/services/core/tests/contracts/writing-context-orchestration-fixture.mts';
+import {fixture as prepareFixture, intent as prepareIntent} from '../../../../ra-workbench/services/core/tests/contracts/context-prepare-replay-fixture.mts';
 import {LITERATURE_BACKEND_OPERATIONS, LITERATURE_CATALOG_READ_CAPABILITY} from '../../backend/src/plugin-data-declaration.mts';
 import {at, attachmentId, callOp, contentSha, createProfile, itemLeftId, openRuntime, projectId, seedFixtureData} from './literature-backend-harness.mts';
 
@@ -315,6 +318,35 @@ try {
       assert.equal(queuedReplay.status.type, 'committed');
       assert.equal(queuedReplay.status.proof.replayed, true);
       assert.equal(queuedReplay.status.result.queue?.expectedRevision, 2n);
+      assert.equal(store.nativeWritingContext(), null);
+      const writingRequest = {...prepareRequest, requestId: id('ca'), resources: [manuscript.resource]};
+      observed.length = 0;
+      const writingPrepared = await prepareContextSubmission(store, models, writingRequest, environment.epoch);
+      assert.equal(writingPrepared.status.type, 'committed');
+      assert.ok(!observed.some(sql => sql.includes('f.relative_path as label')), 'preparation queried Core writing label SQL');
+      let writingAsks = 0;
+      const unavailableWriting = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'e'.repeat(64), contextSources: [
+        {kind: 'manuscriptFile', label: 'label', labelCapability: 'sample.label'},
+      ]}], async () => {writingAsks += 1; throw new Error('synthetic writing provider failure');}).providers;
+      assert.ok(unavailableWriting);
+      const writingStore = store.withContextSourceProviders(unavailableWriting);
+      const writingReplay = await prepareContextSubmission(writingStore, neverModel, writingRequest, environment.epoch);
+      assert.equal(writingReplay.status.type, 'committed');
+      assert.equal(writingReplay.status.proof.replayed, true);
+      assert.equal(writingAsks, 0);
+      const invalidWriting = {...writingRequest, requestId: id('cb'), resources: [{...manuscript.resource, path: '../outside.tex'}]};
+      await assert.rejects(prepareContextSubmission(writingStore, models, invalidWriting, environment.epoch), cause => cause instanceof ContextPrepareError
+        && cause.original instanceof SqlImmediateFailure && cause.original.kind === 'Invalid');
+      assert.equal(writingAsks, 0);
+      const failedWriting = {...writingRequest, requestId: id('cc')};
+      await assert.rejects(prepareContextSubmission(writingStore, models, failedWriting, environment.epoch), cause => cause instanceof ContextPrepareError
+        && cause.original instanceof SqlImmediateFailure && cause.original.kind === 'Unavailable');
+      assert.equal(writingAsks, 1);
+      const writingCheck = await store.connection();
+      try {
+        assert.equal(Number((await writingCheck.raw.get('select count(*) as n from data_sql_operation_receipts where operation_id=?1', [failedWriting.requestId]))?.n), 0);
+        assert.equal(Number((await writingCheck.raw.get('select count(*) as n from agent_submissions where request_id=?1', [failedWriting.requestId]))?.n), 0);
+      } finally {await writingCheck.close();}
     } finally {raw.get = rawGet;}
     // A change in the library is the next search's: the first item goes to the trash.
     const guard = await store.connection();
@@ -350,3 +382,20 @@ try {
 } finally {
   await rm(profile.root, {recursive: true, force: true});
 }
+
+await test('independent writing binding retains the transaction-bound label path', async t => {
+  const f = await writingBindingFixture(t), p = await prepareFixture(t), command = prepareIntent();
+  await p.sql.run("insert into research_projects(id,title,summary,created_at) values('synthetic-writing','Synthetic','','original')");
+  await p.sql.run("insert into manuscripts(id,project_id,title,root_path,created_at,updated_at) values(?1,'synthetic-writing','Synthetic','main.tex','original','original')", f.id);
+  await p.sql.run("insert into manuscript_files(manuscript_id,relative_path,file_kind,byte_size,sha256,modified_at) values(?1,'main.tex','tex',15,?2,'original')", f.id, 'a'.repeat(64));
+  let asks = 0;
+  const providers = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
+    {kind: 'manuscriptFile', label: 'label', labelCapability: 'sample.label'},
+  ]}], async () => {asks += 1; throw new Error('must not ask while the independent path is retained');}).providers;
+  assert.ok(providers);
+  command.request.resources = [{kind: 'manuscriptFile', resourceId: f.id, path: 'main.tex'}];
+  const models = {prepare: async () => ({identity: () => p.source.model[0], reasoningEffort: () => null, serviceTier: () => null})} as unknown as AgentModelResolver;
+  const result = await prepareContextSubmission(p.store.withContextSourceProviders(providers).withNativeWritingContext(f.binding), models, command.request, null);
+  assert.equal(result.status.type, 'committed');
+  assert.equal(asks, 0);
+});
