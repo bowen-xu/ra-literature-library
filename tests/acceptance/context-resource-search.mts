@@ -581,6 +581,47 @@ try {
       const mentionOriginal = await prepareContext(own, models, {...mentionRequest, requestId: id('b14')});
       assert.deepEqual(mentionPreview.input.context, mentionOriginal.input.context);
       assert.deepEqual(mentionPreview.input.userInput, mentionOriginal.input.userInput);
+      const compactedGroup = {...singleGroup, parts: [{resource: {...paper.resource, attachmentId: PREPRINT}, label: 'Excluded PDF', selected: false, access: 'readOnly' as const}]};
+      const compactedRequest = {...mentionRequest, requestId: id('b24'), resources: [compactedGroup]};
+      const compactedSpy = selects(store);
+      let compactedPreview;
+      try {compactedPreview = await prepareContext(store, models, compactedRequest);} finally {compactedSpy.restore();}
+      assert.equal(compactedSpy.seen().filter(sql => sql === inventoryStatement).length, 1);
+      assert.ok(!compactedSpy.seen().includes(coreInventory));
+      const compactedOriginal = await prepareContext(own, models, {...compactedRequest, requestId: id('b25')});
+      assert.deepEqual(compactedPreview.input.context, compactedOriginal.input.context);
+      assert.deepEqual(compactedPreview.input.userInput, compactedOriginal.input.userInput);
+      const compactedManaged = await prepareContextSubmission(store, models, {...compactedRequest, requestId: id('b26')}, environment.epoch);
+      assert.equal(compactedManaged.status.type, 'committed');
+      if (compactedManaged.status.type !== 'committed') assert.fail('compacted mention was not committed');
+      assert.deepEqual(compactedManaged.status.result.input.userInput, compactedOriginal.input.userInput);
+      await assert.rejects(prepareContext(store.withContextSourceProviders(failingNotes), models, {...compactedRequest, requestId: id('b27')}));
+      let duplicateAsks = 0;
+      const duplicateGroups = [compactedGroup, {...compactedGroup, parts: [{...compactedGroup.parts[0]!, label: 'Different label'}]}];
+      const duplicateInventory = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
+        {kind: 'paperGroup', inventory: 'inventory', inventoryCapability: 'sample.inventory'},
+      ]}], async input => {
+        duplicateAsks += 1;
+        if (duplicateAsks === 1) throw new Error('first observation failed');
+        const question = input.question as {kind: string; resourceId: string};
+        return {kind: question.kind, resourceId: question.resourceId, members: []};
+      }).providers;
+      assert.ok(duplicateInventory);
+      await assert.rejects(prepareContext(store.withContextSourceProviders(duplicateInventory), models, {...compactedRequest, requestId: id('b28'), resources: duplicateGroups}));
+      assert.equal(duplicateAsks, 2);
+      let laterAsks = 0;
+      const laterFailure = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
+        {kind: 'paperGroup', inventory: 'inventory', inventoryCapability: 'sample.inventory'},
+      ]}], async input => {
+        laterAsks += 1;
+        if (laterAsks === 2) throw new Error('second observation failed');
+        const question = input.question as {kind: string; resourceId: string};
+        return {kind: question.kind, resourceId: question.resourceId, members: []};
+      }).providers;
+      assert.ok(laterFailure);
+      const firstRetained = await prepareContext(store.withContextSourceProviders(laterFailure), models, {...compactedRequest, requestId: id('b29'), resources: duplicateGroups});
+      assert.equal(laterAsks, 2);
+      assert.deepEqual(firstRetained.input.userInput, compactedOriginal.input.userInput);
       const managedRequest = {...directRequest, requestId: id('b19')};
       const managedSpy = selects(store);
       let managedGrant;
