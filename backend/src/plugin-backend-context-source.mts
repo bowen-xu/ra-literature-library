@@ -34,6 +34,13 @@ function rowText(row: readonly DataValue[], index: number): string {
 
 export function createLiteratureContextSourceHandlers(): Readonly<Record<string, OperationHandler>> {
   return {
+    async inventory_context_group({payload, read}) {
+      const request = requireObject(requireObject(payload, '清单问询无效。').request, '清单问询无效。');
+      if (request.question !== 'inventory' || request.kind !== 'paperGroup') throw new BackendFailure('invalid_input', '清单种类无效。');
+      const resourceId = requireString(request, 'resourceId', '条目标识无效。');
+      const rows = await read('catalog-context-pdf-inventory', [{kind: 'text', value: resourceId}]);
+      return {kind: request.kind, resourceId, members: rows.map(row => ({id: rowText(row, 0), label: rowText(row, 1)}))};
+    },
     async label_context_resource({payload, read}) {
       const request = requireObject(requireObject(payload, '标签问询无效。').request, '标签问询无效。');
       const resource = requireObject(request.resource, '资源无效。');

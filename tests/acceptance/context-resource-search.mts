@@ -488,6 +488,96 @@ try {
       try {groupDiscoveryRecord = await readSubmission(groupDiscoveryGuard.raw, generalConversation, groupRequest.requestId);} finally {await groupDiscoveryGuard.close();}
       assert.ok(groupDiscoveryRecord);
       const discoveryCall = {name: 'research_list_sources', namespace: null, rawArgumentsJson: null, callId: id('e8'), arguments: {}};
+      const groupRecordGuard = await store.connection();
+      let singleGroupRecord;
+      try {singleGroupRecord = await readSubmission(groupRecordGuard.raw, singleGroupConversation, groupPrepare.requestId);} finally {await groupRecordGuard.close();}
+      assert.ok(singleGroupRecord);
+      const inventoryStatement = await statement('literature_library', 'catalog-context-pdf-inventory.v1.sql');
+      const coreInventory = "select id,display_name from attachments where item_id=?1 and attachment_kind='pdf' order by created_at,id";
+      const inventorySpy = selects(store);
+      let packageList;
+      try {packageList = await new ResourceTools(store, singleGroupRecord, null).evaluate(discoveryCall);} finally {inventorySpy.restore();}
+      assert.ok(inventorySpy.seen().includes(inventoryStatement), 'the package inventory statement did not run');
+      assert.ok(!inventorySpy.seen().includes(coreInventory), 'Core read the package inventory');
+      assert.deepEqual(packageList, await new ResourceTools(own, singleGroupRecord, null).evaluate(discoveryCall));
+      const addedAttachment = id('f9');
+      const addedGuard = await store.connection();
+      try {await addedGuard.raw.run("insert into attachments(id,item_id,content_sha256,display_name,attachment_kind,created_at) values(?1,?2,?3,'new-source.pdf','pdf',?4)", [addedAttachment, itemLeftId, contentSha, at]);} finally {await addedGuard.close();}
+      try {
+        const current = await new ResourceTools(store, singleGroupRecord, null).evaluate(discoveryCall) as {sources: {attachmentId?: string; access: string}[]};
+        assert.ok(current.sources.some(source => source.attachmentId === addedAttachment && source.access === 'readOnly'));
+        assert.deepEqual(current, await new ResourceTools(own, singleGroupRecord, null).evaluate(discoveryCall));
+        const excludedGroup = {...singleGroup, parts: [{resource: {...paper.resource, attachmentId: PREPRINT}, label: 'Excluded', selected: false, access: 'readOnly' as const}]};
+        await prepareContext(store, models, {...groupPrepare, requestId: id('fa'), resources: [excludedGroup]});
+        const excludedGuard = await store.connection();
+        let excludedRecord;
+        try {excludedRecord = await readSubmission(excludedGuard.raw, singleGroupConversation, id('fa'));} finally {await excludedGuard.close();}
+        assert.ok(excludedRecord);
+        const excluded = await new ResourceTools(store, excludedRecord, null).evaluate(discoveryCall) as {sources: {attachmentId?: string}[]};
+        assert.ok(!excluded.sources.some(source => source.attachmentId === PREPRINT));
+        assert.deepEqual(excluded, await new ResourceTools(own, excludedRecord, null).evaluate(discoveryCall));
+      } finally {
+        const removeGuard = await store.connection();
+        try {await removeGuard.raw.run('delete from attachments where id=?1', [addedAttachment]);} finally {await removeGuard.close();}
+      }
+      for (const result of [
+        {kind: 'paperGroup', resourceId: id('a2'), members: []},
+        {kind: 'paperGroup', resourceId: itemLeftId, members: [{id: attachmentId, label: 'first'}, {id: attachmentId, label: 'duplicate'}]},
+        {kind: 'paperGroup', resourceId: itemLeftId, members: [{id: 1, label: 'invalid'}]},
+      ]) {
+        const malformed = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
+          {kind: 'paperGroup', inventory: 'inventory', inventoryCapability: 'sample.inventory'},
+        ]}], async () => result).providers;
+        assert.ok(malformed);
+        const refusedSpy = selects(store);
+        try {
+          await assert.rejects(new ResourceTools(store.withContextSourceProviders(malformed), singleGroupRecord, null).evaluate(discoveryCall),
+            cause => cause instanceof ContextError && cause.kind === 'Unavailable');
+          assert.ok(!refusedSpy.seen().includes(coreInventory), 'malformed inventory fell back to Core');
+          await assert.rejects(new ResourceTools(store.withContextSourceProviders(malformed), {...singleGroupRecord, conversation_id: id('e9')}, null).evaluate(discoveryCall),
+            cause => cause instanceof ContextError && cause.kind === 'ConversationUnavailable');
+        } finally {refusedSpy.restore();}
+      }
+      const foreign = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
+        {kind: 'paperGroup', inventory: 'inventory', inventoryCapability: 'sample.inventory'},
+      ]}], async () => ({kind: 'paperGroup', resourceId: itemLeftId, members: [{id: id('a3'), label: 'foreign.pdf'}]})).providers;
+      assert.ok(foreign);
+      const foreignResult = await new ResourceTools(store.withContextSourceProviders(foreign), singleGroupRecord, null).evaluate(discoveryCall) as {sources: {attachmentId?: string}[]};
+      assert.ok(!foreignResult.sources.some(source => source.attachmentId === id('a3')), 'foreign attachment became authorized');
+      let inventoryEntered!: () => void;
+      const inventoryArrived = new Promise<void>(resolve => {inventoryEntered = resolve;});
+      const cancelInventory = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
+        {kind: 'paperGroup', inventory: 'inventory', inventoryCapability: 'sample.inventory'},
+      ]}], async input => {assert.ok(input.signal); inventoryEntered(); await new Promise<void>((_resolve, reject) => input.signal!.addEventListener('abort', () => reject(input.signal!.reason), {once: true}));}).providers;
+      assert.ok(cancelInventory);
+      const inventoryAbort = new AbortController();
+      const canceledInventory = new ResourceTools(store.withContextSourceProviders(cancelInventory), singleGroupRecord, null).authorizeAndExecute(discoveryCall, inventoryAbort.signal);
+      await inventoryArrived;
+      inventoryAbort.abort();
+      await assert.rejects(canceledInventory, cause => typeof cause === 'object' && cause !== null && 'code' in cause && cause.code === 'Canceled');
+      const writingRecordGuard = await store.connection();
+      let writingGroupRecord;
+      try {writingGroupRecord = await readSubmission(writingRecordGuard.raw, writingGroupConversation, id('f4'));} finally {await writingRecordGuard.close();}
+      assert.ok(writingGroupRecord);
+      const writingInventory = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
+        {kind: 'manuscript', inventory: 'inventory', inventoryCapability: 'sample.inventory'},
+      ]}], async input => {
+        assert.deepEqual(input.question, {question: 'inventory', kind: 'manuscript', resourceId: DRAFT});
+        return {kind: 'manuscript', resourceId: DRAFT, members: ['chapters/main.tex', 'draft.sty', 'refs.bib'].map(path => ({id: path, label: path}))};
+      }).providers;
+      assert.ok(writingInventory);
+      const writingInventoryStore = store.withContextSourceProviders(writingInventory);
+      writingInventoryStore.writingResourceSource = () => writingFixture();
+      assert.deepEqual(await new ResourceTools(writingInventoryStore, writingGroupRecord, null).evaluate(discoveryCall),
+        await new ResourceTools(own, writingGroupRecord, null).evaluate(discoveryCall));
+      const invalidWritingInventory = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
+        {kind: 'manuscript', inventory: 'inventory', inventoryCapability: 'sample.inventory'},
+      ]}], async () => ({kind: 'manuscript', resourceId: DRAFT, members: [{id: '../outside.tex', label: '../outside.tex'}]})).providers;
+      assert.ok(invalidWritingInventory);
+      const invalidWritingStore = store.withContextSourceProviders(invalidWritingInventory);
+      invalidWritingStore.writingResourceSource = () => writingFixture();
+      await assert.rejects(new ResourceTools(invalidWritingStore, writingGroupRecord, null).evaluate(discoveryCall),
+        cause => cause instanceof ContextError && cause.kind === 'Unavailable');
       let unrelatedAsks = 0;
       const withoutLabel = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
         {kind: 'paper', operation: 'read', capability: 'sample.read'},
@@ -597,6 +687,21 @@ try {
       text: 'Review the source', userInput: [], resources: [{kind: 'paper', resourceId: itemLeftId, attachmentId, pageIndex: null}], retrieval: null, model: null, queue: null}, contextEpoch);
     assert.equal(coldReplay.status.type, 'committed');
     assert.equal(coldReplay.status.proof.replayed, true);
+    const coldGuard = await again.store.connection();
+    let coldGroup;
+    try {coldGroup = await readSubmission(coldGuard.raw, id('f1'), id('f3'));} finally {await coldGuard.close();}
+    assert.ok(coldGroup);
+    const coldCall = {name: 'research_list_sources', namespace: null, rawArgumentsJson: null, callId: id('fb'), arguments: {}};
+    await assert.rejects(new ResourceTools(again.store, coldGroup, null).evaluate(coldCall), cause => cause instanceof ContextError && cause.kind === 'SourceUnavailable');
+    const restoreGuard = await again.store.connection();
+    try {await restoreGuard.raw.run('update bibliographic_items set trashed_at=null where id=?1', [itemLeftId]);} finally {await restoreGuard.close();}
+    try {
+      assert.deepEqual(await new ResourceTools(again.store, coldGroup, null).evaluate(coldCall),
+        await new ResourceTools(again.store.withContextSourceProviders(undefined), coldGroup, null).evaluate(coldCall));
+    } finally {
+      const trashGuard = await again.store.connection();
+      try {await trashGuard.raw.run('update bibliographic_items set trashed_at=?1 where id=?2', [at, itemLeftId]);} finally {await trashGuard.close();}
+    }
     for (const query of QUERIES) assert.deepEqual(await searchResources(again.store, query), await searchResources(again.store.withContextSourceProviders(undefined), query), query);
   } finally {
     await again.close();

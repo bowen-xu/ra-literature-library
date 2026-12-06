@@ -19,6 +19,7 @@ export const LITERATURE_CATALOG_STATEMENTS: readonly StatementSpec[] = [
   // Current resource labels for the context recommendation.
   {id: 'catalog-context-label', path: 'data/catalog-context-label.v1.sql', access: 'read', parameters: [text], columns: [text]},
   {id: 'catalog-context-pdf-label', path: 'data/catalog-context-pdf-label.v1.sql', access: 'read', parameters: [text, nullableText], columns: [text]},
+  {id: 'catalog-context-pdf-inventory', path: 'data/catalog-context-pdf-inventory.v1.sql', access: 'read', parameters: [text], columns: [text, text]},
   // The Agent context resource search's candidates (`plugin-backend-context-source.mts`): the PDF
   // attachments of the items that are not in the trash whose title or attachment name contains a query.
   {id: 'catalog-context-search', path: 'data/catalog-context-search.v1.sql', access: 'read', parameters: [text], columns: [text, text, text, text]},
