@@ -29,7 +29,10 @@ import {authorize as authorizeStructured, attempt as attemptStructured, Cache as
 import type {PaperContextResources} from '../../../../ra-workbench/services/core/src/runtime-plugins/literature-context.mts';
 import {Error as ContextError} from '../../../../ra-workbench/services/core/src/agent/context-session/error.mts';
 import {ContextSourceProviders} from '../../../../ra-workbench/services/core/src/agent/context-session/source-providers.mts';
-import {saveConfiguration, saveConfigurationProven, readConfigurationEnvironment, readConfigurationSaveStatus} from '../../../../ra-workbench/services/core/src/agent/context-session/configuration.mts';
+import {saveConfiguration, saveConfigurationProven, readConfigurationEnvironment, readConfigurationSaveStatus, readIn as readConfigurationIn} from '../../../../ra-workbench/services/core/src/agent/context-session/configuration.mts';
+import {structuredResourceImportStartup} from '../../../../ra-workbench/services/core/src/structured-resources/commands.mts';
+import {LiteratureTraceService} from '../../../../ra-workbench/services/core/src/runtime-plugins/literature-trace/service.mts';
+import {RuntimePluginCatalog} from '../../../../ra-workbench/services/core/src/runtime-plugins/index.mts';
 import {ContextConfigurationFailure, ContextConfigurationIntent} from '../../../../ra-workbench/services/core/src/data-interface/sql-immediate/context-configuration.mts';
 import {SqlImmediateFailure} from '../../../../ra-workbench/services/core/src/data-interface/sql-immediate/types.mts';
 import {source as writingFixture} from '../../../../ra-workbench/services/core/tests/original/writing-resources/test-sources.mts';
@@ -555,7 +558,7 @@ try {
       const grantConversation = id('b10'), directNote = {kind: 'note' as const, resourceId: readingPage};
       const grantSetup = await store.connection();
       try {
-        for (const conversation of [grantConversation, id('b30'), id('b31'), id('b35')]) await grantSetup.raw.run("insert into agent_conversations(id,title) values(?1,'Note group grants fixture')", [conversation]);
+        for (const conversation of [grantConversation, id('b30'), id('b31'), id('b35'), id('b50'), id('b51'), id('b52'), id('b53'), id('b54'), id('b55')]) await grantSetup.raw.run("insert into agent_conversations(id,title) values(?1,'Note group grants fixture')", [conversation]);
       } finally {await grantSetup.close();}
       const grantState = {schemaVersion: 1, persistent: [{label: 'group', resource: singleGroup}, {label: 'note', resource: directNote}], temporary: []};
       const configurationSpy = selects(store);
@@ -599,6 +602,56 @@ try {
       configInventoryRelease();
       assert.equal((await pendingGrantSave).replayed, false);
       assert.deepEqual((await readConfigurationEnvironment(store, {operationId: id('b41'), conversationId: id('b35')})).configuration?.state, frozenGrant);
+      const startupService = new LiteratureTraceService(new RuntimePluginCatalog(null));
+      try {
+        const startupDraft = {catalog: null, presentations: [], contexts: [{conversationId: id('b50'), state: grantState}]};
+        const startupSpy = selects(store);
+        let startupResult;
+        try {startupResult = await structuredResourceImportStartup(store, startupService, startupDraft);} finally {startupSpy.restore();}
+        assert.equal(startupResult.importedContextCount, 1n);
+        assert.equal(startupSpy.seen().filter(sql => sql === inventoryStatement).length, 1);
+        assert.ok(!startupSpy.seen().includes(coreInventory));
+        const startupGuard = await store.connection();
+        try {assert.deepEqual((await readConfigurationIn(startupGuard.raw, id('b50')))?.state, grantState);} finally {await startupGuard.close();}
+        assert.equal((await structuredResourceImportStartup(store.withContextSourceProviders(failingNotes), startupService, startupDraft)).importedContextCount, 0n);
+        await assert.rejects(structuredResourceImportStartup(store.withContextSourceProviders(failingNotes), startupService, {...startupDraft, contexts: [{conversationId: id('b51'), state: grantState}]}));
+        const failedStartupGuard = await store.connection();
+        try {assert.equal(await readConfigurationIn(failedStartupGuard.raw, id('b51')), null);} finally {await failedStartupGuard.close();}
+        let staticQuestions = 0;
+        const staticProviders = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
+          {kind: 'paperGroup', inventory: 'inventory', inventoryCapability: 'sample.inventory'},
+        ]}], async input => {staticQuestions += 1; return providers.question('paperGroup', 'inventory', input.question!, input.signal);}).providers;
+        assert.ok(staticProviders);
+        const staticStartupStore = store.withContextSourceProviders(staticProviders);
+        staticStartupStore.paperReadingSource = () => ({} as NonNullable<ReturnType<AppStore['paperReadingSource']>>);
+        const staticStartupSpy = selects(staticStartupStore);
+        let staticStartupResult;
+        try {staticStartupResult = await structuredResourceImportStartup(staticStartupStore, startupService, {...startupDraft, contexts: [{conversationId: id('b52'), state: grantState}]});} finally {staticStartupSpy.restore();}
+        assert.equal(staticStartupResult.importedContextCount, 1n);
+        assert.equal(staticQuestions, 1);
+        assert.ok(!staticStartupSpy.seen().includes(coreInventory));
+        const mixedStartupSpy = selects(store);
+        let mixedStartupResult;
+        try {mixedStartupResult = await structuredResourceImportStartup(store, startupService, {...startupDraft, contexts: [{conversationId: id('b53'), state: {schemaVersion: 1, persistent: [], temporary: []}}, {conversationId: id('b54'), state: grantState}]});} finally {mixedStartupSpy.restore();}
+        assert.equal(mixedStartupResult.importedContextCount, 2n);
+        assert.equal(mixedStartupSpy.seen().filter(sql => sql === inventoryStatement).length, 1);
+        assert.ok(!mixedStartupSpy.seen().includes(coreInventory));
+        let startupEntered!: () => void, startupRelease!: () => void;
+        const startupArrived = new Promise<void>(resolve => {startupEntered = resolve;});
+        const startupGate = new Promise<void>(resolve => {startupRelease = resolve;});
+        const delayedStartup = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
+          {kind: 'paperGroup', inventory: 'inventory', inventoryCapability: 'sample.inventory'},
+        ]}], async input => {startupEntered(); await startupGate; return providers.question('paperGroup', 'inventory', input.question!, input.signal);}).providers;
+        assert.ok(delayedStartup);
+        const mutableStartupState = structuredClone(grantState);
+        const pendingStartup = structuredResourceImportStartup(store.withContextSourceProviders(delayedStartup), startupService, {...startupDraft, contexts: [{conversationId: id('b55'), state: mutableStartupState}]});
+        await startupArrived;
+        mutableStartupState.persistent[0]!.resource.resourceId = id('a2');
+        startupRelease();
+        assert.equal((await pendingStartup).importedContextCount, 1n);
+        const frozenStartupGuard = await store.connection();
+        try {assert.deepEqual((await readConfigurationIn(frozenStartupGuard.raw, id('b55')))?.state, grantState);} finally {await frozenStartupGuard.close();}
+      } finally {await startupService.shutdown();}
       const directRequest = {...groupPrepare, conversationId: grantConversation, requestId: id('b11'), resources: [singleGroup, directNote]};
       const directSpy = selects(store);
       let directPreview;
