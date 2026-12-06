@@ -18,6 +18,8 @@ import {ResourceTools} from '../../../../ra-workbench/services/core/src/agent/co
 import {Flow} from '../../../../ra-workbench/services/core/src/ai/structured-resource-validation/flow.mts';
 import {searchResources, prepareContext} from '../../../../ra-workbench/services/core/src/agent/context-session/index.mts';
 import {recommend} from '../../../../ra-workbench/services/core/src/agent/context-session/recommendation.mts';
+import {labelWithScope} from '../../../../ra-workbench/services/core/src/agent/context-session/resource-grants.mts';
+import {labelIdentity} from '../../../../ra-workbench/services/core/src/agent/context-session/label-questions.mts';
 import {Error as ContextError} from '../../../../ra-workbench/services/core/src/agent/context-session/error.mts';
 import {ContextSourceProviders} from '../../../../ra-workbench/services/core/src/agent/context-session/source-providers.mts';
 import {saveConfiguration, saveConfigurationProven, readConfigurationEnvironment, readConfigurationSaveStatus} from '../../../../ra-workbench/services/core/src/agent/context-session/configuration.mts';
@@ -248,9 +250,50 @@ try {
     assert.ok(grouped);
     const group = {kind: 'paperGroup', resourceId: itemLeftId, parts: [], newMemberAccess: 'readOnly', groupAccess: 'readOnly'};
     const groupSave = new ContextConfigurationIntent(id('ba'), conversation, environment.epoch, 2n,
-      {schemaVersion: 1, persistent: [{label: 'group', resource: group}], temporary: []});
+      {schemaVersion: 1, persistent: [{label: 'group', resource: group}, paper], temporary: []});
     assert.equal((await saveConfigurationProven(store.withContextSourceProviders(grouped), groupSave)).replayed, false);
     assert.equal(asks, 0);
+    const singleGroupConversation = id('f1');
+    const singleGroupGuard = await store.connection();
+    try {await singleGroupGuard.raw.run("insert into agent_conversations(id,title) values(?1,'Group context')", [singleGroupConversation]);} finally {await singleGroupGuard.close();}
+    const singleGroup = {kind: 'paperGroup' as const, resourceId: itemLeftId, parts: [], newMemberAccess: 'readOnly' as const, groupAccess: 'readOnly' as const};
+    const singleGroupState = {schemaVersion: 1, persistent: [{label: 'group', resource: singleGroup}], temporary: []};
+    const singleGroupSave = new ContextConfigurationIntent(id('f2'), singleGroupConversation, environment.epoch, 0n, singleGroupState);
+    observed.length = 0;
+    raw.get = async <T,>(sql: string, ...parameters: unknown[]) => {observed.push(sql); return originalGet<T>(sql, ...parameters);};
+    try {
+      assert.equal((await saveConfigurationProven(store, singleGroupSave)).replayed, false);
+      assert.equal((await saveConfigurationProven(store, singleGroupSave)).replayed, true);
+      assert.ok(!observed.some(sql => sql.includes('select title as label from bibliographic_items')), 'dynamic group configuration queried Core label SQL');
+    } finally {raw.get = rawGet;}
+    await assert.rejects(saveConfigurationProven(store.withContextSourceProviders(grouped), singleGroupSave), cause => cause instanceof ContextConfigurationFailure
+      && cause.original instanceof SqlImmediateFailure && cause.original.kind === 'Unavailable');
+    assert.deepEqual((await readConfigurationEnvironment(store, {operationId: id('f8'), conversationId: singleGroupConversation})).configuration?.state, singleGroupState);
+    const invalidGroup = {...singleGroup, parts: [{label: 'foreign', resource: {kind: 'note' as const, resourceId: NOTE}, selected: true, access: 'readOnly' as const}]};
+    const invalidGuard = await store.connection();
+    try {
+      for (const answers of [undefined, new Map([[labelIdentity(invalidGroup), new ContextError('Unavailable')]])]) {
+        await assert.rejects(labelWithScope(invalidGuard.raw, invalidGroup, null, answers), cause => cause instanceof ContextError && cause.kind === 'InvalidInput');
+      }
+    } finally {await invalidGuard.close();}
+    const beforeInvalid = asks;
+    await assert.rejects(saveConfiguration(store.withContextSourceProviders(grouped), {conversationId: singleGroupConversation, expectedRevision: 1n,
+      state: {schemaVersion: 1, persistent: [{label: 'group', resource: invalidGroup}], temporary: []}}),
+      cause => cause instanceof ContextError && cause.kind === 'InvalidInput');
+    assert.equal(asks, beforeInvalid, 'a group with overrides must keep the old route');
+    asks = 0;
+    const writingGroup = {kind: 'manuscript' as const, resourceId: DRAFT, parts: [], newMemberAccess: 'readOnly' as const, groupAccess: 'readOnly' as const};
+    const writingGroupConversation = id('f5');
+    const writingGroupGuard = await store.connection();
+    try {await writingGroupGuard.raw.run("insert into agent_conversations(id,title) values(?1,'Writing group')", [writingGroupConversation]);} finally {await writingGroupGuard.close();}
+    observed.length = 0;
+    raw.get = async <T,>(sql: string, ...parameters: unknown[]) => {observed.push(sql); return originalGet<T>(sql, ...parameters);};
+    try {
+      const result = await saveConfiguration(store, {conversationId: writingGroupConversation, expectedRevision: 0n,
+        state: {schemaVersion: 1, persistent: [{label: 'group', resource: writingGroup}], temporary: []}});
+      assert.equal(result.revision, 1n);
+      assert.ok(!observed.some(sql => sql.includes('select title as label from manuscripts')), 'dynamic writing group queried Core label SQL');
+    } finally {raw.get = rawGet;}
     const writingGuard = await store.connection();
     try {await writingGuard.raw.run("insert into agent_conversations(id,title) values(?1,'Writing context')", [WRITING_CONVERSATION]);} finally {await writingGuard.close();}
     const writingIntent = new ContextConfigurationIntent(id('bd'), WRITING_CONVERSATION, environment.epoch, 0n,
@@ -265,6 +308,22 @@ try {
     const generalGuard = await store.connection();
     try {await generalGuard.raw.run("insert into agent_conversations(id,title) values(?1,'General context')", [generalConversation]);} finally {await generalGuard.close();}
     const models = {prepare: async () => ({identity: () => ({providerId: 'synthetic', modelId: 'fixture', revision: null}), reasoningEffort: () => null, serviceTier: () => null})} as unknown as AgentModelResolver;
+    const groupPrepare = {conversationId: singleGroupConversation, requestId: id('f3'), text: 'Review the group', userInput: [], resources: [singleGroup], retrieval: null, model: null, queue: null};
+    observed.length = 0;
+    raw.get = async <T,>(sql: string, ...parameters: unknown[]) => {observed.push(sql); return originalGet<T>(sql, ...parameters);};
+    try {
+      const managed = await prepareContextSubmission(store, models, groupPrepare, environment.epoch);
+      assert.equal(managed.status.type, 'committed');
+      if (managed.status.type !== 'committed') assert.fail('group submission was not committed');
+      assert.equal(JSON.parse(managed.status.result.input.context[0]!.text).label, 'Left Paper');
+      const unmanaged = await prepareContext(store, models, {...groupPrepare, conversationId: writingGroupConversation, requestId: id('f4'), resources: [writingGroup]});
+      assert.equal(JSON.parse(unmanaged.input.context[0]!.text).label, 'Zephyr Draft');
+      assert.ok(!observed.some(sql => sql.includes('select title as label from bibliographic_items') || sql.includes('select title as label from manuscripts')),
+        'dynamic group preparation queried Core label SQL');
+      const fallback = await prepareContext(own, models, {...groupPrepare, requestId: id('f6')});
+      assert.deepEqual(fallback.input.context, managed.status.result.input.context);
+      assert.ok(observed.some(sql => sql.includes('select title as label from bibliographic_items')), 'group without provider did not use Core label SQL');
+    } finally {raw.get = rawGet;}
     const prepareRequest = {conversationId: generalConversation, requestId: generalOperation, text: 'Review the source', userInput: [], resources: [paper.resource], retrieval: null, model: null, queue: null};
     observed.length = 0;
     raw.get = async <T,>(sql: string, ...parameters: unknown[]) => {observed.push(sql); return originalGet<T>(sql, ...parameters);};
@@ -285,7 +344,7 @@ try {
       const afterLegacyFailure = await store.connection();
       try {assert.equal(Number((await afterLegacyFailure.raw.get('select revision from agent_context_configurations where conversation_id=?1', [id('e1')]))?.revision), 1);}
       finally {await afterLegacyFailure.close();}
-      const legacyGrouped = {schemaVersion: 1, persistent: [{label: 'group', resource: group}], temporary: []};
+      const legacyGrouped = {schemaVersion: 1, persistent: [{label: 'group', resource: group}, paper], temporary: []};
       assert.equal((await saveConfiguration(store.withContextSourceProviders(grouped), {conversationId: id('e3'), expectedRevision: 0n, state: legacyGrouped})).revision, 1n);
       assert.equal(asks, 0);
       let legacyEntered!: () => void, legacyRelease!: () => void;
@@ -301,6 +360,7 @@ try {
       changingLegacy.persistent[0]!.resource.resourceId = id('a2');
       legacyRelease();
       assert.deepEqual((await pendingLegacy).state, legacyState);
+      observed.length = 0;
       const first = await prepareContextSubmission(store, models, prepareRequest, environment.epoch);
       assert.equal(first.status.type, 'committed');
       assert.equal(first.status.proof.replayed, false);
@@ -335,7 +395,7 @@ try {
       assert.equal(frozen.status.type, 'committed');
       const anchor = JSON.parse(frozen.status.result.input.context[0]!.anchor!);
       assert.equal(anchor.resource.resourceId, itemLeftId);
-      const groupRequest = {...prepareRequest, requestId: id('c4'), resources: [{...group, kind: 'paperGroup' as const, newMemberAccess: 'readOnly' as const, groupAccess: 'readOnly' as const}]};
+      const groupRequest = {...prepareRequest, requestId: id('c4'), resources: [{...group, kind: 'paperGroup' as const, newMemberAccess: 'readOnly' as const, groupAccess: 'readOnly' as const}, paper.resource]};
       const groupedPreparation = await prepareContextSubmission(store.withContextSourceProviders(grouped), models, groupRequest, environment.epoch);
       assert.equal(groupedPreparation.status.type, 'committed');
       assert.equal(asks, 0);
