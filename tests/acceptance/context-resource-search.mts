@@ -14,7 +14,7 @@ import type {AgentModelResolver} from '../../../../ra-workbench/services/core/sr
 import {prepare as prepareContextSubmission, Error as ContextPrepareError} from '../../../../ra-workbench/services/core/src/agent/context-session/prepare-status.mts';
 import {applyChecked} from '../../../../ra-workbench/services/core/src/agent/repository/input-queue.mts';
 import {Flow} from '../../../../ra-workbench/services/core/src/ai/structured-resource-validation/flow.mts';
-import {searchResources} from '../../../../ra-workbench/services/core/src/agent/context-session/index.mts';
+import {searchResources, prepareContext} from '../../../../ra-workbench/services/core/src/agent/context-session/index.mts';
 import {recommend} from '../../../../ra-workbench/services/core/src/agent/context-session/recommendation.mts';
 import {Error as ContextError} from '../../../../ra-workbench/services/core/src/agent/context-session/error.mts';
 import {ContextSourceProviders} from '../../../../ra-workbench/services/core/src/agent/context-session/source-providers.mts';
@@ -348,6 +348,43 @@ try {
         assert.equal(Number((await writingCheck.raw.get('select count(*) as n from data_sql_operation_receipts where operation_id=?1', [failedWriting.requestId]))?.n), 0);
         assert.equal(Number((await writingCheck.raw.get('select count(*) as n from agent_submissions where request_id=?1', [failedWriting.requestId]))?.n), 0);
       } finally {await writingCheck.close();}
+      observed.length = 0;
+      const unprovenPaper = {...prepareRequest, requestId: id('ce')};
+      const unprovenWriting = {...prepareRequest, requestId: id('cf'), resources: [manuscript.resource]};
+      assert.equal((await prepareContext(store, models, unprovenPaper)).requestId, unprovenPaper.requestId);
+      assert.equal((await prepareContext(store, models, unprovenWriting)).requestId, unprovenWriting.requestId);
+      assert.ok(!observed.some(sql => sql.includes('a.display_name as label') || sql.includes('f.relative_path as label')), 'unmanaged preparation queried Core label SQL');
+      const unprovenFailure = {...prepareRequest, requestId: id('d0')};
+      await assert.rejects(prepareContext(failingStore, models, unprovenFailure), cause => cause instanceof ContextError && cause.kind === 'Unavailable');
+      const missingConversation = {...unprovenFailure, requestId: id('d1'), conversationId: id('d2')};
+      await assert.rejects(prepareContext(failingStore, models, missingConversation), cause => cause instanceof ContextError && cause.kind === 'ConversationUnavailable');
+      const unprovenGroup = {...groupRequest, requestId: id('d3')};
+      assert.equal((await prepareContext(store.withContextSourceProviders(grouped), models, unprovenGroup)).requestId, unprovenGroup.requestId);
+      assert.equal(asks, 0);
+      let reached!: () => void, continuePreparation!: () => void;
+      const reachedGate = new Promise<void>(resolve => {reached = resolve;});
+      const preparationGate = new Promise<void>(resolve => {continuePreparation = resolve;});
+      const delayedUnproven = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'f'.repeat(64), contextSources: [
+        {kind: 'paper', label: 'label', labelCapability: 'sample.label'},
+      ]}], async input => {reached(); await preparationGate; return {resource: (input.question as {resource: unknown}).resource, label: 'frozen'};}).providers;
+      assert.ok(delayedUnproven);
+      const unprovenChanging = {...prepareRequest, requestId: id('d4'), resources: [structuredClone(paper.resource)]};
+      const unprovenPending = prepareContext(store.withContextSourceProviders(delayedUnproven), models, unprovenChanging);
+      await reachedGate;
+      unprovenChanging.resources[0]!.resourceId = id('a2');
+      continuePreparation();
+      const unprovenFrozen = await unprovenPending;
+      assert.equal(JSON.parse(unprovenFrozen.input.context[0]!.anchor!).resource.resourceId, itemLeftId);
+      const queueConversation = id('d5'), unprovenQueueInput = id('d6');
+      const queueGuard = await store.connection();
+      try {await queueGuard.raw.run("insert into agent_conversations(id,title) values(?1,'Unmanaged queue')", [queueConversation]);} finally {await queueGuard.close();}
+      await store.sharedAgentConnection().withGuard(guard => applyChecked(guard.raw, queueConversation, id('d7'), 0n,
+        {kind: 'add', input: {id: unprovenQueueInput, text: prepareRequest.text, userInput: [], origin: null}}, async () => {}));
+      const unprovenQueue = {...prepareRequest, conversationId: queueConversation, requestId: id('d8'), queue: {inputId: unprovenQueueInput, expectedRevision: 1n}};
+      assert.equal((await prepareContext(store, models, unprovenQueue)).queue?.expectedRevision, 2n);
+      const unprovenCheck = await store.connection();
+      try {assert.equal(Number((await unprovenCheck.raw.get('select count(*) as n from agent_submissions where request_id=?1', [unprovenFailure.requestId]))?.n), 0);}
+      finally {await unprovenCheck.close();}
     } finally {raw.get = rawGet;}
     // A change in the library is the next search's: the first item goes to the trash.
     const guard = await store.connection();
