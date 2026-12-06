@@ -16,6 +16,9 @@ const real: FieldSpec = {dataType: 'real', nullable: false};
 
 export const LITERATURE_CATALOG_STATEMENTS: readonly StatementSpec[] = [
   // Catalog Read (Core read views v2 + literature tables v1)
+  // The Agent context resource search's candidates (`plugin-backend-context-source.mts`): the PDF
+  // attachments of the items that are not in the trash whose title or attachment name contains a query.
+  {id: 'catalog-context-search', path: 'data/catalog-context-search.v1.sql', access: 'read', parameters: [text], columns: [text, text, text, text]},
   {id: 'catalog-list-active-ids', path: 'data/catalog-list-active-ids.v1.sql', access: 'read', parameters: [], columns: [text]},
   {id: 'catalog-search-fts-ids', path: 'data/catalog-search-fts-ids.v1.sql', access: 'read', parameters: [text], columns: [text]},
   {id: 'catalog-search-year-ids', path: 'data/catalog-search-year-ids.v1.sql', access: 'read', parameters: [integer], columns: [text]},

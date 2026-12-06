@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import path from 'node:path';
+import {test} from 'node:test';
+import {fileURLToPath} from 'node:url';
+import {BackendFailure, type DataValue, type JsonValue, type OperationContext} from '../../.dependencies/sdk/web/workbench-backend-sdk/lib/plugin-backend.js';
+import {createLiteratureContextSourceHandlers} from './plugin-backend-context-source.mts';
+import {LITERATURE_AGENT} from './submission-kind.mts';
+import {LITERATURE_BACKEND_OPERATIONS, LITERATURE_CATALOG_READ_CAPABILITY, LITERATURE_STATEMENTS} from './plugin-data-declaration.mts';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const text = (value: string): DataValue => ({kind: 'text', value});
+const ITEM = '10000000-0000-4000-8000-000000000e01', ATTACHMENT = '10000000-0000-4000-8000-000000000e02', SECOND = '10000000-0000-4000-8000-000000000e03';
+const REQUEST: JsonValue = {question: 'search', kind: 'paper', query: 'Zephyr'};
+const row = (item: string, attachment: string, title: string, name: string): readonly DataValue[] => [text(item), text(attachment), text(title), text(name)];
+
+/** One search over the rows the test supplies; nothing else may be asked of Core. */
+function search(request: JsonValue, rows: readonly (readonly DataValue[])[] = []) {
+  const asked: string[] = [];
+  const context: OperationContext = {
+    operation: 'search_context_papers', access: 'read', payload: {request},
+    async read(statement, args = []) {
+      asked.push(`${statement} ${JSON.stringify(args)}`);
+      return statement === 'catalog-context-search' ? [...rows] : [];
+    },
+    async write() {throw new Error('a read operation writes nothing');},
+    async notifyDelete() {throw new Error('a read operation deletes nothing');},
+    async callParticipant() {throw new Error('the search asks no participant');},
+  };
+  return {asked, read: () => createLiteratureContextSourceHandlers().search_context_papers!(context)};
+}
+/** The read ends with the failure the package declares for it. */
+async function refused(read: Promise<unknown>, code: string): Promise<void> {
+  await assert.rejects(read, (cause: unknown) => cause instanceof BackendFailure && cause.code === code);
+}
+
+test('the search is declared as the paper kind\'s question: one read operation over one statement, the search the Workbench ran over the same tables', () => {
+  assert.deepEqual(LITERATURE_AGENT.contextSources, [{kind: 'paper', search: 'search_context_papers'}]);
+  assert.deepEqual(LITERATURE_BACKEND_OPERATIONS.filter(operation => operation.name === 'search_context_papers'),
+    [{name: 'search_context_papers', capability: LITERATURE_CATALOG_READ_CAPABILITY, access: 'read'}]);
+  const column = {dataType: 'text', nullable: false};
+  assert.deepEqual(LITERATURE_STATEMENTS.filter(statement => statement.id === 'catalog-context-search'),
+    [{id: 'catalog-context-search', path: 'data/catalog-context-search.v1.sql', access: 'read', parameters: [column], columns: [column, column, column, column]}]);
+  assert.equal(readFileSync(path.join(root, 'backend/data/catalog-context-search.v1.sql'), 'utf8'),
+    'select i.id, a.id, i.title, a.display_name\n  from bibliographic_items i join attachments a on a.item_id = i.id\n' +
+    " where i.trashed_at is null and a.attachment_kind = 'pdf'\n" +
+    "   and instr(lower(i.title||' '||a.display_name), lower(?1)) > 0\n" +
+    ' order by i.updated_at desc, a.id\n limit 60\n');
+});
+
+test('the search answers with each PDF attachment as the context names it, in the statement\'s order, with the label the search always gave', async () => {
+  const {read, asked} = search(REQUEST, [row(ITEM, ATTACHMENT, 'Zephyr over the ridge', 'ridge.pdf'), row(ITEM, SECOND, 'Zephyr over the ridge', 'ridge-2.pdf')]);
+  assert.deepEqual(await read(), {candidates: [
+    {resource: {kind: 'paper', resourceId: ITEM, attachmentId: ATTACHMENT, pageIndex: null}, label: 'Zephyr over the ridge · ridge.pdf'},
+    {resource: {kind: 'paper', resourceId: ITEM, attachmentId: SECOND, pageIndex: null}, label: 'Zephyr over the ridge · ridge-2.pdf'},
+  ]});
+  // The query is the statement's one bound parameter, and nothing else is read.
+  assert.deepEqual(asked, ['catalog-context-search [{"kind":"text","value":"Zephyr"}]']);
+  // No match: no candidate.
+  assert.deepEqual(await search(REQUEST).read(), {candidates: []});
+});
+
+test('the search refuses another question or kind, a query it cannot read, and one over the bound, before it reads; a row it cannot read is its storage failure', async () => {
+  // Another question, or a question about another kind: not this package's to answer.
+  const others: readonly JsonValue[] = [{question: 'search', kind: 'manuscriptFile', query: 'x'}, {question: 'search', query: 'x'}, {question: 'list'}];
+  for (const request of others) {
+    const {read, asked} = search(request);
+    await refused(read(), 'unavailable');
+    assert.deepEqual(asked, []);
+  }
+  // A query that is not text, or over the bound Core keeps before it asks.
+  const unreadable: readonly JsonValue[] = [{question: 'search', kind: 'paper', query: 7}, {question: 'search', kind: 'paper'}, {question: 'search', kind: 'paper', query: 'x'.repeat(513)}];
+  for (const request of unreadable) {
+    const {read, asked} = search(request);
+    await refused(read(), 'invalid_input');
+    assert.deepEqual(asked, []);
+  }
+  await refused(search(REQUEST, [[text(ITEM)]]).read(), 'storage_error');
+});

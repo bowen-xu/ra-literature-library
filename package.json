@@ -42,6 +42,7 @@
     "check": "pnpm typecheck && pnpm test && pnpm typecheck:backend && pnpm test:backend",
     "test:backend": "node --experimental-strip-types --test backend/src/*.test.mts host/src/*.test.mts",
     "test:acceptance:backend": "node --experimental-transform-types tests/acceptance/backend-operations.mts",
+    "test:acceptance:context-search": "node --experimental-transform-types tests/acceptance/context-resource-search.mts",
     "test:acceptance:session-start": "node --experimental-transform-types tests/acceptance/session-start.mts",
     "test:acceptance:reading-recovery": "node --experimental-transform-types tests/acceptance/reading-session-recovery.mts",
     "test:acceptance:reading-images": "node --experimental-transform-types tests/acceptance/reading-images.mts",

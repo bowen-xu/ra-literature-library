@@ -7,6 +7,12 @@ export const READING_INSTRUCTIONS = "You are a research paper reading assistant.
  * session of the kind is within its scope when the package's `check_reading_scope`
  * operation says so: Core asks before it restores a submission of the kind. A submission
  * of the kind is prepared by the package's `prepare_reading_submission` operation, in a
- * transaction of its own, and found prepared by its `lookup_reading_submission`. */
-export const LITERATURE_AGENT = {submissionKinds: [{kind: "paper", instructions: READING_INSTRUCTIONS, check: "check_reading_scope",
-  prepare: "prepare_reading_submission", lookup: "lookup_reading_submission"}]} as const;
+ * transaction of its own, and found prepared by its `lookup_reading_submission`.
+ * The context source is the context resource search (plan 6.5, second slice): its
+ * candidates over the library are answered by `search_context_papers`, in place of
+ * Core reading the item and attachment tables. */
+export const LITERATURE_AGENT = {
+  contextSources: [{kind: "paper", search: "search_context_papers"}],
+  submissionKinds: [{kind: "paper", instructions: READING_INSTRUCTIONS, check: "check_reading_scope",
+    prepare: "prepare_reading_submission", lookup: "lookup_reading_submission"}],
+} as const;
