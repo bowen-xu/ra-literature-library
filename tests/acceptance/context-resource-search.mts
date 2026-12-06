@@ -563,8 +563,17 @@ try {
       const structuredSpy = selects(store);
       store.doclingPreparation = () => undefined;
       try {await new ResourceTools(store, singleGroupRecord, null).prepareContent({...pdfCall, arguments: {...pdfCall.arguments, view: 'structured'}});} finally {structuredSpy.restore(); store.doclingPreparation = originalDocling;}
-      assert.ok(!structuredSpy.seen().includes(inventoryStatement));
-      assert.ok(structuredSpy.seen().includes(coreInventory));
+      assert.equal(structuredSpy.seen().filter(sql => sql === inventoryStatement).length, 3);
+      assert.ok(!structuredSpy.seen().includes(coreInventory));
+      const staticSpy = selects(store);
+      const originalReadingSource = store.requirePaperReadingSource;
+      store.requirePaperReadingSource = () => {throw new Error('synthetic missing static source');};
+      try {
+        await assert.rejects(new ResourceTools(store, singleGroupRecord, null).evaluate({...pdfCall, arguments: {...pdfCall.arguments, view: 'structured'}}),
+          cause => cause instanceof ContextError && cause.kind === 'SourceUnavailable');
+      } finally {staticSpy.restore(); store.requirePaperReadingSource = originalReadingSource;}
+      assert.equal(staticSpy.seen().filter(sql => sql === inventoryStatement).length, 1);
+      assert.ok(!staticSpy.seen().includes(coreInventory));
       let structuredAsks = 0;
       const structuredProviders = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
         {kind: 'paperGroup', inventory: 'inventory', inventoryCapability: 'sample.inventory'},
