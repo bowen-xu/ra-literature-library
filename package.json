@@ -34,6 +34,7 @@
   },
   "scripts": {
     "sdk:install": "node scripts/install-sdk.mjs",
+    "preview-host:link": "node scripts/link-preview-host.mjs",
     "build": "node scripts/build-literature-library-plugin.mjs",
     "dev": "pnpm --dir preview dev",
     "build:frontend": "tsc -p tsconfig.json && vite build",

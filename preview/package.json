@@ -6,6 +6,7 @@
     "@research-assistant/core": "0.1.0",
     "@research-assistant/data": "0.1.0",
     "@research-assistant/workbench-sdk": "0.1.0",
+    "@research-assistant/workbench-preview": "link:.dependencies/workbench-preview",
     "react": "19.2.8",
     "react-dom": "19.2.8"
   },
