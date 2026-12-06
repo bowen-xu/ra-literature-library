@@ -15,6 +15,7 @@ import {prepare as prepareContextSubmission, Error as ContextPrepareError} from 
 import {applyChecked} from '../../../../ra-workbench/services/core/src/agent/repository/input-queue.mts';
 import {insertIn as insertSubmission, read as readSubmission} from '../../../../ra-workbench/services/core/src/agent/repository/submissions.mts';
 import {agentDecideTextPatch as decideUser, decide as decideNote} from '../../../../ra-workbench/services/core/src/agent/text-tools/decisions.mts';
+import {agentResolveNoteTextPatch as resolveNote} from '../../../../ra-workbench/services/core/src/agent/text-tools/note-review/index.mts';
 import {ResourceTools} from '../../../../ra-workbench/services/core/src/agent/context-session/resource-tools.mts';
 import {Flow} from '../../../../ra-workbench/services/core/src/ai/structured-resource-validation/flow.mts';
 import {searchResources, prepareContext} from '../../../../ra-workbench/services/core/src/agent/context-session/index.mts';
@@ -670,6 +671,59 @@ try {
       const rejectedDecision = await decideUser(store.withContextSourceProviders(failingNotes), {conversationId: rejectConversation, proposalId: rejectProposal[0].changeId, generation: rejectProposal[0].generation, requestId: id('b0a'), action: 'reject'});
       assert.equal(rejectedDecision.action, 'reject');
       assert.equal(failedNoteQuestions, questionsBeforeReject);
+      const reviewConversation = id('b0b'), reviewSubmission = id('b0c'), reviewNext = id('b0d');
+      const reviewGuard = await store.connection();
+      let reviewRecord;
+      try {
+        await reviewGuard.raw.run("insert into agent_conversations(id,title) values(?1,'Inventory review fixture')", [reviewConversation]);
+        reviewRecord = await insertSubmission(reviewGuard.raw, reviewConversation, reviewSubmission, writableRecord.input);
+      } finally {await reviewGuard.close();}
+      const reviewBackend = new NoteBackend(store, reviewRecord);
+      const reviewBefore = await reviewBackend.read(notePath, false, false);
+      const reviewStartIndex = reviewBefore.text.indexOf('Inventory note fixture');
+      assert.ok(reviewStartIndex >= 0);
+      const reviewStart = BigInt(Buffer.byteLength(reviewBefore.text.slice(0, reviewStartIndex)));
+      const reviewProposal = await reviewBackend.commit('review-inventory-patch', [{path: notePath, destination: null, before: reviewBefore, after: reviewBefore.text.replace('Inventory note fixture', 'Inventory note reviewed'), edits: [{start: reviewStart, end: reviewStart + BigInt(Buffer.byteLength('Inventory note fixture')), replacement: 'Inventory note reviewed'}]}]);
+      assert.ok(reviewProposal[0]?.changeId && reviewProposal[0].generation !== null);
+      const reviewRequest = {conversationId: reviewConversation, proposalId: reviewProposal[0].changeId, generation: reviewProposal[0].generation, requestId: id('b0e'), pageId: readingPage, action: 'keep', chunkId: null, document: null, historyRequestId: null, direction: null, expectedRevision: null};
+      let reviewAsks = 0;
+      const changingReview = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
+        {kind: 'paperGroup', inventory: 'inventory', inventoryCapability: 'sample.inventory'},
+      ]}], async input => {
+        reviewAsks += 1;
+        if (reviewAsks === 1) {
+          const guard = await store.connection();
+          try {await insertSubmission(guard.raw, reviewConversation, reviewNext, writableRecord.input);} finally {await guard.close();}
+        }
+        return providers.question('paperGroup', 'inventory', input.question!, input.signal);
+      }).providers;
+      assert.ok(changingReview);
+      await assert.rejects(resolveNote(store.withContextSourceProviders(changingReview), reviewRequest), /authorization changed/);
+      const failedBeforeReview = failedNoteQuestions;
+      await assert.rejects(resolveNote(store.withContextSourceProviders(failingNotes), reviewRequest));
+      assert.equal(failedNoteQuestions - failedBeforeReview, 2);
+      const reviewFailureGuard = await store.connection();
+      try {
+        assert.equal(Number((await reviewFailureGuard.raw.get('select count(*) as n from agent_note_review_receipts where request_id=?1', [reviewRequest.requestId]))?.n), 0);
+        assert.equal(BigInt((await reviewFailureGuard.raw.get('select generation from agent_note_patch_candidates where conversation_id=?1 and proposal_id=?2', [reviewConversation, reviewRequest.proposalId]))!.generation as bigint), reviewRequest.generation);
+      } finally {await reviewFailureGuard.close();}
+      const reviewSpy = selects(store);
+      let reviewed;
+      try {reviewed = await resolveNote(store, reviewRequest);} finally {reviewSpy.restore();}
+      assert.equal(reviewed.action, 'keep');
+      assert.equal(reviewed.review?.state, 'accept');
+      assert.equal(reviewSpy.seen().filter(sql => sql === inventoryStatement).length, 2);
+      assert.ok(!reviewSpy.seen().includes(coreInventory));
+      const questionsBeforeReviewReplay = failedNoteQuestions;
+      assert.deepEqual(await resolveNote(store.withContextSourceProviders(failingNotes), reviewRequest), reviewed);
+      assert.equal(failedNoteQuestions, questionsBeforeReviewReplay);
+      const restoreReview = {...reviewRequest, generation: reviewed.generation, requestId: id('b0f'), action: 'restore', historyRequestId: reviewRequest.requestId, direction: 'undo'};
+      const restoreReviewSpy = selects(store);
+      let restoredReview;
+      try {restoredReview = await resolveNote(store, restoreReview);} finally {restoreReviewSpy.restore();}
+      assert.equal(restoredReview.review?.state, 'pending');
+      assert.equal(restoreReviewSpy.seen().filter(sql => sql === inventoryStatement).length, 2);
+      assert.ok(!restoreReviewSpy.seen().includes(coreInventory));
       const pdfSource = (packageList as {sources: {sourceId: string; attachmentId?: string}[]}).sources.find(source => source.attachmentId === attachmentId);
       assert.ok(pdfSource);
       const pdfCall = {name: 'research_read_source', namespace: null, rawArgumentsJson: null, callId: id('fe'), arguments: {sourceId: pdfSource.sourceId}};
