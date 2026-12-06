@@ -23,6 +23,8 @@ import {searchResources, prepareContext} from '../../../../ra-workbench/services
 import {recommend} from '../../../../ra-workbench/services/core/src/agent/context-session/recommendation.mts';
 import {labelWithScope, grants} from '../../../../ra-workbench/services/core/src/agent/context-session/resource-grants.mts';
 import {StructuredBackend} from '../../../../ra-workbench/services/core/src/agent/text-tools/structured.mts';
+import type {NoteTraceBinding} from '../../../../ra-workbench/services/core/src/runtime-plugins/literature-trace/binding.mts';
+import {TEMPLATE_CATALOG_ID} from '../../../../ra-workbench/services/core/src/agent/context-session/structured.mts';
 import * as structuredResources from '../../../../ra-workbench/services/core/src/structured-resources/index.mts';
 import * as hbsSources from '../../../../ra-workbench/services/core/tests/original/hbs-storage/test-sources.mts';
 import {NoteBackend} from '../../../../ra-workbench/services/core/src/agent/text-tools/note.mts';
@@ -703,6 +705,59 @@ try {
         assert.ok(saved && JSON.stringify(saved.state).includes(recoveryOutcome.resource.id));
       } finally {await afterRecovery.close();}
       assert.ok(await new StructuredBackend(store.withContextSourceProviders(failingNotes), recoveryRecord).query(recoveryRequest));
+      const publicationFixture = async (tag: string) => {
+        const conversation = id(tag), setup = await store.connection();
+        try {await setup.raw.run("insert into agent_conversations(id,title) values(?1,'Structured publication')", [conversation]);} finally {await setup.close();}
+        await saveConfiguration(store, {conversationId: conversation, expectedRevision: 0n, state: grantState});
+        const guard = await store.connection();
+        try {
+          const context = await grants(guard.raw, [{kind: 'templateCatalog', resourceId: TEMPLATE_CATALOG_ID, access: 'readWrite'}], null);
+          await guard.raw.exec('BEGIN');
+          try {
+            const record = await insertSubmission(guard.raw, conversation, id(tag + 'a'), {remoteCompactionV2: null, text: 'Create template', userInput: [], skillInstructions: [], model: {providerId: 'fixture', modelId: 'fixture', revision: null}, reasoningEffort: null, serviceTier: null, context, instructions: [], instructionConfigs: [], skills: []});
+            await guard.raw.exec('COMMIT'); return record;
+          } catch (cause) {await guard.raw.exec('ROLLBACK'); throw cause;}
+        } finally {await guard.close();}
+      };
+      let nativeWrites = 0;
+      const nativeBinding = {packageKey: 'a'.repeat(64), service: {writeTextResource: async (_store: AppStore, draft: Parameters<typeof hbsSources.write>[1]) => {
+        nativeWrites += 1; const guard = await store.connection(); try {return await hbsSources.write(guard.raw, draft);} finally {await guard.close();}
+      }}} as unknown as NoteTraceBinding;
+      const createChange = [{path: 'source://agents/skills/edit-structured-resources/assets/reading', destination: null, before: null, after: '{"kind":"reading_template_v1","schemaVersion":1,"name":"Native publication","fields":[]}', edits: []}];
+      const publicationRecord = await publicationFixture('b60'), publicationSpy = selects(store);
+      let published;
+      try {published = await new StructuredBackend(store, publicationRecord).commitNative('inventory-native-publication', createChange, nativeBinding);} finally {publicationSpy.restore();}
+      assert.equal(published[0]?.status, 'applied');
+      assert.equal(publicationSpy.seen().filter(sql => sql === inventoryStatement).length, 1);
+      assert.ok(!publicationSpy.seen().includes(coreInventory));
+      assert.deepEqual(await new StructuredBackend(store.withContextSourceProviders(failingNotes), publicationRecord).commitNative('inventory-native-publication', createChange, nativeBinding), published);
+      assert.equal(nativeWrites, 1);
+      const failedPublicationRecord = await publicationFixture('b61');
+      const failedPublication = await new StructuredBackend(store.withContextSourceProviders(failingNotes), failedPublicationRecord).commitNative('inventory-native-failed', createChange, nativeBinding);
+      assert.equal(failedPublication[0]?.status, 'unknown');
+      assert.equal(JSON.parse(failedPublication[0]!.message!).phase, 'structured-scope');
+      assert.equal(nativeWrites, 2);
+      assert.ok(await new StructuredBackend(store, failedPublicationRecord).query('inventory-native-failed'));
+      assert.equal(nativeWrites, 2);
+      const racingPublicationRecord = await publicationFixture('b62');
+      let publicationEntered!: () => void, publicationRelease!: () => void;
+      const publicationArrived = new Promise<void>(resolve => {publicationEntered = resolve;});
+      const publicationGate = new Promise<void>(resolve => {publicationRelease = resolve;});
+      const delayedPublication = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
+        {kind: 'paperGroup', inventory: 'inventory', inventoryCapability: 'sample.inventory'},
+      ]}], async input => {publicationEntered(); await publicationGate; return providers.question('paperGroup', 'inventory', input.question!, input.signal);}).providers;
+      assert.ok(delayedPublication);
+      const pendingPublication = new StructuredBackend(store.withContextSourceProviders(delayedPublication), racingPublicationRecord).commitNative('inventory-native-race', createChange, nativeBinding);
+      await publicationArrived;
+      const changedPublication = await store.connection();
+      try {await changedPublication.raw.run('update agent_context_configurations set revision=revision+1 where conversation_id=?1', [racingPublicationRecord.conversation_id]);} finally {await changedPublication.close();}
+      publicationRelease();
+      const racedPublication = await pendingPublication;
+      assert.equal(racedPublication[0]?.status, 'unknown');
+      assert.equal(JSON.parse(racedPublication[0]!.message!).phase, 'structured-scope');
+      assert.equal(nativeWrites, 3);
+      assert.ok(await new StructuredBackend(store, racingPublicationRecord).query('inventory-native-race'));
+      assert.equal(nativeWrites, 3);
       const directRequest = {...groupPrepare, conversationId: grantConversation, requestId: id('b11'), resources: [singleGroup, directNote]};
       const directSpy = selects(store);
       let directPreview;
