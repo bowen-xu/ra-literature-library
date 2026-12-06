@@ -20,6 +20,7 @@ import {searchResources, prepareContext} from '../../../../ra-workbench/services
 import {recommend} from '../../../../ra-workbench/services/core/src/agent/context-session/recommendation.mts';
 import {labelWithScope} from '../../../../ra-workbench/services/core/src/agent/context-session/resource-grants.mts';
 import {labelIdentity} from '../../../../ra-workbench/services/core/src/agent/context-session/label-questions.mts';
+import {observeInventory} from '../../../../ra-workbench/services/core/src/agent/context-session/inventory-questions.mts';
 import {Error as ContextError} from '../../../../ra-workbench/services/core/src/agent/context-session/error.mts';
 import {ContextSourceProviders} from '../../../../ra-workbench/services/core/src/agent/context-session/source-providers.mts';
 import {saveConfiguration, saveConfigurationProven, readConfigurationEnvironment, readConfigurationSaveStatus} from '../../../../ra-workbench/services/core/src/agent/context-session/configuration.mts';
@@ -559,6 +560,55 @@ try {
       let writingGroupRecord;
       try {writingGroupRecord = await readSubmission(writingRecordGuard.raw, writingGroupConversation, id('f4'));} finally {await writingRecordGuard.close();}
       assert.ok(writingGroupRecord);
+      const secondPaperGroup = {...singleGroup, resourceId: id('a4')};
+      await prepareContext(store, models, {...groupPrepare, requestId: id('fd'), resources: [singleGroup, secondPaperGroup, writingGroup, paper.resource]});
+      const mixedGuard = await store.connection();
+      let mixedRecord;
+      try {mixedRecord = await readSubmission(mixedGuard.raw, singleGroupConversation, id('fd'));} finally {await mixedGuard.close();}
+      assert.ok(mixedRecord);
+      const mixedSpy = selects(store);
+      const priorWritingSource = store.writingResourceSource;
+      store.writingResourceSource = () => ({...writingFixture(), listTextPaths: async () => assert.fail('Core read the mixed writing inventory')});
+      let mixedList;
+      try {mixedList = await new ResourceTools(store, mixedRecord, null).evaluate(discoveryCall);} finally {mixedSpy.restore(); store.writingResourceSource = priorWritingSource;}
+      assert.equal(mixedSpy.seen().filter(sql => sql === inventoryStatement).length, 2);
+      assert.ok(mixedSpy.seen().includes(await statement('writing_projects', 'project-context-text-paths.v1.sql')));
+      assert.ok(!mixedSpy.seen().includes(coreInventory));
+      assert.deepEqual(mixedList, await new ResourceTools(own, mixedRecord, null).evaluate(discoveryCall));
+      const mixedKinds: string[] = [];
+      const failedMixed = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
+        {kind: 'paperGroup', inventory: 'inventory', inventoryCapability: 'sample.inventory'},
+        {kind: 'manuscript', inventory: 'inventory', inventoryCapability: 'sample.inventory'},
+      ]}], async input => {
+        mixedKinds.push(input.resource.kind);
+        if (input.resource.kind === 'manuscript') throw new Error('synthetic failure');
+        return await providers.question('paperGroup', 'inventory', input.question!, input.signal);
+      }).providers;
+      assert.ok(failedMixed);
+      const failedMixedStore = store.withContextSourceProviders(failedMixed);
+      failedMixedStore.writingResourceSource = () => writingFixture();
+      await assert.rejects(new ResourceTools(failedMixedStore, mixedRecord, null).evaluate(discoveryCall),
+        cause => cause instanceof ContextError && cause.kind === 'Unavailable');
+      assert.deepEqual(mixedKinds, ['paperGroup', 'paperGroup', 'manuscript']);
+      await assert.rejects(new ResourceTools(failedMixedStore, {...mixedRecord, conversation_id: id('e9')}, null).evaluate(discoveryCall),
+        cause => cause instanceof ContextError && cause.kind === 'ConversationUnavailable');
+      let boundedAsks = 0;
+      const bounded = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
+        {kind: 'paperGroup', inventory: 'inventory', inventoryCapability: 'sample.inventory'},
+      ]}], async () => {boundedAsks += 1; return {kind: 'paperGroup', resourceId: itemLeftId, members: []};}).providers;
+      assert.ok(bounded);
+      const boundedStore = store.withContextSourceProviders(bounded);
+      assert.equal((await observeInventory(boundedStore, [singleGroup, singleGroup])).size, 1);
+      assert.equal(boundedAsks, 1);
+      assert.equal((await observeInventory(boundedStore, Array(33).fill(singleGroup))).size, 0);
+      assert.equal(boundedAsks, 1);
+      const betweenGroupsAbort = new AbortController();
+      const betweenGroups = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
+        {kind: 'paperGroup', inventory: 'inventory', inventoryCapability: 'sample.inventory'},
+      ]}], async () => {betweenGroupsAbort.abort(); return {kind: 'paperGroup', resourceId: itemLeftId, members: []};}).providers;
+      assert.ok(betweenGroups);
+      await assert.rejects(observeInventory(store.withContextSourceProviders(betweenGroups), [singleGroup, secondPaperGroup], betweenGroupsAbort.signal),
+        cause => cause === betweenGroupsAbort.signal.reason);
       assert.equal(providers.provider('manuscript')?.inventory, 'inventory_context_group');
       const writingInventorySpy = selects(store);
       const originalWritingSource = store.writingResourceSource;
