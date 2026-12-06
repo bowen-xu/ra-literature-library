@@ -6,6 +6,7 @@
 // answer the same, before and after a cold reopen.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {createHash} from 'node:crypto';
 import {readFile, rm} from 'node:fs/promises';
 import path from 'node:path';
 import type {Connection} from '../../../../ra-workbench/services/core/src/storage/connection.mts';
@@ -21,6 +22,9 @@ import {Flow} from '../../../../ra-workbench/services/core/src/ai/structured-res
 import {searchResources, prepareContext} from '../../../../ra-workbench/services/core/src/agent/context-session/index.mts';
 import {recommend} from '../../../../ra-workbench/services/core/src/agent/context-session/recommendation.mts';
 import {labelWithScope, grants} from '../../../../ra-workbench/services/core/src/agent/context-session/resource-grants.mts';
+import {StructuredBackend} from '../../../../ra-workbench/services/core/src/agent/text-tools/structured.mts';
+import * as structuredResources from '../../../../ra-workbench/services/core/src/structured-resources/index.mts';
+import * as hbsSources from '../../../../ra-workbench/services/core/tests/original/hbs-storage/test-sources.mts';
 import {NoteBackend} from '../../../../ra-workbench/services/core/src/agent/text-tools/note.mts';
 import {insertReadingFixture} from '../../../../ra-workbench/services/core/tests/original/notes/context-fixture.mts';
 import {labelIdentity} from '../../../../ra-workbench/services/core/src/agent/context-session/label-questions.mts';
@@ -652,6 +656,53 @@ try {
         const frozenStartupGuard = await store.connection();
         try {assert.deepEqual((await readConfigurationIn(frozenStartupGuard.raw, id('b55')))?.state, grantState);} finally {await frozenStartupGuard.close();}
       } finally {await startupService.shutdown();}
+      const recoveryRequest = 'inventory-structured-recovery', recoveryOperation = 'text:' + createHash('sha256').update(recoveryRequest).digest('hex');
+      const recoveryGuard = await store.connection(); let recoveryOutcome;
+      try {
+        const resource = await structuredResources.createTemplate(recoveryGuard.raw, 'Recovery template', `create:${recoveryOperation}`, id('b50'));
+        recoveryOutcome = await hbsSources.write(recoveryGuard.raw, {resourceId: resource.id, expectedRevision: resource.revision, content: '{"kind":"reading_template_v1","schemaVersion":1,"name":"Recovery template","fields":[]}', requestId: recoveryOperation, conversationId: id('b50'), expectedDraftRevision: null, sourceSnapshotId: null, submissionId: null, editorKind: 'agent'});
+      } finally {await recoveryGuard.close();}
+      assert.equal(recoveryOutcome.status, 'applied');
+      const laterGuard = await store.connection(); let laterResource;
+      try {
+        const later = await hbsSources.write(laterGuard.raw, {resourceId: recoveryOutcome.resource.id, expectedRevision: recoveryOutcome.resource.revision, content: '{"kind":"reading_template_v1","schemaVersion":1,"name":"Later manual edit","fields":[]}', requestId: 'inventory-structured-later', conversationId: id('b50'), expectedDraftRevision: null, sourceSnapshotId: null, submissionId: null, editorKind: 'human'});
+        assert.equal(later.status, 'applied'); laterResource = later.resource;
+      } finally {await laterGuard.close();}
+      const recoveryRecord = {...writableRecord, conversation_id: id('b50')};
+      const scopeUnconfirmed = (cause: unknown) => cause instanceof Error && JSON.parse(cause.message).phase === 'structured-scope';
+      await assert.rejects(new StructuredBackend(store.withContextSourceProviders(failingNotes), recoveryRecord).query(recoveryRequest), scopeUnconfirmed);
+      const beforeRecovery = await store.connection();
+      try {assert.deepEqual(await structuredResources.queryOutcome(beforeRecovery.raw, recoveryOperation), recoveryOutcome);} finally {await beforeRecovery.close();}
+      let recoveryEntered!: () => void, recoveryRelease!: () => void;
+      const recoveryArrived = new Promise<void>(resolve => {recoveryEntered = resolve;});
+      const recoveryGate = new Promise<void>(resolve => {recoveryRelease = resolve;});
+      const delayedRecovery = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
+        {kind: 'paperGroup', inventory: 'inventory', inventoryCapability: 'sample.inventory'},
+      ]}], async input => {recoveryEntered(); await recoveryGate; return providers.question('paperGroup', 'inventory', input.question!, input.signal);}).providers;
+      assert.ok(delayedRecovery);
+      const pendingRecovery = new StructuredBackend(store.withContextSourceProviders(delayedRecovery), recoveryRecord).query(recoveryRequest);
+      await recoveryArrived;
+      const changedRecovery = await store.connection();
+      try {await changedRecovery.raw.run('update agent_context_configurations set revision=revision+1 where conversation_id=?1', [id('b50')]);} finally {await changedRecovery.close();}
+      recoveryRelease();
+      await assert.rejects(pendingRecovery, scopeUnconfirmed);
+      const refusedRecovery = await store.connection();
+      try {
+        const saved = await readConfigurationIn(refusedRecovery.raw, id('b50'));
+        assert.ok(saved && !JSON.stringify(saved.state).includes(recoveryOutcome.resource.id));
+      } finally {await refusedRecovery.close();}
+      const recoverySpy = selects(store);
+      try {assert.ok(await new StructuredBackend(store, recoveryRecord).query(recoveryRequest));} finally {recoverySpy.restore();}
+      assert.equal(recoverySpy.seen().filter(sql => sql === inventoryStatement).length, 1);
+      assert.ok(!recoverySpy.seen().includes(coreInventory));
+      const afterRecovery = await store.connection();
+      try {
+        assert.deepEqual(await structuredResources.queryOutcome(afterRecovery.raw, recoveryOperation), recoveryOutcome);
+        assert.deepEqual(await structuredResources.get(afterRecovery.raw, recoveryOutcome.resource.id), laterResource);
+        const saved = await readConfigurationIn(afterRecovery.raw, id('b50'));
+        assert.ok(saved && JSON.stringify(saved.state).includes(recoveryOutcome.resource.id));
+      } finally {await afterRecovery.close();}
+      assert.ok(await new StructuredBackend(store.withContextSourceProviders(failingNotes), recoveryRecord).query(recoveryRequest));
       const directRequest = {...groupPrepare, conversationId: grantConversation, requestId: id('b11'), resources: [singleGroup, directNote]};
       const directSpy = selects(store);
       let directPreview;
