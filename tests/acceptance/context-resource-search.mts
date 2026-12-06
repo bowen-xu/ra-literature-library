@@ -13,7 +13,8 @@ import type {AppStore} from '../../../../ra-workbench/services/core/src/storage/
 import type {AgentModelResolver} from '../../../../ra-workbench/services/core/src/ai/agent-configuration.mts';
 import {prepare as prepareContextSubmission, Error as ContextPrepareError} from '../../../../ra-workbench/services/core/src/agent/context-session/prepare-status.mts';
 import {applyChecked} from '../../../../ra-workbench/services/core/src/agent/repository/input-queue.mts';
-import {read as readSubmission} from '../../../../ra-workbench/services/core/src/agent/repository/submissions.mts';
+import {insertIn as insertSubmission, read as readSubmission} from '../../../../ra-workbench/services/core/src/agent/repository/submissions.mts';
+import {agentDecideTextPatch as decideUser, decide as decideNote} from '../../../../ra-workbench/services/core/src/agent/text-tools/decisions.mts';
 import {ResourceTools} from '../../../../ra-workbench/services/core/src/agent/context-session/resource-tools.mts';
 import {Flow} from '../../../../ra-workbench/services/core/src/ai/structured-resource-validation/flow.mts';
 import {searchResources, prepareContext} from '../../../../ra-workbench/services/core/src/agent/context-session/index.mts';
@@ -586,6 +587,89 @@ try {
       const questionsBeforeReplay = failedNoteQuestions;
       assert.deepEqual(await new NoteBackend(store.withContextSourceProviders(failingNotes), writableRecord).commit('inventory-note-success', changes), committed);
       assert.equal(failedNoteQuestions, questionsBeforeReplay);
+      const decisionConversation = id('b01'), decisionSubmission = id('b02'), nextSubmission = id('b03');
+      const decisionGuard = await store.connection();
+      let decisionRecord;
+      try {
+        await decisionGuard.raw.run("insert into agent_conversations(id,title) values(?1,'Inventory decision fixture')", [decisionConversation]);
+        decisionRecord = await insertSubmission(decisionGuard.raw, decisionConversation, decisionSubmission, writableRecord.input);
+      } finally {await decisionGuard.close();}
+      const decisionBackend = new NoteBackend(store, decisionRecord);
+      const decisionBefore = await decisionBackend.read(notePath, false, false);
+      const proposal = await decisionBackend.commit('decision-inventory-patch', [{path: notePath, destination: null, before: decisionBefore, after: decisionBefore.text, edits: []}]);
+      assert.equal(proposal[0]?.status, 'applied');
+      assert.ok(proposal[0].changeId && proposal[0].generation !== null);
+      const decisionRequest = {conversationId: decisionConversation, proposalId: proposal[0].changeId, generation: proposal[0].generation, requestId: id('b04'), action: 'accept'};
+      let decisionAsks = 0;
+      const changingDecision = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
+        {kind: 'paperGroup', inventory: 'inventory', inventoryCapability: 'sample.inventory'},
+      ]}], async input => {
+        decisionAsks += 1;
+        if (decisionAsks === 1) {
+          const guard = await store.connection();
+          try {await insertSubmission(guard.raw, decisionConversation, nextSubmission, writableRecord.input);} finally {await guard.close();}
+        }
+        return providers.question('paperGroup', 'inventory', input.question!, input.signal);
+      }).providers;
+      assert.ok(changingDecision);
+      await assert.rejects(decideUser(store.withContextSourceProviders(changingDecision), {...decisionRequest, requestId: id('b06')}), /authorization changed/);
+      const decisionCheck = await store.connection();
+      try {assert.equal(Number((await decisionCheck.raw.get('select count(*) as n from agent_note_patch_decisions where request_id=?1', [id('b06')]))?.n), 0);} finally {await decisionCheck.close();}
+      const beforeRecordGuard = await store.connection();
+      let originalInput;
+      try {originalInput = (await beforeRecordGuard.raw.get('select input_json from agent_submissions where conversation_id=?1 and request_id=?2', [decisionConversation, decisionSubmission]))?.input_json;} finally {await beforeRecordGuard.close();}
+      assert.equal(typeof originalInput, 'string');
+      let recordAsks = 0;
+      const changingRecord = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
+        {kind: 'paperGroup', inventory: 'inventory', inventoryCapability: 'sample.inventory'},
+      ]}], async input => {
+        recordAsks += 1;
+        if (recordAsks === 1) {
+          const guard = await store.connection();
+          try {await guard.raw.run("update agent_submissions set input_json=json_set(input_json,'$.text','changed authorization fixture') where conversation_id=?1 and request_id=?2", [decisionConversation, decisionSubmission]);} finally {await guard.close();}
+        }
+        return providers.question('paperGroup', 'inventory', input.question!, input.signal);
+      }).providers;
+      assert.ok(changingRecord);
+      try {await assert.rejects(decideNote(store.withContextSourceProviders(changingRecord), decisionRequest), /authorization changed/);} finally {
+        const guard = await store.connection();
+        try {await guard.raw.run('update agent_submissions set input_json=?3 where conversation_id=?1 and request_id=?2', [decisionConversation, decisionSubmission, originalInput]);} finally {await guard.close();}
+      }
+      const failedBeforeDecision = failedNoteQuestions;
+      await assert.rejects(decideUser(store.withContextSourceProviders(failingNotes), {...decisionRequest, requestId: id('b07')}));
+      assert.equal(failedNoteQuestions - failedBeforeDecision, 2);
+      const decisionSpy = selects(store);
+      let acceptedDecision;
+      try {acceptedDecision = await decideUser(store, decisionRequest);} finally {decisionSpy.restore();}
+      assert.equal(acceptedDecision.action, 'accept');
+      assert.equal(decisionSpy.seen().filter(sql => sql === inventoryStatement).length, 2);
+      assert.ok(!decisionSpy.seen().includes(coreInventory));
+      const questionsBeforeDecisionReplay = failedNoteQuestions;
+      assert.deepEqual(await decideUser(store.withContextSourceProviders(failingNotes), decisionRequest), acceptedDecision);
+      assert.equal(failedNoteQuestions, questionsBeforeDecisionReplay);
+      const undoSpy = selects(store);
+      let undoneDecision;
+      try {undoneDecision = await decideUser(store, {...decisionRequest, requestId: id('b05'), action: 'undo'});} finally {undoSpy.restore();}
+      assert.equal(undoneDecision.action, 'undo');
+      assert.equal(undoSpy.seen().filter(sql => sql === inventoryStatement).length, 2);
+      assert.ok(!undoSpy.seen().includes(coreInventory));
+      const rejectConversation = id('b08'), rejectSubmission = id('b09');
+      const rejectGuard = await store.connection();
+      let rejectRecord;
+      try {
+        await rejectGuard.raw.run("insert into agent_conversations(id,title) values(?1,'Legacy reject fixture')", [rejectConversation]);
+        rejectRecord = await insertSubmission(rejectGuard.raw, rejectConversation, rejectSubmission, writableRecord.input);
+      } finally {await rejectGuard.close();}
+      const rejectBackend = new NoteBackend(store, rejectRecord);
+      const rejectBefore = await rejectBackend.read(notePath, false, false);
+      const rejectProposal = await rejectBackend.commit('decision-reject-patch', [{path: notePath, destination: null, before: rejectBefore, after: rejectBefore.text, edits: []}]);
+      assert.ok(rejectProposal[0]?.changeId && rejectProposal[0].generation !== null);
+      const legacyRejectGuard = await store.connection();
+      try {await legacyRejectGuard.raw.run("update agent_note_patch_candidates set candidate_json=json_set(candidate_json,'$.saved',null) where conversation_id=?1", [rejectConversation]);} finally {await legacyRejectGuard.close();}
+      const questionsBeforeReject = failedNoteQuestions;
+      const rejectedDecision = await decideUser(store.withContextSourceProviders(failingNotes), {conversationId: rejectConversation, proposalId: rejectProposal[0].changeId, generation: rejectProposal[0].generation, requestId: id('b0a'), action: 'reject'});
+      assert.equal(rejectedDecision.action, 'reject');
+      assert.equal(failedNoteQuestions, questionsBeforeReject);
       const pdfSource = (packageList as {sources: {sourceId: string; attachmentId?: string}[]}).sources.find(source => source.attachmentId === attachmentId);
       assert.ok(pdfSource);
       const pdfCall = {name: 'research_read_source', namespace: null, rawArgumentsJson: null, callId: id('fe'), arguments: {sourceId: pdfSource.sourceId}};
