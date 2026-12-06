@@ -581,12 +581,33 @@ try {
       const mentionOriginal = await prepareContext(own, models, {...mentionRequest, requestId: id('b14')});
       assert.deepEqual(mentionPreview.input.context, mentionOriginal.input.context);
       assert.deepEqual(mentionPreview.input.userInput, mentionOriginal.input.userInput);
+      const managedRequest = {...directRequest, requestId: id('b19')};
+      const managedSpy = selects(store);
+      let managedGrant;
+      try {managedGrant = await prepareContextSubmission(store, models, managedRequest, environment.epoch);} finally {managedSpy.restore();}
+      assert.equal(managedGrant.status.type, 'committed');
+      if (managedGrant.status.type !== 'committed') assert.fail('managed note grant was not committed');
+      assert.equal(managedSpy.seen().filter(sql => sql === inventoryStatement).length, 1);
+      assert.ok(!managedSpy.seen().includes(coreInventory));
+      assert.deepEqual(managedGrant.status.result.input.context, directOriginal.input.context);
+      const managedQuestionsBeforeReplay = failedNoteQuestions;
+      const managedReplay = await prepareContextSubmission(store.withContextSourceProviders(failingNotes), neverModel, managedRequest, environment.epoch);
+      assert.equal(managedReplay.status.type, 'committed');
+      if (managedReplay.status.type !== 'committed') assert.fail('managed note grant was not replayed');
+      assert.equal(managedReplay.status.proof.replayed, true);
+      assert.equal(failedNoteQuestions, managedQuestionsBeforeReplay);
+      const managedMention = await prepareContextSubmission(store, models, {...mentionRequest, requestId: id('b1a')}, environment.epoch);
+      assert.equal(managedMention.status.type, 'committed');
+      if (managedMention.status.type !== 'committed') assert.fail('managed mention was not committed');
+      assert.deepEqual(managedMention.status.result.input.userInput, mentionOriginal.input.userInput);
+      await assert.rejects(prepareContextSubmission(store.withContextSourceProviders(failingNotes), models, {...directRequest, requestId: id('b1b')}, environment.epoch));
       await assert.rejects(prepareContext(store.withContextSourceProviders(failingNotes), models, {...directRequest, requestId: id('b15')}));
       await assert.rejects(prepareContext(store.withContextSourceProviders(failingNotes), models, {...mentionRequest, requestId: id('b16')}));
       const failedGrantGuard = await store.connection();
       try {
         assert.equal(await readSubmission(failedGrantGuard.raw, grantConversation, id('b15')), null);
         assert.equal(await readSubmission(failedGrantGuard.raw, grantConversation, id('b16')), null);
+        assert.equal(await readSubmission(failedGrantGuard.raw, grantConversation, id('b1b')), null);
       } finally {await failedGrantGuard.close();}
       const removeNoteGuard = await store.connection();
       try {await removeNoteGuard.raw.run("update reading_note_sources set paper_id_snapshot='other' where page_id=?1", [readingPage]);} finally {await removeNoteGuard.close();}
@@ -1201,8 +1222,10 @@ await test('independent writing binding observes labels again on each retry', as
   });
   const actualAttempt = p.database.prepareContextWithReader.bind(p.database);
   let attempts = 0;
+  const inventoryObservations: unknown[] = [];
   t.mock.method(p.database, 'prepareContextWithReader', async (...args) => {
     attempts += 1;
+    if (args[1].inventories !== undefined) inventoryObservations.push([...args[1].inventories.values()]);
     if (attempts === 1) throw Flow.need({kind: 'prepareAgentFileChanges', relativePaths: ['main.tex']});
     return actualAttempt(...args);
   });
@@ -1216,4 +1239,25 @@ await test('independent writing binding observes labels again on each retry', as
   const duplicateResult = await prepareContextSubmission(p.store.withContextSourceProviders(providers).withNativeWritingContext(f.binding), models, duplicate, null);
   assert.equal(duplicateResult.status.type, 'committed');
   assert.equal(asks, 2);
+  const paperId = id('b20');
+  await p.sql.run("insert into bibliographic_items(id,item_type,title,created_at,updated_at) values(?1,'journalArticle','Retry paper','original','original')", [paperId]);
+  const page = await insertReadingFixture(p.sql, id('b21'), 'Retry note');
+  await p.sql.run('update reading_note_sources set paper_id_snapshot=?2 where page_id=?1', [page, paperId]);
+  let inventoryAsks = 0;
+  const retryProviders = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
+    {kind: 'paperGroup', inventory: 'inventory', inventoryCapability: 'sample.inventory'},
+  ]}], async input => {
+    inventoryAsks += 1;
+    const question = input.question as {kind: string; resourceId: string};
+    return {kind: question.kind, resourceId: question.resourceId, members: [{id: id('b22'), label: `Attempt ${inventoryAsks}`}]};
+  }).providers;
+  assert.ok(retryProviders);
+  const retryGroup = {kind: 'paperGroup' as const, resourceId: paperId, parts: [], newMemberAccess: 'readOnly' as const, groupAccess: 'readOnly' as const};
+  const retry = {...command.request, requestId: id('b23'), resources: [command.request.resources[0]!, retryGroup, {kind: 'note' as const, resourceId: page}]};
+  attempts = 0;
+  const retried = await prepareContextSubmission(p.store.withContextSourceProviders(retryProviders).withNativeWritingContext(f.binding), models, retry, null);
+  assert.equal(retried.status.type, 'committed');
+  assert.equal(attempts, 2);
+  assert.equal(inventoryAsks, 2);
+  assert.deepEqual(inventoryObservations, [[[{id: id('b22'), label: 'Attempt 1'}]], [[{id: id('b22'), label: 'Attempt 2'}]]]);
 });
