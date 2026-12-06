@@ -21,6 +21,8 @@ import {recommend} from '../../../../ra-workbench/services/core/src/agent/contex
 import {labelWithScope} from '../../../../ra-workbench/services/core/src/agent/context-session/resource-grants.mts';
 import {labelIdentity} from '../../../../ra-workbench/services/core/src/agent/context-session/label-questions.mts';
 import {observeInventory} from '../../../../ra-workbench/services/core/src/agent/context-session/inventory-questions.mts';
+import {authorize as authorizeStructured, attempt as attemptStructured, Cache as StructuredCache} from '../../../../ra-workbench/services/core/src/runtime-plugins/literature-trace/service/structured-source/worker.mts';
+import type {PaperContextResources} from '../../../../ra-workbench/services/core/src/runtime-plugins/literature-context.mts';
 import {Error as ContextError} from '../../../../ra-workbench/services/core/src/agent/context-session/error.mts';
 import {ContextSourceProviders} from '../../../../ra-workbench/services/core/src/agent/context-session/source-providers.mts';
 import {saveConfiguration, saveConfigurationProven, readConfigurationEnvironment, readConfigurationSaveStatus} from '../../../../ra-workbench/services/core/src/agent/context-session/configuration.mts';
@@ -563,6 +565,35 @@ try {
       try {await new ResourceTools(store, singleGroupRecord, null).prepareContent({...pdfCall, arguments: {...pdfCall.arguments, view: 'structured'}});} finally {structuredSpy.restore(); store.doclingPreparation = originalDocling;}
       assert.ok(!structuredSpy.seen().includes(inventoryStatement));
       assert.ok(structuredSpy.seen().includes(coreInventory));
+      let structuredAsks = 0;
+      const structuredProviders = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
+        {kind: 'paperGroup', inventory: 'inventory', inventoryCapability: 'sample.inventory'},
+      ]}], async input => {structuredAsks += 1; return providers.question('paperGroup', 'inventory', input.question!, input.signal);}).providers;
+      assert.ok(structuredProviders);
+      const structuredStore = store.withContextSourceProviders(structuredProviders);
+      const structuredCall = {...pdfCall, arguments: {...pdfCall.arguments, view: 'structured'}};
+      await authorizeStructured(structuredStore, singleGroupRecord, structuredCall);
+      const observedCaptures: string[][] = [];
+      const resources = {captureBuild: async (_db: Connection, paperId: string, attachments: string[]) => {
+        assert.equal(paperId, itemLeftId);
+        observedCaptures.push([...attachments]);
+        return {attachments: [...attachments]};
+      }} as unknown as PaperContextResources;
+      const structuredCache = new StructuredCache();
+      const [, firstStructured] = await attemptStructured(structuredStore, singleGroupRecord, structuredCall, resources, structuredCache);
+      assert.ok(firstStructured.ok && firstStructured.value.kind === 'Build');
+      assert.ok(observedCaptures[0]?.includes(PREPRINT));
+      const changeStructuredGuard = await store.connection();
+      try {await changeStructuredGuard.raw.run("update attachments set attachment_kind='html' where id=?1", [PREPRINT]);} finally {await changeStructuredGuard.close();}
+      try {
+        const [, retriedStructured] = await attemptStructured(structuredStore, singleGroupRecord, structuredCall, resources, structuredCache);
+        assert.ok(retriedStructured.ok && retriedStructured.value.kind === 'Build');
+        assert.ok(!observedCaptures[1]?.includes(PREPRINT));
+        assert.equal(structuredAsks, 3);
+      } finally {
+        const restoreStructuredGuard = await store.connection();
+        try {await restoreStructuredGuard.raw.run("update attachments set attachment_kind='pdf' where id=?1", [PREPRINT]);} finally {await restoreStructuredGuard.close();}
+      }
       const addedAttachment = id('f9');
       const addedGuard = await store.connection();
       try {await addedGuard.raw.run("insert into attachments(id,item_id,content_sha256,display_name,attachment_kind,created_at) values(?1,?2,?3,'new-source.pdf','pdf',?4)", [addedAttachment, itemLeftId, contentSha, at]);} finally {await addedGuard.close();}
