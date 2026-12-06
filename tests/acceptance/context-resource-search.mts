@@ -758,6 +758,58 @@ try {
       assert.equal(nativeWrites, 3);
       assert.ok(await new StructuredBackend(store, racingPublicationRecord).query('inventory-native-race'));
       assert.equal(nativeWrites, 3);
+      const staticPolicy = {structured: (_kind: unknown, value: unknown) => value, unreviewedFields: (value: unknown) => value, editableTemplate: (value: unknown) => value} as Parameters<AppStore['withTestGenerationPolicySource']>[0];
+      let staticQuestions = 0;
+      const staticProviders = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
+        {kind: 'paperGroup', inventory: 'inventory', inventoryCapability: 'sample.inventory'},
+      ]}], async input => {staticQuestions += 1; return providers.question('paperGroup', 'inventory', input.question!, input.signal);}).providers;
+      assert.ok(staticProviders);
+      const staticStore = store.withTestGenerationPolicySource(staticPolicy).withTestPaperReadingSource({} as Parameters<AppStore['withTestPaperReadingSource']>[0]).withContextSourceProviders(staticProviders);
+      assert.equal(staticStore.nativeNoteTrace(), null);
+      const staticRecord = await publicationFixture('b63'), staticPublicationSpy = selects(staticStore);
+      let staticPublished;
+      try {staticPublished = await new StructuredBackend(staticStore, staticRecord).commit('inventory-static-publication', createChange);} finally {staticPublicationSpy.restore();}
+      assert.equal(staticPublished[0]?.status, 'applied');
+      assert.equal(staticQuestions, 1);
+      assert.ok(!staticPublicationSpy.seen().includes(coreInventory));
+      assert.deepEqual(await new StructuredBackend(staticStore.withContextSourceProviders(failingNotes), staticRecord).commit('inventory-static-publication', createChange), staticPublished);
+      const failedStaticRecord = await publicationFixture('b64');
+      const failedStatic = await new StructuredBackend(staticStore.withContextSourceProviders(failingNotes), failedStaticRecord).commit('inventory-static-failed', createChange);
+      assert.equal(failedStatic[0]?.status, 'unknown');
+      assert.equal(JSON.parse(failedStatic[0]!.message!).phase, 'structured-scope');
+      assert.ok(await new StructuredBackend(staticStore, failedStaticRecord).query('inventory-static-failed'));
+      const staticRaceRecord = await publicationFixture('b65');
+      let staticEntered!: () => void, staticRelease!: () => void;
+      const staticArrived = new Promise<void>(resolve => {staticEntered = resolve;});
+      const staticGate = new Promise<void>(resolve => {staticRelease = resolve;});
+      const delayedStatic = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
+        {kind: 'paperGroup', inventory: 'inventory', inventoryCapability: 'sample.inventory'},
+      ]}], async input => {staticEntered(); await staticGate; return providers.question('paperGroup', 'inventory', input.question!, input.signal);}).providers;
+      assert.ok(delayedStatic);
+      const mutableStaticChange = structuredClone(createChange);
+      const pendingStatic = new StructuredBackend(staticStore.withContextSourceProviders(delayedStatic), staticRaceRecord).commit('inventory-static-race', mutableStaticChange);
+      await staticArrived;
+      mutableStaticChange[0]!.after = '{"kind":"reading_template_v1","schemaVersion":1,"name":"Changed too late","fields":[]}';
+      const changedStatic = await store.connection();
+      try {await changedStatic.raw.run('update agent_context_configurations set revision=revision+1 where conversation_id=?1', [staticRaceRecord.conversation_id]);} finally {await changedStatic.close();}
+      staticRelease();
+      const racedStatic = await pendingStatic;
+      assert.equal(racedStatic[0]?.status, 'unknown');
+      assert.equal(JSON.parse(racedStatic[0]!.message!).phase, 'structured-scope');
+      const staticOperation = 'text:' + createHash('sha256').update('inventory-static-race').digest('hex');
+      const staticOutcomeGuard = await store.connection();
+      try {
+        const outcome = await structuredResources.queryOutcome(staticOutcomeGuard.raw, staticOperation);
+        const content = JSON.stringify(outcome?.resource.content, (_key, value) => typeof value === 'bigint' ? value.toString() : value);
+        assert.ok(content?.includes('Native publication'));
+        assert.ok(!content.includes('Changed too late'));
+      } finally {await staticOutcomeGuard.close();}
+      assert.ok(await new StructuredBackend(staticStore, staticRaceRecord).query('inventory-static-race'));
+      const staticBatchRecord = await publicationFixture('b66'), baselineBatchRecord = await publicationFixture('b67');
+      const batchChanges = [structuredClone(createChange[0]!), structuredClone(createChange[0]!)];
+      const staticBatch = await new StructuredBackend(staticStore, staticBatchRecord).commit('inventory-static-batch', batchChanges);
+      const baselineBatch = await new StructuredBackend(staticStore.withContextSourceProviders(undefined), baselineBatchRecord).commit('inventory-static-baseline-batch', batchChanges);
+      assert.deepEqual(staticBatch.map(result => result.status), baselineBatch.map(result => result.status));
       const directRequest = {...groupPrepare, conversationId: grantConversation, requestId: id('b11'), resources: [singleGroup, directNote]};
       const directSpy = selects(store);
       let directPreview;
