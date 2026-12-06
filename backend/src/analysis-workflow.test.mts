@@ -47,6 +47,33 @@ test('analysis workflow preserves task shape and prompt source bindings', () => 
   assert.equal((result as any).Ok.userInput[1].target.revision, 'frozen');
 });
 
+test('analysis task prompt preserves exact template and profile revisions', () => {
+  const revision = 9007199254740993n;
+  const target = {source: {sourceId: 'target', kind: 'userResource', resourceId: 'reading', revision: 'frozen', anchor: JSON.stringify({resourceKind: 'structuredReading', contextAccess: 'readWrite', sourceUrl: 'source://library/paper/reading'}), text: '{}'}, resource: 'other'} as const;
+  const profiles = [
+    {paperTemplate: {reference: {templateResourceId: 'resource', templateResourceRevision: revision}, fields: [{id: 'question', title: 'Question', question: 'What?', claimIds: [], color: null}]}, paperId: 'paper', selectionRevision: 1n, profileRefs: [], fieldKinds: ['question']},
+    {paperTemplate: null, paperId: 'paper', selectionRevision: 1n, profileRefs: [{profileId: 'profile', profileVersion: revision}], fieldKinds: ['question']},
+  ];
+  for (const [index, profile] of profiles.entries()) {
+    const input = {taskTemplate: '{{ contract }}', readingContract: '{{ schema }}', sources: [target], kind: 'structuredReading', profile, preferences: ''};
+    const decision = decodePayload(decideAnalysisWorkflow({cborBase64: encodePayload({kind: 'renderPrompt', inputCborBase64: encodePayload(input, TaskPromptInputV1Serde)}, WorkflowInputV1Serde)}).decisionCborBase64, WorkflowDecisionV1Serde);
+    assert.equal(decision.kind, 'prompt');
+    if (decision.kind !== 'prompt') throw new Error('expected prompt');
+    const result = decodePayload(decision.resultCborBase64, defineSerde({kind: 'enum', variants: [{name: 'Ok', shape: {kind: 'ref', resolve: () => PaperTaskPromptSerde.shape}}, {name: 'Err', shape: {kind: 'ref', resolve: () => AnalysisWorkflowErrorSerde.shape}}]})) as {Ok?: {text: string}; Err?: unknown};
+    assert.ok(result.Ok, `profile ${index} failed: ${JSON.stringify(result.Err)}`);
+    const text = result.Ok.text;
+    assert.match(text, index === 0 ? /"templateResourceRevision": 9007199254740993/ : /"profileVersion": 9007199254740993/);
+    if (index === 0) {
+      assert.match(text, /"templateResourceId": "resource"/);
+      assert.doesNotMatch(text, /"reference":/);
+      assert.doesNotMatch(text, /"profileRefs":/);
+    } else {
+      assert.match(text, /"profileId": "profile"/);
+      assert.doesNotMatch(text, /"paperTemplate":/);
+    }
+  }
+});
+
 test('analysis workflow reuse rejects only an equivalent active workflow', () => {
   const existing = {id: 'w', activeClientRequestId: null, conversationId: null, paperId: 'p', contextSnapshotId: 's', status: 'running', providerId: 'provider', modelId: 'model', reasoningEffort: null, promptSetVersion: 'v', activeTurnKind: null, revision: 1n, supersedesWorkflowId: null, createdAt: '', updatedAt: '', completedAt: null, turns: [{id: 't', workflowId: 'w', ordinal: 0n, kind: 'paper_overview', status: 'running', candidateId: null, createdAt: '', finishedAt: null, attempts: [{id: 'a', turnId: 't', sharedConversationId: null, sharedTurnOutcome: null, sharedRequestId: null, sharedTurnId: null, sharedAiRunId: null, sharedCandidateId: null, sharedTerminalStatus: null, attempt: 0n, status: 'running', normalizedMessages: [{kind: 'task_prompt', content: 'template', sourceTurnId: null}], providerId: 'provider', modelId: 'model', reasoningEffort: null, aiRunId: null, candidateId: null, inputHash: null, outputHash: null, inputTokens: null, outputTokens: null, errorCode: null, errorMessage: null, createdAt: '', startedAt: null, finishedAt: null, recoveryReason: null, recoveryVersion: null, recoveredAt: null}]}]};
   assert.deepEqual(validateReuse(false, 'template', existing as any), {kind: 'invalidInput', message: '当前论文上下文已经存在分析工作流'});
