@@ -18,7 +18,7 @@ import {searchResources, prepareContext} from '../../../../ra-workbench/services
 import {recommend} from '../../../../ra-workbench/services/core/src/agent/context-session/recommendation.mts';
 import {Error as ContextError} from '../../../../ra-workbench/services/core/src/agent/context-session/error.mts';
 import {ContextSourceProviders} from '../../../../ra-workbench/services/core/src/agent/context-session/source-providers.mts';
-import {saveConfigurationProven, readConfigurationEnvironment, readConfigurationSaveStatus} from '../../../../ra-workbench/services/core/src/agent/context-session/configuration.mts';
+import {saveConfiguration, saveConfigurationProven, readConfigurationEnvironment, readConfigurationSaveStatus} from '../../../../ra-workbench/services/core/src/agent/context-session/configuration.mts';
 import {ContextConfigurationFailure, ContextConfigurationIntent} from '../../../../ra-workbench/services/core/src/data-interface/sql-immediate/context-configuration.mts';
 import {SqlImmediateFailure} from '../../../../ra-workbench/services/core/src/data-interface/sql-immediate/types.mts';
 import {source as writingFixture} from '../../../../ra-workbench/services/core/tests/original/writing-resources/test-sources.mts';
@@ -267,6 +267,38 @@ try {
     observed.length = 0;
     raw.get = async <T,>(sql: string, ...parameters: unknown[]) => {observed.push(sql); return originalGet<T>(sql, ...parameters);};
     try {
+      const legacyGuard = await store.connection();
+      try {
+        for (const conversation of [id('e1'), id('e2'), id('e3'), id('e4')]) await legacyGuard.raw.run("insert into agent_conversations(id,title) values(?1,'Legacy configuration')", [conversation]);
+      } finally {await legacyGuard.close();}
+      for (const [conversation, selection] of [[id('e1'), paper], [id('e2'), manuscript]] as const) {
+        observed.length = 0;
+        const request = {conversationId: conversation, expectedRevision: 0n, state: {schemaVersion: 1, persistent: [selection], temporary: []}};
+        assert.equal((await saveConfiguration(store, request)).revision, 1n);
+        assert.ok(!observed.some(sql => sql.includes('a.display_name as label') || sql.includes('f.relative_path as label')), 'legacy configuration queried Core label SQL');
+      }
+      const legacyState = {schemaVersion: 1, persistent: [paper], temporary: []};
+      await assert.rejects(saveConfiguration(failingStore, {conversationId: id('e5'), expectedRevision: 0n, state: legacyState}), cause => cause instanceof ContextError && cause.kind === 'ConversationUnavailable');
+      await assert.rejects(saveConfiguration(failingStore, {conversationId: id('e1'), expectedRevision: 0n, state: legacyState}), cause => cause instanceof ContextError && cause.kind === 'Unavailable');
+      const afterLegacyFailure = await store.connection();
+      try {assert.equal(Number((await afterLegacyFailure.raw.get('select revision from agent_context_configurations where conversation_id=?1', [id('e1')]))?.revision), 1);}
+      finally {await afterLegacyFailure.close();}
+      const legacyGrouped = {schemaVersion: 1, persistent: [{label: 'group', resource: group}], temporary: []};
+      assert.equal((await saveConfiguration(store.withContextSourceProviders(grouped), {conversationId: id('e3'), expectedRevision: 0n, state: legacyGrouped})).revision, 1n);
+      assert.equal(asks, 0);
+      let legacyEntered!: () => void, legacyRelease!: () => void;
+      const legacyArrived = new Promise<void>(resolve => {legacyEntered = resolve;});
+      const legacyGate = new Promise<void>(resolve => {legacyRelease = resolve;});
+      const legacyDelayed = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
+        {kind: 'paper', label: 'label', labelCapability: 'sample.label'},
+      ]}], async input => {legacyEntered(); await legacyGate; return {resource: (input.question as {resource: unknown}).resource, label: 'frozen'};}).providers;
+      assert.ok(legacyDelayed);
+      const changingLegacy = {schemaVersion: 1, persistent: [structuredClone(paper)], temporary: []};
+      const pendingLegacy = saveConfiguration(store.withContextSourceProviders(legacyDelayed), {conversationId: id('e4'), expectedRevision: 0n, state: changingLegacy});
+      await legacyArrived;
+      changingLegacy.persistent[0]!.resource.resourceId = id('a2');
+      legacyRelease();
+      assert.deepEqual((await pendingLegacy).state, legacyState);
       const first = await prepareContextSubmission(store, models, prepareRequest, environment.epoch);
       assert.equal(first.status.type, 'committed');
       assert.equal(first.status.proof.replayed, false);
