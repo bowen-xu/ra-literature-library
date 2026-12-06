@@ -559,6 +559,33 @@ try {
       let writingGroupRecord;
       try {writingGroupRecord = await readSubmission(writingRecordGuard.raw, writingGroupConversation, id('f4'));} finally {await writingRecordGuard.close();}
       assert.ok(writingGroupRecord);
+      assert.equal(providers.provider('manuscript')?.inventory, 'inventory_context_group');
+      const writingInventorySpy = selects(store);
+      const originalWritingSource = store.writingResourceSource;
+      store.writingResourceSource = () => ({...writingFixture(), listTextPaths: async () => assert.fail('Core read the writing inventory')});
+      let actualWritingList;
+      try {actualWritingList = await new ResourceTools(store, writingGroupRecord, null).evaluate(discoveryCall);} finally {writingInventorySpy.restore(); store.writingResourceSource = originalWritingSource;}
+      assert.ok(writingInventorySpy.seen().includes(await statement('writing_projects', 'project-context-text-paths.v1.sql')));
+      assert.deepEqual(actualWritingList, await new ResourceTools(own, writingGroupRecord, null).evaluate(discoveryCall));
+      const excludedWriting = {...writingGroup, parts: [{resource: {kind: 'manuscriptFile' as const, resourceId: DRAFT, path: 'draft.sty'}, label: 'Excluded', selected: false, access: 'readOnly' as const}]};
+      await prepareContext(store, models, {...groupPrepare, conversationId: writingGroupConversation, requestId: id('fc'), resources: [excludedWriting]});
+      const excludedWritingGuard = await store.connection();
+      let excludedWritingRecord;
+      try {excludedWritingRecord = await readSubmission(excludedWritingGuard.raw, writingGroupConversation, id('fc'));} finally {await excludedWritingGuard.close();}
+      assert.ok(excludedWritingRecord);
+      const excludedWritingList = await new ResourceTools(store, excludedWritingRecord, null).evaluate(discoveryCall) as {sources: {name: string}[]};
+      assert.ok(!excludedWritingList.sources.some(source => source.name === 'draft.sty'));
+      assert.deepEqual(excludedWritingList, await new ResourceTools(own, excludedWritingRecord, null).evaluate(discoveryCall));
+      const addedWritingGuard = await store.connection();
+      try {await addedWritingGuard.raw.run("insert into manuscript_files(manuscript_id,relative_path,file_kind,byte_size,sha256,modified_at) values(?1,'z-new.tex','tex',8,?2,?3)", [DRAFT, contentSha, at]);} finally {await addedWritingGuard.close();}
+      try {
+        const current = await new ResourceTools(store, writingGroupRecord, null).evaluate(discoveryCall) as {sources: {name: string; access: string}[]};
+        assert.ok(current.sources.some(source => source.name === 'z-new.tex' && source.access === 'readOnly'));
+        assert.deepEqual(current, await new ResourceTools(own, writingGroupRecord, null).evaluate(discoveryCall));
+      } finally {
+        const removeWritingGuard = await store.connection();
+        try {await removeWritingGuard.raw.run("delete from manuscript_files where manuscript_id=?1 and relative_path='z-new.tex'", [DRAFT]);} finally {await removeWritingGuard.close();}
+      }
       const writingInventory = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
         {kind: 'manuscript', inventory: 'inventory', inventoryCapability: 'sample.inventory'},
       ]}], async input => {
