@@ -38,6 +38,10 @@ import {ContextSourceProviders} from '../../../../ra-workbench/services/core/src
 import {saveConfiguration, saveConfigurationProven, readConfigurationEnvironment, readConfigurationSaveStatus, readIn as readConfigurationIn, observeStoredConfiguration} from '../../../../ra-workbench/services/core/src/agent/context-session/configuration.mts';
 import {paperGrants} from '../../../../ra-workbench/services/core/src/ai/structured-generation.mts';
 import {AiError} from '../../../../ra-workbench/services/core/src/ai/error.mts';
+import {PaperContextSnapshot} from '../../../../ra-workbench/services/core/src/ai/paper-reading-contracts.mts';
+import type {PaperAnalysisWorkflow} from '../../../../ra-workbench/services/core/src/ai/paper-analysis-contracts.mts';
+import {StructuredGenerationFacts} from '../../../../ra-workbench/services/core/src/ai/structured-generation-support.mts';
+import {capture as captureAnalysis} from '../../../../ra-workbench/services/core/src/runtime-plugins/literature-trace/service/analysis-workflow/attempt/source.mts';
 import {structuredResourceImportStartup} from '../../../../ra-workbench/services/core/src/structured-resources/commands.mts';
 import {LiteratureTraceService} from '../../../../ra-workbench/services/core/src/runtime-plugins/literature-trace/service.mts';
 import {RuntimePluginCatalog} from '../../../../ra-workbench/services/core/src/runtime-plugins/index.mts';
@@ -618,6 +622,38 @@ try {
       assert.ok(seeded.length > 0);
       const seededOwner = await store.connection();
       try {assert.ok(await readConfigurationIn(seededOwner.raw, taskConversations[2]!));} finally {await seededOwner.close();}
+      const analysisConversation = id('b73'), analysisSetup = await store.connection();
+      try {await analysisSetup.raw.run("insert into agent_conversations(id,title) values(?1,'Analysis inventory')", [analysisConversation]);} finally {await analysisSetup.close();}
+      const analysisGroup = {...singleGroup, newMemberAccess:'readWrite' as const, groupAccess:'readWrite' as const};
+      await saveConfiguration(store, {conversationId:analysisConversation, expectedRevision:0n, state:{schemaVersion:1,persistent:[{label:'group',resource:analysisGroup}],temporary:[]}});
+      const analysisWorkflow = {conversationId:analysisConversation,paperId:itemLeftId,contextSnapshotId:'synthetic-snapshot'} as PaperAnalysisWorkflow;
+      const analysisSnapshot = new PaperContextSnapshot('synthetic-snapshot',itemLeftId,'synthetic',1n,[],[],'synthetic');
+      const analysisContext = {readSnapshot:async()=>[analysisSnapshot,{hashRows:[],header:[],attachments:[],items:[]}] as const} as unknown as PaperContextResources;
+      const previousTemplates = StructuredGenerationFacts.prototype.promptTemplates;
+      StructuredGenerationFacts.prototype.promptTemplates = async () => ['synthetic task','synthetic contract'] as const;
+      try {
+        const captureTask = async (observed: Awaited<ReturnType<typeof observeStoredConfiguration>>) => {
+          const owner = await store.connection();
+          try {return await captureAnalysis(owner.raw,store,analysisContext,analysisWorkflow,[],observed);} finally {await owner.close();}
+        };
+        const baseline = await captureTask(undefined), analysisSpy = selects(store);
+        let first;
+        try {first = await captureTask(await observeStoredConfiguration(store,analysisConversation,true));} finally {analysisSpy.restore();}
+        assert.deepEqual(first,baseline);
+        assert.equal(analysisSpy.seen().filter(sql=>sql===inventoryStatement).length,1);
+        assert.ok(!analysisSpy.seen().includes(coreInventory));
+        const failed = await observeStoredConfiguration(store.withContextSourceProviders(failingNotes),analysisConversation,true);
+        await assert.rejects(captureTask(failed),cause=>cause instanceof AiError && cause.kind==='TemporaryUnavailable');
+        const changedAttachment = await store.connection();
+        try {await changedAttachment.raw.run('update attachments set display_name=?2 where id=?1',[attachmentId,'Analysis changed.pdf']);} finally {await changedAttachment.close();}
+        try {
+          const second = await captureTask(await observeStoredConfiguration(store,analysisConversation,true));
+          assert.notDeepEqual(second,first);
+        } finally {
+          const restoredAttachment = await store.connection();
+          try {await restoredAttachment.raw.run('update attachments set display_name=?2 where id=?1',[attachmentId,previousName]);} finally {await restoredAttachment.close();}
+        }
+      } finally {StructuredGenerationFacts.prototype.promptTemplates = previousTemplates;}
       const configurationIntent = new ContextConfigurationIntent(id('b32'), id('b31'), environment.epoch, 0n, grantState);
       const provenConfigurationSpy = selects(store);
       try {assert.equal((await saveConfigurationProven(store, configurationIntent)).replayed, false);} finally {provenConfigurationSpy.restore();}
