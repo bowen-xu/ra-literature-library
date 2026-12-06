@@ -35,7 +35,7 @@ async function refused(read: Promise<unknown>, code: string): Promise<void> {
 }
 
 test('the search is declared as the paper kind\'s question: one read operation over one statement, the search the Workbench ran over the same tables', () => {
-  assert.deepEqual(LITERATURE_AGENT.contextSources, [{kind: 'paper', search: 'search_context_papers'}]);
+  assert.deepEqual(LITERATURE_AGENT.contextSources, [{kind: 'paper', search: 'search_context_papers', label: 'label_context_resource'}, {kind: 'paperGroup', label: 'label_context_resource'}]);
   assert.deepEqual(LITERATURE_BACKEND_OPERATIONS.filter(operation => operation.name === 'search_context_papers'),
     [{name: 'search_context_papers', capability: LITERATURE_CATALOG_READ_CAPABILITY, access: 'read'}]);
   const column = {dataType: 'text', nullable: false};
@@ -46,6 +46,21 @@ test('the search is declared as the paper kind\'s question: one read operation o
     " where i.trashed_at is null and a.attachment_kind = 'pdf'\n" +
     "   and instr(lower(i.title||' '||a.display_name), lower(?1)) > 0\n" +
     ' order by i.updated_at desc, a.id\n limit 60\n');
+});
+
+test('label question preserves resource identity and asks the matching fixed statement', async () => {
+  const asked: string[] = [];
+  const context: OperationContext = {
+    operation: 'label_context_resource', access: 'read', payload: {request: {question: 'label', resource: {kind: 'paper', resourceId: ITEM}}},
+    async read(statement, args = []) {asked.push(`${statement} ${JSON.stringify(args)}`); return [[text('first.pdf')]];},
+    async write() {throw new Error('read must not write');}, async notifyDelete() {throw new Error('read must not delete');},
+    async callParticipant() {throw new Error('read needs no participant');},
+  };
+  const handler = createLiteratureContextSourceHandlers().label_context_resource!;
+  assert.deepEqual(await handler(context), {resource: {kind: 'paper', resourceId: ITEM}, label: 'first.pdf'});
+  assert.deepEqual(asked, [`catalog-context-pdf-label ${JSON.stringify([text(ITEM), {kind: 'null', value: null}])}`]);
+  const absent = {...context, payload: {request: {question: 'label', resource: {kind: 'paperGroup', resourceId: ITEM}}}, async read() {return [];}};
+  assert.deepEqual(await handler(absent), {resource: {kind: 'paperGroup', resourceId: ITEM}, label: null});
 });
 
 test('the search answers with each PDF attachment as the context names it, in the statement\'s order, with the label the search always gave', async () => {

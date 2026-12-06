@@ -383,6 +383,7 @@ export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
   {name: 'list_runtime_trashed_literature', capability: LITERATURE_CATALOG_READ_CAPABILITY, access: 'read'},
   {name: 'get_runtime_literature_item', capability: LITERATURE_CATALOG_READ_CAPABILITY, access: 'read'},
   // Read answering the Agent context resource search over the library; Core asks it instead of the item and attachment tables.
+  {name: 'label_context_resource', capability: LITERATURE_CATALOG_READ_CAPABILITY, access: 'read'},
   {name: 'search_context_papers', capability: LITERATURE_CATALOG_READ_CAPABILITY, access: 'read'},
   {name: 'save_runtime_literature_item', capability: LITERATURE_CATALOG_SAVE_CAPABILITY, access: 'write'},
   {name: 'apply_runtime_literature_lifecycle', capability: LITERATURE_LIFECYCLE_CAPABILITY, access: 'write'},

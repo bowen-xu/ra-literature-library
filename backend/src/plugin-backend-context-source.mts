@@ -34,6 +34,19 @@ function rowText(row: readonly DataValue[], index: number): string {
 
 export function createLiteratureContextSourceHandlers(): Readonly<Record<string, OperationHandler>> {
   return {
+    async label_context_resource({payload, read}) {
+      const request = requireObject(requireObject(payload, '标签问询无效。').request, '标签问询无效。');
+      const resource = requireObject(request.resource, '资源无效。');
+      if (request.question !== 'label' || (resource.kind !== 'paper' && resource.kind !== 'paperGroup')) throw new BackendFailure('invalid_input', '标签种类无效。');
+      const id = requireString(resource, 'resourceId', '条目标识无效。');
+      const attachment = resource.attachmentId ?? null;
+      if (resource.kind === 'paper' && attachment !== null && typeof attachment !== 'string') throw new BackendFailure('invalid_input', '附件标识无效。');
+      const rows = resource.kind === 'paper'
+        ? await read('catalog-context-pdf-label', [{kind: 'text', value: id}, attachment === null ? {kind: 'null', value: null} : {kind: 'text', value: attachment as string}])
+        : await read('catalog-context-label', [{kind: 'text', value: id}]);
+      if (rows.length > 1) throw new BackendFailure('storage_error', '标签记录重复。');
+      return {resource, label: rows.length === 0 ? null : rowText(rows[0]!, 0)};
+    },
     async search_context_papers({payload, read}) {
       const request = requireObject(requireObject(payload, '上下文来源搜索请求无效。').request, '上下文来源无效。');
       if (request.question !== 'search' || request.kind !== 'paper') throw new BackendFailure('unavailable', '这个包不回答这类搜索问询。');

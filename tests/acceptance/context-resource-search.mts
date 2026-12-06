@@ -10,6 +10,10 @@ import path from 'node:path';
 import type {Connection} from '../../../../ra-workbench/services/core/src/storage/connection.mts';
 import type {AppStore} from '../../../../ra-workbench/services/core/src/storage/app-store.mts';
 import {searchResources} from '../../../../ra-workbench/services/core/src/agent/context-session/index.mts';
+import {recommend} from '../../../../ra-workbench/services/core/src/agent/context-session/recommendation.mts';
+import {Error as ContextError} from '../../../../ra-workbench/services/core/src/agent/context-session/error.mts';
+import {ContextSourceProviders} from '../../../../ra-workbench/services/core/src/agent/context-session/source-providers.mts';
+import {source as writingFixture} from '../../../../ra-workbench/services/core/tests/original/writing-resources/test-sources.mts';
 import {LITERATURE_BACKEND_OPERATIONS, LITERATURE_CATALOG_READ_CAPABILITY} from '../../backend/src/plugin-data-declaration.mts';
 import {at, attachmentId, callOp, contentSha, createProfile, itemLeftId, openRuntime, projectId, seedFixtureData} from './literature-backend-harness.mts';
 
@@ -121,11 +125,55 @@ try {
     assert.equal(refused.ok ? '' : (refused.error.code ?? ''), 'unavailable');
     // A query past its bound is refused by Core before any package is asked.
     await assert.rejects(searchResources(store, 'x'.repeat(513)), (cause: unknown) => cause instanceof Error && (cause as {kind?: string}).kind === 'InvalidInput');
+    // Recommendations are labelled by the packages on their own SQL connection.
+    // Both candidate and enclosing group are compared with the original route.
+    const paper = {label: 'candidate', resource: {kind: 'paper' as const, resourceId: itemLeftId, attachmentId, pageIndex: null}};
+    const manuscript = {label: 'candidate', resource: {kind: 'manuscriptFile' as const, resourceId: DRAFT, path: 'chapters/main.tex'}};
+    // The uncomposed baseline has no writing resource source, so both routes
+    // otherwise refuse the existing dynamic-group validation. The original
+    // fixture supplies only that Core validation port, not the package answers.
+    store.writingResourceSource = () => writingFixture();
+    own.writingResourceSource = () => writingFixture();
+    const baselinePaper = await recommend(own, paper), baselineManuscript = await recommend(own, manuscript);
+    // A partial upgrade cannot change error ordering: it keeps the whole old route
+    // and must not ask the one available label operation.
+    const partial = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
+      {kind: 'paper', label: 'label', labelCapability: 'sample.label'},
+    ]}], async () => assert.fail('partial label pair must not be asked')).providers;
+    assert.ok(partial);
+    assert.deepEqual(await recommend(store.withContextSourceProviders(partial), paper), baselinePaper);
+    const originalConnection = store.connection.bind(store), seenGets: string[] = [];
+    const savedGet = new Map<Connection, Connection['get']>();
+    store.connection = async () => {
+      const guard = await originalConnection(), db = guard.raw;
+      if (!savedGet.has(db)) {
+        const get = db.get.bind(db); savedGet.set(db, db.get);
+        db.get = async <T,>(statement: string, ...parameters: unknown[]) => {seenGets.push(statement); return get<T>(statement, ...parameters);};
+      }
+      return guard;
+    };
+    try {
+      assert.deepEqual(await recommend(store, paper), baselinePaper);
+      assert.deepEqual(await recommend(store, manuscript), baselineManuscript);
+      assert.ok(!seenGets.some(sql => /select (?:a\.display_name|title as label|f\.relative_path as label)/.test(sql)), 'the routed path did not run Core label SQL');
+    } finally {
+      store.connection = originalConnection;
+      for (const [db, get] of savedGet) db.get = get;
+    }
+    assert.equal((await recommend(store, paper)).label, 'Left Paper');
+    assert.deepEqual(await recommend(store, {...paper, resource: {...paper.resource, attachmentId: null}}),
+      await recommend(own, {...paper, resource: {...paper.resource, attachmentId: null}}));
+    assert.equal((await recommend(store, manuscript)).label, 'Zephyr Draft');
+    await assert.rejects(recommend(store, {...paper, resource: {...paper.resource, attachmentId: id('a5')}}),
+      cause => cause instanceof ContextError && cause.kind === 'SourceUnavailable');
+    await assert.rejects(recommend(store, {...manuscript, resource: {...manuscript.resource, path: '../outside.tex'}}),
+      cause => cause instanceof ContextError && cause.kind === 'InvalidInput');
     // A change in the library is the next search's: the first item goes to the trash.
     const guard = await store.connection();
     try {await guard.raw.run('update bibliographic_items set trashed_at=?1 where id=?2', [at, itemLeftId]);} finally {await guard.close();}
     assert.deepEqual(await searchResources(store, 'left'), []);
     assert.deepEqual(await searchResources(own, 'left'), []);
+    await assert.rejects(recommend(store, paper), cause => cause instanceof ContextError && cause.kind === 'SourceUnavailable');
   } finally {
     await runtime.close();
   }
@@ -141,7 +189,8 @@ try {
   }
 
   console.log(JSON.stringify({status: 'passed', queries: QUERIES.length, asked: ['paper', 'manuscriptFile'], coreReads: ['note'],
-    packages: {literature_library: 'search_context_papers', writing_projects: 'search_context_manuscript_files'}, coldReopenVerified: true}));
+    packages: {literature_library: 'search_context_papers', writing_projects: 'search_context_manuscript_files'},
+    recommendationLabelsVerified: true, writingValidationFixture: true, coldReopenVerified: true}));
 } finally {
   await rm(profile.root, {recursive: true, force: true});
 }
