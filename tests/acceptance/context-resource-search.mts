@@ -13,6 +13,8 @@ import type {AppStore} from '../../../../ra-workbench/services/core/src/storage/
 import type {AgentModelResolver} from '../../../../ra-workbench/services/core/src/ai/agent-configuration.mts';
 import {prepare as prepareContextSubmission, Error as ContextPrepareError} from '../../../../ra-workbench/services/core/src/agent/context-session/prepare-status.mts';
 import {applyChecked} from '../../../../ra-workbench/services/core/src/agent/repository/input-queue.mts';
+import {read as readSubmission} from '../../../../ra-workbench/services/core/src/agent/repository/submissions.mts';
+import {ResourceTools} from '../../../../ra-workbench/services/core/src/agent/context-session/resource-tools.mts';
 import {Flow} from '../../../../ra-workbench/services/core/src/ai/structured-resource-validation/flow.mts';
 import {searchResources, prepareContext} from '../../../../ra-workbench/services/core/src/agent/context-session/index.mts';
 import {recommend} from '../../../../ra-workbench/services/core/src/agent/context-session/recommendation.mts';
@@ -387,6 +389,79 @@ try {
       assert.equal((await prepareContext(store, models, unprovenPaper)).requestId, unprovenPaper.requestId);
       assert.equal((await prepareContext(store, models, unprovenWriting)).requestId, unprovenWriting.requestId);
       assert.ok(!observed.some(sql => sql.includes('a.display_name as label') || sql.includes('f.relative_path as label')), 'unmanaged preparation queried Core label SQL');
+      for (const [tag, request] of [['e6', unprovenPaper], ['e7', unprovenWriting]] as const) {
+        const owner = await store.connection();
+        let record;
+        try {record = await readSubmission(owner.raw, request.conversationId, request.requestId);} finally {await owner.close();}
+        assert.ok(record);
+        const tools = new ResourceTools(store, record, null);
+        observed.length = 0;
+        const list = await tools.evaluate({name: 'research_list_sources', namespace: null, rawArgumentsJson: null, callId: id(tag), arguments: {}});
+        assert.equal((list as {total: bigint}).total, 1n);
+        const find = await tools.evaluate({name: 'research_find_sources', namespace: null, rawArgumentsJson: null, callId: id(tag), arguments: {resourceType: request.resources[0]!.kind}});
+        assert.equal((find as {total: bigint}).total, 1n);
+        const output = await tools.authorizeAndExecute({name: 'research_list_sources', namespace: null, rawArgumentsJson: null, callId: id(tag), arguments: {}});
+        assert.equal(output.is_error, false);
+        assert.equal(JSON.parse(output.content).total, 1);
+        assert.ok(!observed.some(sql => sql.includes('a.display_name as label') || sql.includes('f.relative_path as label')), 'direct discovery queried Core label SQL');
+      }
+      const discoveryGuard = await store.connection();
+      let discoveryRecord;
+      try {discoveryRecord = await readSubmission(discoveryGuard.raw, generalConversation, unprovenPaper.requestId);} finally {await discoveryGuard.close();}
+      assert.ok(discoveryRecord);
+      const renamedGuard = await store.connection();
+      let previousName;
+      try {
+        previousName = (await renamedGuard.raw.get('select display_name from attachments where id=?1', [attachmentId]))?.display_name;
+        await renamedGuard.raw.run('update attachments set display_name=?2 where id=?1', [attachmentId, 'Renamed current.pdf']);
+      } finally {await renamedGuard.close();}
+      assert.equal(typeof previousName, 'string');
+      try {
+        const current = await new ResourceTools(store, discoveryRecord, null).authorizeAndExecute({name: 'research_list_sources', namespace: null, rawArgumentsJson: null, callId: id('e8'), arguments: {}});
+        assert.equal(JSON.parse(current.content).sources[0].name, 'Renamed current.pdf');
+      } finally {
+        const restoreName = await store.connection();
+        try {await restoreName.raw.run('update attachments set display_name=?2 where id=?1', [attachmentId, previousName]);} finally {await restoreName.close();}
+      }
+      const groupDiscoveryGuard = await store.connection();
+      let groupDiscoveryRecord;
+      try {groupDiscoveryRecord = await readSubmission(groupDiscoveryGuard.raw, generalConversation, groupRequest.requestId);} finally {await groupDiscoveryGuard.close();}
+      assert.ok(groupDiscoveryRecord);
+      const discoveryCall = {name: 'research_list_sources', namespace: null, rawArgumentsJson: null, callId: id('e8'), arguments: {}};
+      let unrelatedAsks = 0;
+      const withoutLabel = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
+        {kind: 'paper', operation: 'read', capability: 'sample.read'},
+      ]}], async () => {unrelatedAsks += 1; throw new Error('must keep old label route');}).providers;
+      assert.ok(withoutLabel);
+      observed.length = 0;
+      await new ResourceTools(store.withContextSourceProviders(withoutLabel), discoveryRecord, null).evaluate(discoveryCall);
+      assert.equal(unrelatedAsks, 0);
+      assert.ok(observed.some(sql => sql.includes('a.display_name as label')));
+      const malformedLabel = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
+        {kind: 'paper', label: 'label', labelCapability: 'sample.label'},
+      ]}], async () => ({resource: {...paper.resource, resourceId: id('a2')}, label: 'wrong identity'})).providers;
+      assert.ok(malformedLabel);
+      observed.length = 0;
+      await assert.rejects(new ResourceTools(store.withContextSourceProviders(malformedLabel), discoveryRecord, null).evaluate(discoveryCall), cause => cause instanceof ContextError && cause.kind === 'Unavailable');
+      assert.ok(!observed.some(sql => sql.includes('a.display_name as label')));
+      await new ResourceTools(store.withContextSourceProviders(grouped), groupDiscoveryRecord, null).evaluate(discoveryCall);
+      assert.equal(asks, 0);
+      await assert.rejects(new ResourceTools(failingStore, discoveryRecord, null).evaluate(discoveryCall), cause => cause instanceof ContextError && cause.kind === 'Unavailable');
+      const failedDiscovery = await new ResourceTools(failingStore, discoveryRecord, null).authorizeAndExecute(discoveryCall);
+      assert.equal(failedDiscovery.is_error, true);
+      assert.equal(JSON.parse(failedDiscovery.content).error, 'context submission unavailable');
+      await assert.rejects(new ResourceTools(failingStore, {...discoveryRecord, conversation_id: id('e9')}, null).evaluate(discoveryCall), cause => cause instanceof ContextError && cause.kind === 'ConversationUnavailable');
+      let discoveryEntered!: () => void;
+      const discoveryArrived = new Promise<void>(resolve => {discoveryEntered = resolve;});
+      const cancelProvider = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
+        {kind: 'paper', label: 'label', labelCapability: 'sample.label'},
+      ]}], async input => {assert.ok(input.signal); discoveryEntered(); await new Promise<void>((_resolve, reject) => input.signal!.addEventListener('abort', () => reject(input.signal!.reason), {once: true}));}).providers;
+      assert.ok(cancelProvider);
+      const cancellation = new AbortController();
+      const canceled = new ResourceTools(store.withContextSourceProviders(cancelProvider), discoveryRecord, null).authorizeAndExecute(discoveryCall, cancellation.signal);
+      await discoveryArrived;
+      cancellation.abort();
+      await assert.rejects(canceled, cause => typeof cause === 'object' && cause !== null && 'code' in cause && cause.code === 'Canceled');
       for (const [tag, managedTag, resource] of [['d9', 'db', paper.resource], ['da', 'dc', manuscript.resource]] as const) {
         observed.length = 0;
         const request = {...prepareRequest, requestId: id(tag), resources: [resource], userInput: fileMention(prepareRequest.text, resource)};
