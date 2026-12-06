@@ -13,12 +13,15 @@ import {searchResources} from '../../../../ra-workbench/services/core/src/agent/
 import {recommend} from '../../../../ra-workbench/services/core/src/agent/context-session/recommendation.mts';
 import {Error as ContextError} from '../../../../ra-workbench/services/core/src/agent/context-session/error.mts';
 import {ContextSourceProviders} from '../../../../ra-workbench/services/core/src/agent/context-session/source-providers.mts';
+import {saveConfigurationProven, readConfigurationEnvironment, readConfigurationSaveStatus} from '../../../../ra-workbench/services/core/src/agent/context-session/configuration.mts';
+import {ContextConfigurationFailure, ContextConfigurationIntent} from '../../../../ra-workbench/services/core/src/data-interface/sql-immediate/context-configuration.mts';
+import {SqlImmediateFailure} from '../../../../ra-workbench/services/core/src/data-interface/sql-immediate/types.mts';
 import {source as writingFixture} from '../../../../ra-workbench/services/core/tests/original/writing-resources/test-sources.mts';
 import {LITERATURE_BACKEND_OPERATIONS, LITERATURE_CATALOG_READ_CAPABILITY} from '../../backend/src/plugin-data-declaration.mts';
 import {at, attachmentId, callOp, contentSha, createProfile, itemLeftId, openRuntime, projectId, seedFixtureData} from './literature-backend-harness.mts';
 
 const id = (tag: string) => `${tag.padStart(8, '0')}-0000-4000-8000-${tag.padStart(12, '0')}`;
-const DRAFT = id('a6'), NOTE = id('a8'), PREPRINT = id('a1');
+const DRAFT = id('a6'), NOTE = id('a8'), PREPRINT = id('a1'), WRITING_CONVERSATION = id('bc');
 
 /** Rows of the two asked kinds, beside the ones the harness seeds, each next to a state the search keeps out. */
 async function seedSearchRows(store: AppStore): Promise<void> {
@@ -168,6 +171,84 @@ try {
       cause => cause instanceof ContextError && cause.kind === 'SourceUnavailable');
     await assert.rejects(recommend(store, {...manuscript, resource: {...manuscript.resource, path: '../outside.tex'}}),
       cause => cause instanceof ContextError && cause.kind === 'InvalidInput');
+    // A managed configuration save must ask for this leaf before its transaction,
+    // then validate and replay without reading the domain label in Core.
+    const conversation = id('b1'), operation = id('b2');
+    const seedGuard = await store.connection();
+    try {await seedGuard.raw.run("insert into agent_conversations(id,title) values(?1,'Context')", [conversation]);} finally {await seedGuard.close();}
+    const environment = await readConfigurationEnvironment(store, {operationId: operation, conversationId: conversation});
+    const config = new ContextConfigurationIntent(operation, conversation, environment.epoch, 0n,
+      {schemaVersion: 1, persistent: [paper], temporary: []});
+    const connection = await store.connection(), raw = connection.raw, originalGet = raw.get.bind(raw), rawGet = raw.get;
+    const observed: string[] = [];
+    raw.get = async <T,>(sql: string, ...parameters: unknown[]) => {observed.push(sql); return originalGet<T>(sql, ...parameters);};
+    await connection.close();
+    try {
+      assert.equal((await saveConfigurationProven(store, config)).replayed, false);
+      assert.equal((await saveConfigurationProven(store, config)).replayed, true);
+      assert.ok(!observed.some(sql => sql.includes('a.display_name as label')), 'configuration queried Core label SQL');
+    } finally {raw.get = rawGet;}
+    // A provider failure is observed before the transaction but delivered at the
+    // original label read, after the transaction has checked epoch and conversation.
+    const failing = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
+      {kind: 'paper', label: 'label', labelCapability: 'sample.label'},
+    ]}], async () => {throw new Error('synthetic provider failure');}).providers;
+    assert.ok(failing);
+    const failingStore = store.withContextSourceProviders(failing);
+    const invalidEpoch = new ContextConfigurationIntent(id('b3'), conversation, id('b4'), 0n, config.state);
+    await assert.rejects(saveConfigurationProven(failingStore, invalidEpoch), cause => cause instanceof ContextConfigurationFailure
+      && cause.original instanceof SqlImmediateFailure && cause.original.kind === 'Conflict' && cause.original.diagnostic()?.safeCause === 'data_epoch_changed');
+    const noConversation = new ContextConfigurationIntent(id('b5'), id('b6'), environment.epoch, 0n, config.state);
+    await assert.rejects(saveConfigurationProven(failingStore, noConversation), cause => cause instanceof ContextConfigurationFailure
+      && cause.original instanceof ContextError && cause.original.kind === 'ConversationUnavailable');
+    const providerFailure = new ContextConfigurationIntent(id('b7'), conversation, environment.epoch, 1n, config.state);
+    await assert.rejects(saveConfigurationProven(failingStore, providerFailure), cause => cause instanceof ContextConfigurationFailure
+      && cause.original instanceof SqlImmediateFailure && cause.original.kind === 'Unavailable');
+    assert.equal((await readConfigurationSaveStatus(store, providerFailure)).type, 'noSqlReceipt');
+    const afterFailure = await readConfigurationEnvironment(store, {operationId: id('bb'), conversationId: conversation});
+    assert.equal(afterFailure.configuration?.revision, 1n);
+    assert.deepEqual(afterFailure.configuration?.state, config.state);
+    // Replays also revalidate resource existence as the original transaction did.
+    await assert.rejects(saveConfigurationProven(failingStore, config), cause => cause instanceof ContextConfigurationFailure
+      && cause.original instanceof SqlImmediateFailure && cause.original.kind === 'Unavailable');
+    // A caller cannot replace the selected identity while the package is answering.
+    let entered!: () => void, release!: () => void;
+    const arrived = new Promise<void>(resolve => {entered = resolve;});
+    const gate = new Promise<void>(resolve => {release = resolve;});
+    const delayed = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'b'.repeat(64), contextSources: [
+      {kind: 'paper', label: 'label', labelCapability: 'sample.label'},
+    ]}], async input => {entered(); await gate; return {resource: (input.question as {resource: unknown}).resource, label: 'from package'};}).providers;
+    assert.ok(delayed);
+    const mutableState = {schemaVersion: 1, persistent: [structuredClone(paper)], temporary: []};
+    const delayedSave = new ContextConfigurationIntent(id('b8'), conversation, environment.epoch, 1n, mutableState);
+    const pending = saveConfigurationProven(store.withContextSourceProviders(delayed), delayedSave);
+    await arrived;
+    mutableState.persistent[0]!.resource.resourceId = id('a2');
+    release();
+    assert.equal((await pending).replayed, false);
+    const after = await readConfigurationEnvironment(store, {operationId: id('b9'), conversationId: conversation});
+    assert.deepEqual(after.configuration?.state, {schemaVersion: 1, persistent: [paper], temporary: []});
+    let asks = 0;
+    const grouped = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'c'.repeat(64), contextSources: [
+      {kind: 'paperGroup', label: 'label', labelCapability: 'sample.label'},
+      {kind: 'paper', label: 'label', labelCapability: 'sample.label'},
+    ]}], async () => {asks += 1; throw new Error('must keep old group route');}).providers;
+    assert.ok(grouped);
+    const group = {kind: 'paperGroup', resourceId: itemLeftId, parts: [], newMemberAccess: 'readOnly', groupAccess: 'readOnly'};
+    const groupSave = new ContextConfigurationIntent(id('ba'), conversation, environment.epoch, 2n,
+      {schemaVersion: 1, persistent: [{label: 'group', resource: group}], temporary: []});
+    assert.equal((await saveConfigurationProven(store.withContextSourceProviders(grouped), groupSave)).replayed, false);
+    assert.equal(asks, 0);
+    const writingGuard = await store.connection();
+    try {await writingGuard.raw.run("insert into agent_conversations(id,title) values(?1,'Writing context')", [WRITING_CONVERSATION]);} finally {await writingGuard.close();}
+    const writingIntent = new ContextConfigurationIntent(id('bd'), WRITING_CONVERSATION, environment.epoch, 0n,
+      {schemaVersion: 1, persistent: [manuscript], temporary: []});
+    observed.length = 0;
+    raw.get = async <T,>(sql: string, ...parameters: unknown[]) => {observed.push(sql); return originalGet<T>(sql, ...parameters);};
+    try {
+      assert.equal((await saveConfigurationProven(store, writingIntent)).replayed, false);
+      assert.ok(!observed.some(sql => sql.includes('f.relative_path as label')), 'configuration queried Core writing label SQL');
+    } finally {raw.get = rawGet;}
     // A change in the library is the next search's: the first item goes to the trash.
     const guard = await store.connection();
     try {await guard.raw.run('update bibliographic_items set trashed_at=?1 where id=?2', [at, itemLeftId]);} finally {await guard.close();}
@@ -183,6 +264,9 @@ try {
   try {
     const providers = again.store.contextSourceProviders();
     assert.deepEqual([providers?.provider('paper')?.search, providers?.provider('manuscriptFile')?.search], ['search_context_papers', 'search_context_manuscript_files']);
+    const reopened = await readConfigurationEnvironment(again.store, {operationId: id('be'), conversationId: WRITING_CONVERSATION});
+    assert.equal(reopened.configuration?.revision, 1n);
+    assert.deepEqual(reopened.configuration?.state, {schemaVersion: 1, persistent: [{label: 'candidate', resource: {kind: 'manuscriptFile', resourceId: DRAFT, path: 'chapters/main.tex'}}], temporary: []});
     for (const query of QUERIES) assert.deepEqual(await searchResources(again.store, query), await searchResources(again.store.withContextSourceProviders(undefined), query), query);
   } finally {
     await again.close();
