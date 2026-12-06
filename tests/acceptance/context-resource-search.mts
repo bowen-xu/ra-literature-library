@@ -13,6 +13,7 @@ import type {AppStore} from '../../../../ra-workbench/services/core/src/storage/
 import type {AgentModelResolver} from '../../../../ra-workbench/services/core/src/ai/agent-configuration.mts';
 import {prepare as prepareContextSubmission, Error as ContextPrepareError} from '../../../../ra-workbench/services/core/src/agent/context-session/prepare-status.mts';
 import {applyChecked} from '../../../../ra-workbench/services/core/src/agent/repository/input-queue.mts';
+import {Flow} from '../../../../ra-workbench/services/core/src/ai/structured-resource-validation/flow.mts';
 import {searchResources} from '../../../../ra-workbench/services/core/src/agent/context-session/index.mts';
 import {recommend} from '../../../../ra-workbench/services/core/src/agent/context-session/recommendation.mts';
 import {Error as ContextError} from '../../../../ra-workbench/services/core/src/agent/context-session/error.mts';
@@ -383,7 +384,7 @@ try {
   await rm(profile.root, {recursive: true, force: true});
 }
 
-await test('independent writing binding retains the transaction-bound label path', async t => {
+await test('independent writing binding observes labels again on each retry', async t => {
   const f = await writingBindingFixture(t), p = await prepareFixture(t), command = prepareIntent();
   await p.sql.run("insert into research_projects(id,title,summary,created_at) values('synthetic-writing','Synthetic','','original')");
   await p.sql.run("insert into manuscripts(id,project_id,title,root_path,created_at,updated_at) values(?1,'synthetic-writing','Synthetic','main.tex','original','original')", f.id);
@@ -391,11 +392,36 @@ await test('independent writing binding retains the transaction-bound label path
   let asks = 0;
   const providers = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
     {kind: 'manuscriptFile', label: 'label', labelCapability: 'sample.label'},
-  ]}], async () => {asks += 1; throw new Error('must not ask while the independent path is retained');}).providers;
+  ]}], async input => {
+    asks += 1;
+    const guard = await p.store.connection();
+    try {
+      const row = await guard.raw.get('select modified_at from manuscript_files where manuscript_id=?1 and relative_path=?2', [f.id, 'main.tex']);
+      return {resource: (input.question as {resource: unknown}).resource, label: row?.modified_at};
+    } finally {await guard.close();}
+  }).providers;
   assert.ok(providers);
   command.request.resources = [{kind: 'manuscriptFile', resourceId: f.id, path: 'main.tex'}];
+  const actualDecision = f.service.projectDecision.bind(f.service);
+  t.mock.method(f.service, 'projectDecision', async (...args) => {
+    await p.database.withGuard(guard => guard.raw.run("update manuscript_files set modified_at='changed' where manuscript_id=?1 and relative_path='main.tex'", [f.id]));
+    return actualDecision(...args);
+  });
+  const actualAttempt = p.database.prepareContextWithReader.bind(p.database);
+  let attempts = 0;
+  t.mock.method(p.database, 'prepareContextWithReader', async (...args) => {
+    attempts += 1;
+    if (attempts === 1) throw Flow.need({kind: 'prepareAgentFileChanges', relativePaths: ['main.tex']});
+    return actualAttempt(...args);
+  });
   const models = {prepare: async () => ({identity: () => p.source.model[0], reasoningEffort: () => null, serviceTier: () => null})} as unknown as AgentModelResolver;
   const result = await prepareContextSubmission(p.store.withContextSourceProviders(providers).withNativeWritingContext(f.binding), models, command.request, null);
   assert.equal(result.status.type, 'committed');
-  assert.equal(asks, 0);
+  assert.equal(attempts, 2);
+  assert.equal(asks, 2);
+  assert.equal(JSON.parse(result.status.result.input.context[0]!.text).label, 'changed');
+  const duplicate = {...command.request, requestId: id('cd'), resources: [command.request.resources[0]!, command.request.resources[0]!]};
+  const duplicateResult = await prepareContextSubmission(p.store.withContextSourceProviders(providers).withNativeWritingContext(f.binding), models, duplicate, null);
+  assert.equal(duplicateResult.status.type, 'committed');
+  assert.equal(asks, 2);
 });
