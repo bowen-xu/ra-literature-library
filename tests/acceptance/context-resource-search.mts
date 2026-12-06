@@ -554,7 +554,29 @@ try {
       assert.equal(failedNoteQuestions, 2);
       const grantConversation = id('b10'), directNote = {kind: 'note' as const, resourceId: readingPage};
       const grantSetup = await store.connection();
-      try {await grantSetup.raw.run("insert into agent_conversations(id,title) values(?1,'Note group grants fixture')", [grantConversation]);} finally {await grantSetup.close();}
+      try {
+        for (const conversation of [grantConversation, id('b30'), id('b31')]) await grantSetup.raw.run("insert into agent_conversations(id,title) values(?1,'Note group grants fixture')", [conversation]);
+      } finally {await grantSetup.close();}
+      const grantState = {schemaVersion: 1, persistent: [{label: 'group', resource: singleGroup}, {label: 'note', resource: directNote}], temporary: []};
+      const configurationSpy = selects(store);
+      try {
+        const saved = await saveConfiguration(store, {conversationId: id('b30'), expectedRevision: 0n, state: grantState});
+        assert.equal(saved.revision, 1n);
+        assert.deepEqual(saved.state, grantState);
+      } finally {configurationSpy.restore();}
+      assert.equal(configurationSpy.seen().filter(sql => sql === inventoryStatement).length, 1);
+      assert.ok(!configurationSpy.seen().includes(coreInventory));
+      const configurationIntent = new ContextConfigurationIntent(id('b32'), id('b31'), environment.epoch, 0n, grantState);
+      const provenConfigurationSpy = selects(store);
+      try {assert.equal((await saveConfigurationProven(store, configurationIntent)).replayed, false);} finally {provenConfigurationSpy.restore();}
+      assert.equal(provenConfigurationSpy.seen().filter(sql => sql === inventoryStatement).length, 1);
+      assert.ok(!provenConfigurationSpy.seen().includes(coreInventory));
+      await assert.rejects(saveConfiguration(store.withContextSourceProviders(failingNotes), {conversationId: id('b30'), expectedRevision: 1n, state: grantState}), cause => cause instanceof ContextError && cause.kind === 'Unavailable');
+      await assert.rejects(saveConfigurationProven(store.withContextSourceProviders(failingNotes), configurationIntent), cause => cause instanceof ContextConfigurationFailure && cause.original instanceof SqlImmediateFailure && cause.original.kind === 'Unavailable');
+      const failedConfiguration = new ContextConfigurationIntent(id('b34'), id('b31'), environment.epoch, 1n, grantState);
+      await assert.rejects(saveConfigurationProven(store.withContextSourceProviders(failingNotes), failedConfiguration), cause => cause instanceof ContextConfigurationFailure && cause.original instanceof SqlImmediateFailure && cause.original.kind === 'Unavailable');
+      assert.equal((await readConfigurationSaveStatus(store, failedConfiguration)).type, 'noSqlReceipt');
+      assert.equal((await readConfigurationEnvironment(store, {operationId: id('b33'), conversationId: id('b31')})).configuration?.revision, 1n);
       const directRequest = {...groupPrepare, conversationId: grantConversation, requestId: id('b11'), resources: [singleGroup, directNote]};
       const directSpy = selects(store);
       let directPreview;
