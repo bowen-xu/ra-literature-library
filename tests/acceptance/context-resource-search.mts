@@ -35,7 +35,9 @@ import {authorize as authorizeStructured, attempt as attemptStructured, Cache as
 import type {PaperContextResources} from '../../../../ra-workbench/services/core/src/runtime-plugins/literature-context.mts';
 import {Error as ContextError} from '../../../../ra-workbench/services/core/src/agent/context-session/error.mts';
 import {ContextSourceProviders} from '../../../../ra-workbench/services/core/src/agent/context-session/source-providers.mts';
-import {saveConfiguration, saveConfigurationProven, readConfigurationEnvironment, readConfigurationSaveStatus, readIn as readConfigurationIn} from '../../../../ra-workbench/services/core/src/agent/context-session/configuration.mts';
+import {saveConfiguration, saveConfigurationProven, readConfigurationEnvironment, readConfigurationSaveStatus, readIn as readConfigurationIn, observeStoredConfiguration} from '../../../../ra-workbench/services/core/src/agent/context-session/configuration.mts';
+import {paperGrants} from '../../../../ra-workbench/services/core/src/ai/structured-generation.mts';
+import {AiError} from '../../../../ra-workbench/services/core/src/ai/error.mts';
 import {structuredResourceImportStartup} from '../../../../ra-workbench/services/core/src/structured-resources/commands.mts';
 import {LiteratureTraceService} from '../../../../ra-workbench/services/core/src/runtime-plugins/literature-trace/service.mts';
 import {RuntimePluginCatalog} from '../../../../ra-workbench/services/core/src/runtime-plugins/index.mts';
@@ -575,6 +577,47 @@ try {
       } finally {configurationSpy.restore();}
       assert.equal(configurationSpy.seen().filter(sql => sql === inventoryStatement).length, 1);
       assert.ok(!configurationSpy.seen().includes(coreInventory));
+      const taskConversations = [id('b70'), id('b71'), id('b72')];
+      const taskSetup = await store.connection();
+      try {for (const conversation of taskConversations) await taskSetup.raw.run("insert into agent_conversations(id,title) values(?1,'Internal task inventory')", [conversation]);} finally {await taskSetup.close();}
+      const taskGroupState = {schemaVersion: 1, persistent: [{label: 'group', resource: singleGroup}], temporary: []};
+      await saveConfiguration(store, {conversationId: taskConversations[0]!, expectedRevision: 0n, state: taskGroupState});
+      await saveConfiguration(store, {conversationId: taskConversations[1]!, expectedRevision: 0n, state: grantState});
+      const taskGrants = async (conversation: string, observed: Awaited<ReturnType<typeof observeStoredConfiguration>>) => {
+        const owner = await store.connection();
+        try {return await paperGrants(owner.raw, itemLeftId, [], conversation, 'portrait', null, writingFixture(), observed);} finally {await owner.close();}
+      };
+      for (const conversation of taskConversations.slice(0, 2)) {
+        const baseline = await taskGrants(conversation, undefined);
+        const taskSpy = selects(store);
+        let routed;
+        try {
+          const observation = await observeStoredConfiguration(store, conversation, true);
+          routed = await taskGrants(conversation, observation);
+        } finally {taskSpy.restore();}
+        assert.deepEqual(routed, baseline);
+        assert.equal(taskSpy.seen().filter(sql => sql === inventoryStatement).length, 1);
+        assert.ok(!taskSpy.seen().includes(coreInventory));
+        const failingObservation = await observeStoredConfiguration(store.withContextSourceProviders(failingNotes), conversation, true);
+        const failedTaskSpy = selects(store);
+        try {await assert.rejects(taskGrants(conversation, failingObservation), cause => cause instanceof AiError && cause.kind === 'TemporaryUnavailable');} finally {failedTaskSpy.restore();}
+        assert.ok(!failedTaskSpy.seen().includes(coreInventory));
+      }
+      const invalidInventory = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
+        {kind: 'paperGroup', inventory: 'inventory', inventoryCapability: 'sample.inventory'},
+      ]}], async () => ({kind: 'paperGroup', resourceId: itemLeftId, members: [{id: 42, label: 'invalid'}]})).providers;
+      assert.ok(invalidInventory);
+      const invalidObservation = await observeStoredConfiguration(store.withContextSourceProviders(invalidInventory), taskConversations[0]!, true);
+      await assert.rejects(taskGrants(taskConversations[0]!, invalidObservation), cause => cause instanceof AiError && cause.kind === 'TemporaryUnavailable');
+      const staleObservation = await observeStoredConfiguration(store, taskConversations[0]!, true);
+      const taskUpdate = await store.connection();
+      try {await taskUpdate.raw.run('update agent_context_configurations set revision=revision+1 where conversation_id=?1', [taskConversations[0]!]);} finally {await taskUpdate.close();}
+      await assert.rejects(taskGrants(taskConversations[0]!, staleObservation), cause => cause instanceof AiError && cause.kind === 'TemporaryUnavailable');
+      const emptyObservation = await observeStoredConfiguration(store, taskConversations[2]!, true);
+      const seeded = await taskGrants(taskConversations[2]!, emptyObservation);
+      assert.ok(seeded.length > 0);
+      const seededOwner = await store.connection();
+      try {assert.ok(await readConfigurationIn(seededOwner.raw, taskConversations[2]!));} finally {await seededOwner.close();}
       const configurationIntent = new ContextConfigurationIntent(id('b32'), id('b31'), environment.epoch, 0n, grantState);
       const provenConfigurationSpy = selects(store);
       try {assert.equal((await saveConfigurationProven(store, configurationIntent)).replayed, false);} finally {provenConfigurationSpy.restore();}
