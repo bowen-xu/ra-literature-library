@@ -575,6 +575,12 @@ try {
       assert.ok(mixedSpy.seen().includes(await statement('writing_projects', 'project-context-text-paths.v1.sql')));
       assert.ok(!mixedSpy.seen().includes(coreInventory));
       assert.deepEqual(mixedList, await new ResourceTools(own, mixedRecord, null).evaluate(discoveryCall));
+      const mixedFind = {...discoveryCall, name: 'research_find_sources', arguments: {resourceType: 'manuscriptFile'}};
+      const findSpy = selects(store);
+      let foundMixed;
+      try {foundMixed = await new ResourceTools(store, mixedRecord, null).evaluate(mixedFind);} finally {findSpy.restore();}
+      assert.equal(findSpy.seen().filter(sql => sql === inventoryStatement).length, 2);
+      assert.deepEqual(foundMixed, await new ResourceTools(own, mixedRecord, null).evaluate(mixedFind));
       const mixedKinds: string[] = [];
       const failedMixed = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
         {kind: 'paperGroup', inventory: 'inventory', inventoryCapability: 'sample.inventory'},
