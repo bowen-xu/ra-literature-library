@@ -24,6 +24,7 @@ import {SqlImmediateFailure} from '../../../../ra-workbench/services/core/src/da
 import {source as writingFixture} from '../../../../ra-workbench/services/core/tests/original/writing-resources/test-sources.mts';
 import {fixture as writingBindingFixture} from '../../../../ra-workbench/services/core/tests/contracts/writing-context-orchestration-fixture.mts';
 import {fixture as prepareFixture, intent as prepareIntent} from '../../../../ra-workbench/services/core/tests/contracts/context-prepare-replay-fixture.mts';
+import {fileMention} from '../../../../ra-workbench/services/core/tests/original/agent/context-session-original/prepare-status-original-fixture.mts';
 import {LITERATURE_BACKEND_OPERATIONS, LITERATURE_CATALOG_READ_CAPABILITY} from '../../backend/src/plugin-data-declaration.mts';
 import {at, attachmentId, callOp, contentSha, createProfile, itemLeftId, openRuntime, projectId, seedFixtureData} from './literature-backend-harness.mts';
 
@@ -354,6 +355,26 @@ try {
       assert.equal((await prepareContext(store, models, unprovenPaper)).requestId, unprovenPaper.requestId);
       assert.equal((await prepareContext(store, models, unprovenWriting)).requestId, unprovenWriting.requestId);
       assert.ok(!observed.some(sql => sql.includes('a.display_name as label') || sql.includes('f.relative_path as label')), 'unmanaged preparation queried Core label SQL');
+      for (const [tag, managedTag, resource] of [['d9', 'db', paper.resource], ['da', 'dc', manuscript.resource]] as const) {
+        observed.length = 0;
+        const request = {...prepareRequest, requestId: id(tag), resources: [resource], userInput: fileMention(prepareRequest.text, resource)};
+        const prepared = await prepareContext(store, models, request);
+        const mention = prepared.input.userInput.find(item => item.type === 'mention');
+        assert.ok(mention?.type === 'mention' && mention.target.kind === 'file');
+        assert.equal(mention.target.sourceId, prepared.input.context[0]!.sourceId);
+        const managed = await prepareContextSubmission(store, models, {...request, requestId: id(managedTag)}, environment.epoch);
+        assert.equal(managed.status.type, 'committed');
+        const managedMention = managed.status.result.input.userInput.find(item => item.type === 'mention');
+        assert.ok(managedMention?.type === 'mention' && managedMention.target.kind === 'file');
+        assert.equal(managedMention.target.sourceId, managed.status.result.input.context[0]!.sourceId);
+        assert.ok(!observed.some(sql => sql.includes('a.display_name as label') || sql.includes('f.relative_path as label')), 'selected mention queried Core label SQL');
+      }
+      const otherMention = fileMention(prepareRequest.text, manuscript.resource);
+      const unselectedMention = {...prepareRequest, requestId: id('dd'), userInput: otherMention};
+      observed.length = 0;
+      const unselectedPrepared = await prepareContext(store, models, unselectedMention);
+      assert.deepEqual(unselectedPrepared.input.userInput, otherMention);
+      assert.ok(observed.some(sql => sql.includes('f.relative_path as label')), 'unselected mention did not retain Core lookup');
       const unprovenFailure = {...prepareRequest, requestId: id('d0')};
       await assert.rejects(prepareContext(failingStore, models, unprovenFailure), cause => cause instanceof ContextError && cause.kind === 'Unavailable');
       const missingConversation = {...unprovenFailure, requestId: id('d1'), conversationId: id('d2')};
