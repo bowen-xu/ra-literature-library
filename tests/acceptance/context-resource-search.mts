@@ -552,6 +552,42 @@ try {
       assert.equal(failedNoteQuestions, 1);
       await assert.rejects(new ResourceTools(store.withContextSourceProviders(failingNotes), writableRecord, null).evaluate(noteReadCall));
       assert.equal(failedNoteQuestions, 2);
+      const grantConversation = id('b10'), directNote = {kind: 'note' as const, resourceId: readingPage};
+      const grantSetup = await store.connection();
+      try {await grantSetup.raw.run("insert into agent_conversations(id,title) values(?1,'Note group grants fixture')", [grantConversation]);} finally {await grantSetup.close();}
+      const directRequest = {...groupPrepare, conversationId: grantConversation, requestId: id('b11'), resources: [singleGroup, directNote]};
+      const directSpy = selects(store);
+      let directPreview;
+      try {directPreview = await prepareContext(store, models, directRequest);} finally {directSpy.restore();}
+      assert.equal(directSpy.seen().filter(sql => sql === inventoryStatement).length, 1);
+      assert.ok(!directSpy.seen().includes(coreInventory));
+      const directOriginal = await prepareContext(own, models, {...directRequest, requestId: id('b12')});
+      assert.deepEqual(directPreview.input.context, directOriginal.input.context);
+      const excludedNoteGroup = {...singleGroup, parts: [{resource: {kind: 'paperNotes' as const, resourceId: itemLeftId, excludedNoteIds: []}, label: 'Excluded notes', selected: false, access: 'readOnly' as const}]};
+      const excludedNoteRequest = {...directRequest, requestId: id('b17'), resources: [excludedNoteGroup, directNote]};
+      const excludedNoteSpy = selects(store);
+      let excludedNotePreview;
+      try {excludedNotePreview = await prepareContext(store, models, excludedNoteRequest);} finally {excludedNoteSpy.restore();}
+      assert.equal(excludedNoteSpy.seen().filter(sql => sql === inventoryStatement).length, 1);
+      assert.ok(!excludedNoteSpy.seen().includes(coreInventory));
+      assert.equal(excludedNotePreview.input.context.length, 2);
+      assert.deepEqual(excludedNotePreview.input.context, (await prepareContext(own, models, {...excludedNoteRequest, requestId: id('b18')})).input.context);
+      const mentionRequest = {...groupPrepare, conversationId: grantConversation, requestId: id('b13'), userInput: fileMention(groupPrepare.text, directNote)};
+      const mentionSpy = selects(store);
+      let mentionPreview;
+      try {mentionPreview = await prepareContext(store, models, mentionRequest);} finally {mentionSpy.restore();}
+      assert.equal(mentionSpy.seen().filter(sql => sql === inventoryStatement).length, 1);
+      assert.ok(!mentionSpy.seen().includes(coreInventory));
+      const mentionOriginal = await prepareContext(own, models, {...mentionRequest, requestId: id('b14')});
+      assert.deepEqual(mentionPreview.input.context, mentionOriginal.input.context);
+      assert.deepEqual(mentionPreview.input.userInput, mentionOriginal.input.userInput);
+      await assert.rejects(prepareContext(store.withContextSourceProviders(failingNotes), models, {...directRequest, requestId: id('b15')}));
+      await assert.rejects(prepareContext(store.withContextSourceProviders(failingNotes), models, {...mentionRequest, requestId: id('b16')}));
+      const failedGrantGuard = await store.connection();
+      try {
+        assert.equal(await readSubmission(failedGrantGuard.raw, grantConversation, id('b15')), null);
+        assert.equal(await readSubmission(failedGrantGuard.raw, grantConversation, id('b16')), null);
+      } finally {await failedGrantGuard.close();}
       const removeNoteGuard = await store.connection();
       try {await removeNoteGuard.raw.run("update reading_note_sources set paper_id_snapshot='other' where page_id=?1", [readingPage]);} finally {await removeNoteGuard.close();}
       try {await assert.rejects(noteBackend.read(notePath, false, false));} finally {
