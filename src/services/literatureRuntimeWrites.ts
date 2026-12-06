@@ -25,6 +25,7 @@ export const BACKEND_WRITE_OPERATIONS = new Set<string>([
   "mutate_runtime_nal_network",
   "attach_runtime_pdf_path",
   "start_runtime_pdf_import",
+  "prepare_reading_submission",
   "preview_runtime_doi_metadata",
   "capture_runtime_research_concept_usage",
   "save_runtime_definition_claim",
