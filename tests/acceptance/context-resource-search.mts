@@ -581,6 +581,16 @@ try {
       try {foundMixed = await new ResourceTools(store, mixedRecord, null).evaluate(mixedFind);} finally {findSpy.restore();}
       assert.equal(findSpy.seen().filter(sql => sql === inventoryStatement).length, 2);
       assert.deepEqual(foundMixed, await new ResourceTools(own, mixedRecord, null).evaluate(mixedFind));
+      const historical = {...mixedRecord.input.context[0]!, sourceId: 'historical-fixture', anchor: null, text: '{"label":"Historical"}'};
+      const legacyWriting = {...historical, sourceId: 'legacy-writing-fixture', kind: 'manuscript' as const, resourceId: 'chapters/main.tex',
+        anchor: JSON.stringify({contextOwner: {kind: 'manuscript', resourceId: DRAFT}, manuscriptId: DRAFT, contextAccess: 'readOnly'})};
+      const withHistory = {...mixedRecord, input: {...mixedRecord.input, context: [...mixedRecord.input.context, historical, legacyWriting]}};
+      const historySpy = selects(store);
+      let historyList;
+      try {historyList = await new ResourceTools(store, withHistory, null).evaluate(discoveryCall);} finally {historySpy.restore();}
+      assert.equal(historySpy.seen().filter(sql => sql === inventoryStatement).length, 2);
+      assert.ok(!historySpy.seen().includes(coreInventory));
+      assert.deepEqual(historyList, await new ResourceTools(own, withHistory, null).evaluate(discoveryCall));
       const mixedKinds: string[] = [];
       const failedMixed = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
         {kind: 'paperGroup', inventory: 'inventory', inventoryCapability: 'sample.inventory'},
@@ -608,6 +618,16 @@ try {
       assert.equal(boundedAsks, 1);
       assert.equal((await observeInventory(boundedStore, Array(33).fill(singleGroup))).size, 0);
       assert.equal(boundedAsks, 1);
+      const atLimit = {...mixedRecord, input: {...mixedRecord.input, context: [mixedRecord.input.context[0]!, ...Array(31).fill(historical)]}};
+      const limitSpy = selects(store);
+      let limitList;
+      try {limitList = await new ResourceTools(store, atLimit, null).evaluate(discoveryCall);} finally {limitSpy.restore();}
+      assert.ok(limitSpy.seen().includes(inventoryStatement));
+      assert.deepEqual(limitList, await new ResourceTools(own, atLimit, null).evaluate(discoveryCall));
+      const oversized = {...mixedRecord, input: {...mixedRecord.input, context: [mixedRecord.input.context[0]!, ...Array(32).fill(historical)]}};
+      assert.deepEqual(await new ResourceTools(boundedStore, oversized, null).evaluate(discoveryCall),
+        await new ResourceTools(own, oversized, null).evaluate(discoveryCall));
+      assert.equal(boundedAsks, 1, 'historical sources must count toward the observation bound');
       const betweenGroupsAbort = new AbortController();
       const betweenGroups = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
         {kind: 'paperGroup', inventory: 'inventory', inventoryCapability: 'sample.inventory'},
