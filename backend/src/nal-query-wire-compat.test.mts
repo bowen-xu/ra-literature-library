@@ -36,3 +36,40 @@ test('v1 refuses precision-losing cache reads without changing ordinary or inval
   assert.throws(() => decodeStoredNalRow(0n, '[]', '{', false), {code: 'invalid_input'});
   assert.doesNotThrow(() => assertNalCacheV1Safe('{'));
 });
+
+test('exact query read matches the legacy public wire across the signed i64 revision range', async () => {
+  const {decodeJsonValue} = await import('@research-assistant/workbench-backend-sdk/json-wire');
+  const {createExactLiteratureBackendHandlers} = await import('./plugin-backend-exact.mts');
+  const handlers = createExactLiteratureBackendHandlers({});
+  for (const revision of [0n, 9007199254740993n, 9223372036854775807n, -1n]) {
+    const row = {revision, definitionsJson: '[]', cacheJson: null, legacyImported: false};
+    const legacy = decodeJsonValue(StoredSerde.encode(storedRowDecode(row)));
+    const actual = await handlers.read_runtime_nal_query_collections_exact!({
+      operation: 'read_runtime_nal_query_collections_exact', access: 'read', payload: {},
+      async read() {return [[{kind: 'integer', value: revision}, {kind: 'text', value: '[]'}, {kind: 'null', value: null}, {kind: 'integer', value: 0n}]];},
+      async write() {throw new Error('read must not write');},
+      async notifyDelete() {throw new Error('read must not notify');},
+      async callParticipant() {throw new Error('read must not call participants');},
+    });
+    assert.deepEqual(actual, legacy);
+  }
+});
+
+test('exact revision accepts integer tokens and rejects floats like the legacy i64 wire', async () => {
+  const {StoredRowSerde} = await import('@research-assistant/workbench-backend-sdk/nal-query');
+  const {decodeJsonValue} = await import('@research-assistant/workbench-backend-sdk/json-wire');
+  const {createExactLiteratureBackendHandlers} = await import('./plugin-backend-exact.mts');
+  const handler = createExactLiteratureBackendHandlers({}).save_runtime_nal_query_collections_exact!;
+  for (const token of ['1.0', '1e0', '-0.0']) {
+    assert.throws(() => StoredRowSerde.decode(Buffer.from(`{"revision":${token},"definitionsJson":"[]","cacheJson":null,"legacyImported":false}`)));
+    const revision = decodeJsonValue(Buffer.from(token));
+    await assert.rejects(() => handler({operation: 'save_runtime_nal_query_collections_exact', access: 'write',
+      payload: {value: {definitions: [], cache: null, legacyImported: true}, expectedRevision: revision},
+      async read() {throw new Error('invalid revision must not read');},
+      async write() {throw new Error('invalid revision must not write');},
+      async notifyDelete() {throw new Error('invalid revision must not notify');},
+      async callParticipant() {throw new Error('invalid revision must not call participants');},
+    }), {code: 'invalid_input', message: '查询集合修订版本无效。'});
+  }
+  assert.equal(StoredRowSerde.decode(Buffer.from('{"revision":1,"definitionsJson":"[]","cacheJson":null,"legacyImported":false}')).revision, 1n);
+});

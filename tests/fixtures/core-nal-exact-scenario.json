@@ -271,6 +271,212 @@
           "$integer": "42"
         }
       }
+    },
+    {
+      "name": "clear cache before revision edge cases",
+      "fixtureWrite": {
+        "table": "nal_query_collections",
+        "keyColumn": "id",
+        "key": 1,
+        "column": "cache",
+        "value": null
+      }
+    },
+    {
+      "name": "seed revision beyond JS integer range",
+      "fixtureWrite": {
+        "table": "nal_query_collections",
+        "keyColumn": "id",
+        "key": 1,
+        "column": "revision",
+        "value": "9007199254740993"
+      }
+    },
+    {
+      "name": "read full i64 revision",
+      "capability": "literature.nal-query-collections",
+      "operation": "read_runtime_nal_query_collections_exact",
+      "valueFormat": "exact-json",
+      "expect": {
+        "revision": {
+          "$integer": "9007199254740993"
+        },
+        "cache": null
+      }
+    },
+    {
+      "name": "save full i64 revision",
+      "capability": "literature.nal-query-collections",
+      "operation": "save_runtime_nal_query_collections_exact",
+      "valueFormat": "exact-json",
+      "payload": {
+        "value": {
+          "definitions": [],
+          "cache": null,
+          "legacyImported": true
+        },
+        "expectedRevision": {
+          "$integer": "9007199254740993"
+        }
+      },
+      "requestId": "large-revision",
+      "expect": {
+        "revision": {
+          "$integer": "9007199254740994"
+        }
+      },
+      "capture": "large"
+    },
+    {
+      "name": "stale i64 revision rolls back",
+      "capability": "literature.nal-query-collections",
+      "operation": "save_runtime_nal_query_collections_exact",
+      "valueFormat": "exact-json",
+      "payload": {
+        "value": {
+          "definitions": [],
+          "cache": null,
+          "legacyImported": true
+        },
+        "expectedRevision": {
+          "$integer": "9007199254740993"
+        }
+      },
+      "requestId": "large-stale",
+      "errorCode": "invalid_input",
+      "errorExpect": {
+        "queryErrorKind": "nal_query_cas_conflict",
+        "queryExpectedRevision": {
+          "$integer": "9007199254740993"
+        }
+      }
+    },
+    {
+      "name": "cold reopen full i64 revision",
+      "reopen": true
+    },
+    {
+      "name": "cold read full i64 revision",
+      "capability": "literature.nal-query-collections",
+      "operation": "read_runtime_nal_query_collections_exact",
+      "valueFormat": "exact-json",
+      "equalTo": "large"
+    },
+    {
+      "name": "full i64 receipt replays",
+      "capability": "literature.nal-query-collections",
+      "operation": "save_runtime_nal_query_collections_exact",
+      "valueFormat": "exact-json",
+      "payload": {
+        "value": {
+          "definitions": [],
+          "cache": null,
+          "legacyImported": true
+        },
+        "expectedRevision": {
+          "$integer": "9007199254740993"
+        }
+      },
+      "requestId": "large-revision",
+      "equalTo": "large"
+    },
+    {
+      "name": "negative i64 expectation is a stale CAS",
+      "capability": "literature.nal-query-collections",
+      "operation": "save_runtime_nal_query_collections_exact",
+      "valueFormat": "exact-json",
+      "payload": {
+        "value": {
+          "definitions": [],
+          "cache": null,
+          "legacyImported": true
+        },
+        "expectedRevision": {
+          "$integer": "-1"
+        }
+      },
+      "requestId": "negative-revision",
+      "errorCode": "invalid_input",
+      "errorExpect": {
+        "queryErrorKind": "nal_query_cas_conflict",
+        "queryExpectedRevision": {
+          "$integer": "-1"
+        }
+      }
+    },
+    {
+      "name": "negative stale CAS preserves stored revision",
+      "capability": "literature.nal-query-collections",
+      "operation": "read_runtime_nal_query_collections_exact",
+      "valueFormat": "exact-json",
+      "equalTo": "large"
+    },
+    {
+      "name": "floating revision is rejected",
+      "capability": "literature.nal-query-collections",
+      "operation": "save_runtime_nal_query_collections_exact",
+      "valueFormat": "exact-json",
+      "payload": {
+        "value": {
+          "definitions": [],
+          "cache": null,
+          "legacyImported": true
+        },
+        "expectedRevision": 1
+      },
+      "requestId": "float-revision",
+      "errorCode": "invalid_input"
+    },
+    {
+      "name": "floating revision rejection preserves data",
+      "capability": "literature.nal-query-collections",
+      "operation": "read_runtime_nal_query_collections_exact",
+      "valueFormat": "exact-json",
+      "equalTo": "large"
+    },
+    {
+      "name": "seed maximum i64 revision",
+      "fixtureWrite": {
+        "table": "nal_query_collections",
+        "keyColumn": "id",
+        "key": 1,
+        "column": "revision",
+        "value": "9223372036854775807"
+      }
+    },
+    {
+      "name": "maximum revision overflow rolls back with a transport diagnostic",
+      "capability": "literature.nal-query-collections",
+      "operation": "save_runtime_nal_query_collections_exact",
+      "valueFormat": "exact-json",
+      "payload": {
+        "value": {
+          "definitions": [],
+          "cache": null,
+          "legacyImported": true
+        },
+        "expectedRevision": {
+          "$integer": "9223372036854775807"
+        }
+      },
+      "requestId": "maximum-revision",
+      "errorCode": "plugin_data_result_invalid",
+      "errorExpect": {
+        "outcome": "rolledBack",
+        "resourceId": "nal-query-read",
+        "phase": "decode"
+      }
+    },
+    {
+      "name": "overflow leaves maximum revision intact",
+      "capability": "literature.nal-query-collections",
+      "operation": "read_runtime_nal_query_collections_exact",
+      "valueFormat": "exact-json",
+      "expect": {
+        "revision": {
+          "$integer": "9223372036854775807"
+        }
+      }
     }
   ]
 }

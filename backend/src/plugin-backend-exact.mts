@@ -66,15 +66,16 @@ async function readQuery(context: OperationContext<ExactJsonValue>): Promise<Exa
   const cache = row[2]?.kind === 'null' ? null : rowText(row[2]);
   let value;
   try {value = cache === null ? null : decodeJsonValue(Buffer.from(cache));} catch {throw new BackendFailure('invalid_input', '关系数据结构无效', {queryErrorKind: 'nal_query_invalid_structure'});}
-  const base = decodeStoredNalRow(revision, rowText(row[1]), null, rowInteger(row[3]) !== 0n);
+  // Decode the structure without passing the i64 revision through the plain
+  // number-only decoder; the exact wire carries the original SQLite integer.
+  const base = decodeStoredNalRow(0n, rowText(row[1]), null, rowInteger(row[3]) !== 0n);
   if (base === null || typeof base !== 'object' || Array.isArray(base)) throw invalid('关系数据结构无效');
   return {...base, revision, cache:value};
 }
 async function writeQuery(context: OperationContext<ExactJsonValue>): Promise<ExactJsonValue> {
   const request = object(context.payload, '查询集合保存请求无效。');
   const rev = request.expectedRevision;
-  const revision = typeof rev === 'bigint' && rev >= 0n && rev <= BigInt(Number.MAX_SAFE_INTEGER) ? rev
-    : typeof rev === 'number' && Number.isSafeInteger(rev) && rev >= 0 ? BigInt(rev) : null;
+  const revision = typeof rev === 'bigint' && rev >= -(1n << 63n) && rev <= (1n << 63n) - 1n ? rev : null;
   if (revision === null) throw invalid('查询集合修订版本无效。');
   if (!Object.hasOwn(request, 'value')) throw invalid('关系数据结构无效');
   const input = object(request.value!, '关系数据结构无效');

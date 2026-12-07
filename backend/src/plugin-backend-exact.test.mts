@@ -61,3 +61,18 @@ test('ordinary v2 handler preserves former v1 JSON number and error-detail seman
     return true;
   });
 });
+
+test('exact query preserves full signed SQLite revision without a number conversion', async () => {
+  for (const revision of [-1n, 9007199254740993n, 9223372036854775807n]) {
+    const read = context('read_runtime_nal_query_collections_exact', {}, [[integer(revision), text('[]'), nil, integer(0n)]]);
+    assert.deepEqual(await handlers.read_runtime_nal_query_collections_exact!(read.port),
+      {revision, definitions: [], cache: null, legacyImported: false});
+  }
+  for (const revision of [-1n, 9007199254740993n]) {
+    const save = context('save_runtime_nal_query_collections_exact', {value: {definitions: [], cache: null, legacyImported: true}, expectedRevision: revision},
+      [[integer(revision + 1n), text('[]'), nil, integer(1n)]]);
+    const result = await handlers.save_runtime_nal_query_collections_exact!(save.port);
+    assert.deepEqual(save.writes[0]?.args[3], integer(revision));
+    assert.deepEqual(result, {revision: revision + 1n, definitions: [], cache: null, legacyImported: true});
+  }
+});
