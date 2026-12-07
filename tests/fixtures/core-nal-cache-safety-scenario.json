@@ -1,0 +1,544 @@
+{
+  "schemaVersion": 1,
+  "expectedMigration": 0,
+  "steps": [
+    {
+      "name": "reject unadopted table",
+      "fixtureReject": {
+        "cell": {
+          "table": "note_pages",
+          "keyColumn": "id",
+          "key": 1,
+          "column": "cache",
+          "value": "must-not-write"
+        },
+        "message": "fixture table must be adopted by the package"
+      }
+    },
+    {
+      "name": "reject invalid table identifier",
+      "fixtureReject": {
+        "cell": {
+          "table": "nal_query_collections;drop table nal_state",
+          "keyColumn": "id",
+          "key": 1,
+          "column": "cache",
+          "value": "must-not-write"
+        },
+        "message": "fixture table must be adopted by the package"
+      }
+    },
+    {
+      "name": "reject invalid column identifier",
+      "fixtureReject": {
+        "cell": {
+          "table": "nal_query_collections",
+          "keyColumn": "id",
+          "key": 1,
+          "column": "cache;drop table nal_state",
+          "value": "must-not-write"
+        },
+        "message": "invalid fixture columns"
+      }
+    },
+    {
+      "name": "rejected fixtures do not change row",
+      "fixtureExpect": {
+        "table": "nal_query_collections",
+        "keyColumn": "id",
+        "key": 1,
+        "column": "cache",
+        "value": null
+      }
+    },
+    {
+      "name": "seed blob large-integer",
+      "fixtureWrite": {
+        "table": "nal_query_collections",
+        "keyColumn": "id",
+        "key": 1,
+        "column": "cache",
+        "value": {
+          "bytes": [
+            123,
+            34,
+            110,
+            101,
+            115,
+            116,
+            101,
+            100,
+            34,
+            58,
+            91,
+            57,
+            48,
+            48,
+            55,
+            49,
+            57,
+            57,
+            50,
+            53,
+            52,
+            55,
+            52,
+            48,
+            57,
+            57,
+            51,
+            93,
+            125
+          ]
+        }
+      }
+    },
+    {
+      "name": "blob direct save rejects large-integer",
+      "capability": "literature.nal-query-collections",
+      "operation": "save_runtime_nal_query_collections",
+      "payload": {
+        "value": {
+          "definitions": [],
+          "cache": null,
+          "legacyImported": true
+        },
+        "expectedRevision": 0
+      },
+      "requestId": "blob-large-integer",
+      "errorCode": "plugin_backend_value_unsafe"
+    },
+    {
+      "name": "blob unchanged large-integer",
+      "fixtureExpect": {
+        "table": "nal_query_collections",
+        "keyColumn": "id",
+        "key": 1,
+        "column": "cache",
+        "value": {
+          "bytes": [
+            123,
+            34,
+            110,
+            101,
+            115,
+            116,
+            101,
+            100,
+            34,
+            58,
+            91,
+            57,
+            48,
+            48,
+            55,
+            49,
+            57,
+            57,
+            50,
+            53,
+            52,
+            55,
+            52,
+            48,
+            57,
+            57,
+            51,
+            93,
+            125
+          ]
+        }
+      }
+    },
+    {
+      "name": "reopen blob large-integer",
+      "reopen": true
+    },
+    {
+      "name": "blob survives reopen large-integer",
+      "fixtureExpect": {
+        "table": "nal_query_collections",
+        "keyColumn": "id",
+        "key": 1,
+        "column": "cache",
+        "value": {
+          "bytes": [
+            123,
+            34,
+            110,
+            101,
+            115,
+            116,
+            101,
+            100,
+            34,
+            58,
+            91,
+            57,
+            48,
+            48,
+            55,
+            49,
+            57,
+            57,
+            50,
+            53,
+            52,
+            55,
+            52,
+            48,
+            57,
+            57,
+            51,
+            93,
+            125
+          ]
+        }
+      }
+    },
+    {
+      "name": "seed blob negative-zero",
+      "fixtureWrite": {
+        "table": "nal_query_collections",
+        "keyColumn": "id",
+        "key": 1,
+        "column": "cache",
+        "value": {
+          "bytes": [
+            123,
+            34,
+            110,
+            101,
+            115,
+            116,
+            101,
+            100,
+            34,
+            58,
+            91,
+            45,
+            48,
+            46,
+            48,
+            93,
+            125
+          ]
+        }
+      }
+    },
+    {
+      "name": "blob direct save rejects negative-zero",
+      "capability": "literature.nal-query-collections",
+      "operation": "save_runtime_nal_query_collections",
+      "payload": {
+        "value": {
+          "definitions": [],
+          "cache": null,
+          "legacyImported": true
+        },
+        "expectedRevision": 0
+      },
+      "requestId": "blob-negative-zero",
+      "errorCode": "plugin_backend_value_unsafe"
+    },
+    {
+      "name": "blob unchanged negative-zero",
+      "fixtureExpect": {
+        "table": "nal_query_collections",
+        "keyColumn": "id",
+        "key": 1,
+        "column": "cache",
+        "value": {
+          "bytes": [
+            123,
+            34,
+            110,
+            101,
+            115,
+            116,
+            101,
+            100,
+            34,
+            58,
+            91,
+            45,
+            48,
+            46,
+            48,
+            93,
+            125
+          ]
+        }
+      }
+    },
+    {
+      "name": "reopen blob negative-zero",
+      "reopen": true
+    },
+    {
+      "name": "blob survives reopen negative-zero",
+      "fixtureExpect": {
+        "table": "nal_query_collections",
+        "keyColumn": "id",
+        "key": 1,
+        "column": "cache",
+        "value": {
+          "bytes": [
+            123,
+            34,
+            110,
+            101,
+            115,
+            116,
+            101,
+            100,
+            34,
+            58,
+            91,
+            45,
+            48,
+            46,
+            48,
+            93,
+            125
+          ]
+        }
+      }
+    },
+    {
+      "name": "seed large-integer",
+      "fixtureWrite": {
+        "table": "nal_query_collections",
+        "keyColumn": "id",
+        "key": 1,
+        "column": "cache",
+        "value": "{\"nested\":[9007199254740993]}"
+      }
+    },
+    {
+      "name": "direct save rejects large-integer",
+      "capability": "literature.nal-query-collections",
+      "operation": "save_runtime_nal_query_collections",
+      "payload": {
+        "value": {
+          "definitions": [],
+          "cache": null,
+          "legacyImported": true
+        },
+        "expectedRevision": 0
+      },
+      "requestId": "unsafe-large-integer",
+      "errorCode": "plugin_backend_value_unsafe"
+    },
+    {
+      "name": "save leaves large-integer bytes intact",
+      "fixtureExpect": {
+        "table": "nal_query_collections",
+        "keyColumn": "id",
+        "key": 1,
+        "column": "cache",
+        "value": "{\"nested\":[9007199254740993]}"
+      }
+    },
+    {
+      "name": "read rejects large-integer",
+      "capability": "literature.nal-query-collections",
+      "operation": "read_runtime_nal_query_collections",
+      "payload": {},
+      "errorCode": "plugin_backend_value_unsafe"
+    },
+    {
+      "name": "cold reopen large-integer",
+      "reopen": true
+    },
+    {
+      "name": "cold reopen preserves large-integer",
+      "fixtureExpect": {
+        "table": "nal_query_collections",
+        "keyColumn": "id",
+        "key": 1,
+        "column": "cache",
+        "value": "{\"nested\":[9007199254740993]}"
+      }
+    },
+    {
+      "name": "stale revision still conflicts large-integer",
+      "capability": "literature.nal-query-collections",
+      "operation": "save_runtime_nal_query_collections",
+      "payload": {
+        "value": {
+          "definitions": [],
+          "cache": null,
+          "legacyImported": true
+        },
+        "expectedRevision": 1
+      },
+      "requestId": "stale-large-integer",
+      "errorCode": "invalid_input"
+    },
+    {
+      "name": "stale save preserves large-integer",
+      "fixtureExpect": {
+        "table": "nal_query_collections",
+        "keyColumn": "id",
+        "key": 1,
+        "column": "cache",
+        "value": "{\"nested\":[9007199254740993]}"
+      }
+    },
+    {
+      "name": "seed negative-zero",
+      "fixtureWrite": {
+        "table": "nal_query_collections",
+        "keyColumn": "id",
+        "key": 1,
+        "column": "cache",
+        "value": "{\"nested\":[-0.0]}"
+      }
+    },
+    {
+      "name": "direct save rejects negative-zero",
+      "capability": "literature.nal-query-collections",
+      "operation": "save_runtime_nal_query_collections",
+      "payload": {
+        "value": {
+          "definitions": [],
+          "cache": null,
+          "legacyImported": true
+        },
+        "expectedRevision": 0
+      },
+      "requestId": "unsafe-negative-zero",
+      "errorCode": "plugin_backend_value_unsafe"
+    },
+    {
+      "name": "save leaves negative-zero bytes intact",
+      "fixtureExpect": {
+        "table": "nal_query_collections",
+        "keyColumn": "id",
+        "key": 1,
+        "column": "cache",
+        "value": "{\"nested\":[-0.0]}"
+      }
+    },
+    {
+      "name": "read rejects negative-zero",
+      "capability": "literature.nal-query-collections",
+      "operation": "read_runtime_nal_query_collections",
+      "payload": {},
+      "errorCode": "plugin_backend_value_unsafe"
+    },
+    {
+      "name": "cold reopen negative-zero",
+      "reopen": true
+    },
+    {
+      "name": "cold reopen preserves negative-zero",
+      "fixtureExpect": {
+        "table": "nal_query_collections",
+        "keyColumn": "id",
+        "key": 1,
+        "column": "cache",
+        "value": "{\"nested\":[-0.0]}"
+      }
+    },
+    {
+      "name": "stale revision still conflicts negative-zero",
+      "capability": "literature.nal-query-collections",
+      "operation": "save_runtime_nal_query_collections",
+      "payload": {
+        "value": {
+          "definitions": [],
+          "cache": null,
+          "legacyImported": true
+        },
+        "expectedRevision": 1
+      },
+      "requestId": "stale-negative-zero",
+      "errorCode": "invalid_input"
+    },
+    {
+      "name": "stale save preserves negative-zero",
+      "fixtureExpect": {
+        "table": "nal_query_collections",
+        "keyColumn": "id",
+        "key": 1,
+        "column": "cache",
+        "value": "{\"nested\":[-0.0]}"
+      }
+    },
+    {
+      "name": "seed safe cache",
+      "fixtureWrite": {
+        "table": "nal_query_collections",
+        "keyColumn": "id",
+        "key": 1,
+        "column": "cache",
+        "value": "{\"nested\":[9007199254740991,1.5]}"
+      }
+    },
+    {
+      "name": "safe cache reads",
+      "capability": "literature.nal-query-collections",
+      "operation": "read_runtime_nal_query_collections",
+      "payload": {},
+      "expect": {
+        "revision": 0,
+        "cache": {
+          "nested": [
+            9007199254740991,
+            1.5
+          ]
+        }
+      }
+    },
+    {
+      "name": "safe cache can be cleared",
+      "capability": "literature.nal-query-collections",
+      "operation": "save_runtime_nal_query_collections",
+      "payload": {
+        "value": {
+          "definitions": [],
+          "cache": null,
+          "legacyImported": true
+        },
+        "expectedRevision": 0
+      },
+      "requestId": "safe-clear",
+      "expect": {
+        "revision": 1,
+        "cache": null
+      },
+      "capture": "clear"
+    },
+    {
+      "name": "safe clear updates SQL",
+      "fixtureExpect": {
+        "table": "nal_query_collections",
+        "keyColumn": "id",
+        "key": 1,
+        "column": "cache",
+        "value": null
+      }
+    },
+    {
+      "name": "reopen safe clear",
+      "reopen": true
+    },
+    {
+      "name": "safe receipt survives reopen",
+      "capability": "literature.nal-query-collections",
+      "operation": "save_runtime_nal_query_collections",
+      "payload": {
+        "value": {
+          "definitions": [],
+          "cache": null,
+          "legacyImported": true
+        },
+        "expectedRevision": 0
+      },
+      "requestId": "safe-clear",
+      "equalTo": "clear"
+    }
+  ]
+}

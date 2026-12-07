@@ -155,3 +155,18 @@ test('NAL query collections and duplicate review enforce validation and CAS conf
     {code: 'invalid_input'},
   );
 });
+
+test('NAL query saves cannot overwrite an unsafe cache; stale revisions still conflict', async () => {
+  const handlers = createLiteratureBackendHandlers();
+  const payload = {value: {definitions: [], cache: null, legacyImported: true}, expectedRevision: 3};
+  for (const cache of ['{"value":9007199254740993}', '{"value":-0.0}']) {
+    const save = makeContext({operation: 'save_runtime_nal_query_collections', access: 'write', payload,
+      reads: {'nal-query-cache-before-save': [[text(cache)]]}, writes: {'nal-query-save': 1n}});
+    await assert.rejects(() => handlers.save_runtime_nal_query_collections!(save.context), {code: 'plugin_backend_value_unsafe'});
+    assert.deepEqual(save.calls.map(call => call.statement), ['nal-query-cache-before-save']);
+  }
+  const stale = makeContext({operation: 'save_runtime_nal_query_collections', access: 'write', payload,
+    writes: {'nal-query-save': 0n}});
+  await assert.rejects(() => handlers.save_runtime_nal_query_collections!(stale.context),
+    (cause: unknown) => (cause as {details?: {queryErrorKind?: string}}).details?.queryErrorKind === 'nal_query_cas_conflict');
+});

@@ -1,4 +1,5 @@
 import {BackendFailure, type JsonValue} from '@research-assistant/workbench-backend-sdk/plugin-backend';
+import {decodeJsonValue, type JsonValue as ExactJsonValue} from '@research-assistant/workbench-backend-sdk/json-wire';
 
 type Copula = 'inheritance' | 'implication';
 type Pattern =
@@ -28,6 +29,26 @@ const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof
 const isGroup = (c: Condition): c is GroupCondition => 'children' in c;
 function invalidStruct(): never {
   throw new BackendFailure('invalid_input', '关系数据结构无效', {queryErrorKind: 'nal_query_invalid_structure'});
+}
+/** v1 transports plain JSON numbers. Refuse a stored cache before it can be
+ * rounded on read and written back; invalid JSON retains its existing handling. */
+export function assertNalCacheV1Safe(cacheJson: string | null): void {
+  if (cacheJson === null) return;
+  try {JSON.parse(cacheJson);} catch {return;}
+  let value: ExactJsonValue;
+  try {value = decodeJsonValue(Buffer.from(cacheJson));} catch {
+    throw new BackendFailure('plugin_backend_value_unsafe', '查询缓存无法无损读取，原数据未修改。');
+  }
+  const pending: ExactJsonValue[] = [value];
+  while (pending.length > 0) {
+    const item = pending.pop()!;
+    if (typeof item === 'bigint' && (item < BigInt(Number.MIN_SAFE_INTEGER) || item > BigInt(Number.MAX_SAFE_INTEGER))
+      || typeof item === 'number' && Object.is(item, -0)) {
+      throw new BackendFailure('plugin_backend_value_unsafe', '查询缓存无法无损读取，原数据未修改。');
+    }
+    if (Array.isArray(item)) for (const child of item) pending.push(child);
+    else if (item !== null && typeof item === 'object') for (const child of Object.values(item)) pending.push(child);
+  }
 }
 function assertKeys(obj: Record<string, unknown>, allowed: readonly string[]): void {
   for (const key of Object.keys(obj)) if (!allowed.includes(key)) invalidStruct();
@@ -108,6 +129,7 @@ export function decodeStoredNalRow(revision: bigint, definitionsJson: string, ca
     if (!Array.isArray(parsed)) invalidStruct();
     definitions = parsed.map(decodeDefinition);
     cache = cacheJson === null ? null : (JSON.parse(cacheJson) as JsonValue);
+    assertNalCacheV1Safe(cacheJson);
   } catch (cause) {
     if (cause instanceof BackendFailure) throw cause;
     invalidStruct();

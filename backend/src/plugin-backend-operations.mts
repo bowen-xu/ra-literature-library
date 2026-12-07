@@ -14,7 +14,7 @@ import {
   finishDuplicateDecision,
   prepareDuplicateDecision,
 } from './duplicate-decisions.mts';
-import {decodeNalContent, decodeStoredNalRow, prepareNalSavePlan} from './nal-query-backend.mts';
+import {assertNalCacheV1Safe, decodeNalContent, decodeStoredNalRow, prepareNalSavePlan} from './nal-query-backend.mts';
 import {createLiteratureBibliographyHandlers} from './plugin-backend-bibliography.mts';
 import {createLiteratureContextSourceHandlers} from './plugin-backend-context-source.mts';
 import {createLiteratureCatalogHandlers} from './plugin-backend-catalog.mts';
@@ -252,6 +252,11 @@ export function createLiteratureBackendHandlers(): Readonly<Record<string, Opera
       if (!Object.hasOwn(record, 'value')) throw new BackendFailure('invalid_input', '关系数据结构无效');
       const content = decodeNalContent(record.value);
       const plan = prepareNalSavePlan(content);
+      // An omitted preliminary read must not let a direct save overwrite a
+      // cache that v1 could not have transported without loss. The revision
+      // predicate preserves the existing stale-CAS error precedence.
+      const current = await context.read('nal-query-cache-before-save', [integerParam(BigInt(expectedRevision))]);
+      if (current[0] !== undefined) assertNalCacheV1Safe(rowOptionalText(current[0], 0, 'nal-query-cache-before-save'));
       const affected = await context.write('nal-query-save', [
         textParam(plan.definitionsJson),
         optionalTextParam(plan.cacheJson),

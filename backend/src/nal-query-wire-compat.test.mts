@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {ContentSerde, StoredSerde, storedRowDecode} from '@research-assistant/workbench-backend-sdk/nal-query';
-import {decodeNalContent, decodeStoredNalRow, prepareNalSavePlan} from './nal-query-backend.mts';
+import {assertNalCacheV1Safe, decodeNalContent, decodeStoredNalRow, prepareNalSavePlan} from './nal-query-backend.mts';
 
 test('legacy JSON wire collapses SQL NULL and JSON null; the new path matches its read and clear', () => {
   const row = {revision: 0n, definitionsJson: '[]', cacheJson: 'null', legacyImported: false};
@@ -23,4 +23,16 @@ test('legacy nested condition connectors survive the new backend codec', () => {
   const legacy = JSON.parse(Buffer.from(ContentSerde.encode(ContentSerde.decode(Buffer.from(JSON.stringify(content))))).toString());
   const plan = prepareNalSavePlan(decodeNalContent(content));
   assert.deepEqual(decodeStoredNalRow(2n, plan.definitionsJson, plan.cacheJson, plan.legacyImported), {revision: 2, ...legacy});
+});
+
+test('v1 refuses precision-losing cache reads without changing ordinary or invalid JSON handling', () => {
+  for (const cache of ['{"nested":[9007199254740992]}', '{"n":-9007199254740992}', '{"n":-0.0}', '{"n":-0}']) {
+    assert.throws(() => decodeStoredNalRow(0n, '[]', cache, false), {code: 'plugin_backend_value_unsafe'});
+  }
+  for (const cache of ['{"nested":[9007199254740991,-9007199254740991,0,1.5]}', 'null', '{"text":"你好 😀"}']) {
+    assertNalCacheV1Safe(cache);
+    assert.deepEqual(decodeStoredNalRow(0n, '[]', cache, false), {revision: 0, definitions: [], cache: JSON.parse(cache), legacyImported: false});
+  }
+  assert.throws(() => decodeStoredNalRow(0n, '[]', '{', false), {code: 'invalid_input'});
+  assert.doesNotThrow(() => assertNalCacheV1Safe('{'));
 });

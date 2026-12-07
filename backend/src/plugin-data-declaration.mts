@@ -135,6 +135,13 @@ export const LITERATURE_STATEMENTS: readonly StatementSpec[] = [
     columns: [integer, text, nullableText, integer],
   },
   {
+    id: 'nal-query-cache-before-save',
+    path: 'data/nal-query-cache-before-save.v1.sql',
+    access: 'read',
+    parameters: [integer],
+    columns: [nullableText],
+  },
+  {
     id: 'nal-query-save',
     path: 'data/nal-query-save.v1.sql',
     access: 'write',
