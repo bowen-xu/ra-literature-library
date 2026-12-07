@@ -220,6 +220,72 @@ test('mixed dynamic groups and direct resources use built packages before config
         assert.deepEqual(asked, ['paperGroup', 'paper', 'paperGroup', 'manuscript', 'manuscriptFile']);
       }
     }
+    const fixedGroups = [
+      {...groups[0]!, newMemberAccess: null, parts: [{resource: {...resources[1]!, pageIndex: null}, label: 'Private fixed paper', selected: true, access: 'readOnly' as const}]},
+      {...groups[2]!, newMemberAccess: null, parts: [{resource: resources[4]!, label: 'Private fixed file', selected: true, access: 'readOnly' as const}]},
+    ];
+    for (const [index, fixed] of fixedGroups.entries()) {
+      const expectedKind = index === 0 ? 'paper' : 'manuscriptFile';
+      assert.equal((await observePreparationLabels(store, [fixed])).size, 1);
+      const fixedRequest = {...request, requestId: randomUUID(), resources: [fixed]};
+      const baseline = await prepareContext(original, models, fixedRequest);
+      asked = []; observed.length = 0;
+      const prepared = await prepareContext(routed, models, {...fixedRequest, requestId: randomUUID()});
+      assert.deepEqual(prepared.input.context, baseline.input.context);
+      assert.deepEqual(asked, [expectedKind]);
+      assert.ok(!observed.some(sql => sql.includes('a.display_name as label') || sql.includes('f.relative_path as label')));
+      const conversationId = randomUUID();
+      const fixedGuard = await store.connection();
+      try {await fixedGuard.raw.run("insert into agent_conversations(id,title) values(?1,'Fixed group')", [conversationId]);} finally {await fixedGuard.close();}
+      const fixedState = {schemaVersion: 1, persistent: [{label: 'group', resource: fixed}], temporary: []};
+      asked = [];
+      assert.equal((await saveConfiguration(routed, {conversationId, expectedRevision: 0n, state: fixedState})).revision, 1n);
+      assert.deepEqual(asked, [expectedKind]);
+      asked = [];
+      assert.equal((await saveConfigurationProven(routed, new ContextConfigurationIntent(randomUUID(), conversationId, environment.epoch, 1n, fixedState))).replayed, false);
+      assert.deepEqual(asked, [expectedKind]);
+      const managedRequest = {...fixedRequest, conversationId, requestId: randomUUID()};
+      asked = [];
+      const managed = await prepareProven(routed, models, managedRequest, environment.epoch);
+      assert.equal(managed.status.type, 'committed');
+      if (managed.status.type === 'committed') assert.deepEqual(managed.status.result.input.context, baseline.input.context);
+      noteReplays.push({request: managedRequest, context: baseline.input.context});
+      assert.deepEqual(asked, [expectedKind]);
+      for (const managed of [false, true]) {
+        const queueConversation = randomUUID(), inputId = randomUUID();
+        const queuedGuard = await store.connection();
+        try {await queuedGuard.raw.run("insert into agent_conversations(id,title) values(?1,'Fixed group queue')", [queueConversation]);} finally {await queuedGuard.close();}
+        await store.sharedAgentConnection().withGuard(guard => applyChecked(guard.raw, queueConversation, randomUUID(), 0n,
+          {kind: 'add', input: {id: inputId, text: request.text, userInput: [], origin: null}}, async () => {}));
+        const queued = {...fixedRequest, conversationId: queueConversation, requestId: randomUUID(), queue: {inputId, expectedRevision: 1n}};
+        asked = [];
+        if (managed) {
+          const result = await prepareProven(routed, models, queued, environment.epoch);
+          assert.equal(result.status.type, 'committed');
+          if (result.status.type === 'committed') assert.deepEqual(result.status.result.input.context, baseline.input.context);
+          noteReplays.push({request: queued, context: baseline.input.context});
+        } else assert.deepEqual((await prepareContext(routed, models, queued)).input.context, baseline.input.context);
+        assert.deepEqual(asked, [expectedKind]);
+      }
+    }
+    asked = [];
+    const unselected = {...fixedGroups[0]!, parts: [{...fixedGroups[0]!.parts[0]!, selected: false}]};
+    assert.equal((await observePreparationLabels(routed, [unselected])).size, 0);
+    const foreign = {...fixedGroups[0]!, parts: [{...fixedGroups[0]!.parts[0]!, resource: {...fixedGroups[0]!.parts[0]!.resource, resourceId: itemRightId}}]};
+    assert.equal((await observePreparationLabels(routed, [foreign])).size, 0);
+    const crossOwner = {...fixedGroups[0]!, parts: [{...fixedGroups[0]!.parts[0]!, resource: {kind: 'manuscriptFile' as const, resourceId: itemLeftId, path: 'main.tex'}}]};
+    assert.equal((await observePreparationLabels(store, [crossOwner])).size, 0);
+    const multiple = {...fixedGroups[0]!, parts: [fixedGroups[0]!.parts[0]!, fixedGroups[0]!.parts[0]!]};
+    assert.equal((await observePreparationLabels(routed, [multiple])).size, 0);
+    assert.deepEqual(asked, []);
+    const foreignAttachment = randomUUID();
+    const foreignGuard = await store.connection();
+    try {await foreignGuard.raw.run("insert into attachments(id,item_id,content_sha256,display_name,created_at) values(?1,?2,?3,'foreign.pdf',?4)", [foreignAttachment, itemRightId, contentSha, at]);} finally {await foreignGuard.close();}
+    const foreignOwner = {...fixedGroups[0]!, parts: [{...fixedGroups[0]!.parts[0]!, resource: {...fixedGroups[0]!.parts[0]!.resource, attachmentId: foreignAttachment}}]};
+    failKind = 'paper'; asked = [];
+    await assert.rejects(prepareContext(routed, models, {...request, requestId: randomUUID(), resources: [foreignOwner]}), cause => cause instanceof ContextError && cause.kind === 'InvalidInput');
+    assert.deepEqual(asked, ['paper']);
+    failKind = null;
     const invalidNoteGroup = {...noteGroups[0]!, parts: []};
     failKind = 'paperGroup';
     await assert.rejects(prepareContext(routed, models, {...request, requestId: randomUUID(), resources: [invalidNoteGroup, ...resources]}), cause => cause instanceof ContextError && cause.kind === 'InvalidInput');
@@ -282,7 +348,7 @@ test('mixed dynamic groups and direct resources use built packages before config
       {kind: 'manuscriptFile', label: 'label', labelCapability: 'sample.label'},
     ]}], async () => {unexpectedQuestions += 1; throw new Error('replay must not ask');}).providers;
     assert.ok(unavailable);
-    assert.equal(noteReplays.length, 12);
+    assert.equal(noteReplays.length, 16);
     for (const entry of noteReplays) {
       const restoredNote = await prepareProven(reopened.store.withContextSourceProviders(unavailable), neverModel, entry.request, epoch);
       assert.equal(restoredNote.status.type, 'committed');
