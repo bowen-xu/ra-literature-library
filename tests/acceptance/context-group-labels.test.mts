@@ -11,7 +11,7 @@ import {ContextSourceProviders} from '../../../../ra-workbench/services/core/src
 import {Error as ContextError} from '../../../../ra-workbench/services/core/src/agent/context-session/error.mts';
 import {applyChecked} from '../../../../ra-workbench/services/core/src/agent/repository/input-queue.mts';
 import {source as writingFixture} from '../../../../ra-workbench/services/core/tests/original/writing-resources/test-sources.mts';
-import {at, createProfile, itemLeftId, itemRightId, openRuntime, projectId, seedFixtureData, uuid} from './literature-backend-harness.mts';
+import {at, attachmentId, contentSha, createProfile, itemLeftId, itemRightId, openRuntime, projectId, seedFixtureData, uuid} from './literature-backend-harness.mts';
 
 const manuscript = uuid('e');
 const groups = [
@@ -19,10 +19,11 @@ const groups = [
   {kind: 'paperGroup' as const, resourceId: itemRightId, parts: [], newMemberAccess: 'readWrite' as const, groupAccess: 'readWrite' as const},
   {kind: 'manuscript' as const, resourceId: manuscript, parts: [], newMemberAccess: 'readOnly' as const, groupAccess: 'readOnly' as const},
 ];
-const state = {schemaVersion: 1, persistent: groups.map(resource => ({label: 'group', resource})), temporary: []};
+const resources = [groups[0]!, {kind: 'paper' as const, resourceId: itemLeftId, attachmentId}, groups[1]!, groups[2]!, {kind: 'manuscriptFile' as const, resourceId: manuscript, path: 'main.tex'}];
+const state = {schemaVersion: 1, persistent: resources.map(resource => ({label: 'source', resource})), temporary: []};
 const models = {prepare: async () => ({identity: () => ({providerId: 'synthetic', modelId: 'fixture', revision: null}), reasoningEffort: () => null, serviceTier: () => null})} as unknown as AgentModelResolver;
 
-test('multiple dynamic group labels use both built packages before configuration and preparation', async () => {
+test('mixed dynamic groups and direct resources use built packages before configuration and preparation', async () => {
   const profile = await createProfile();
   const runtime = await openRuntime(profile, {compose: true});
   let epoch = '';
@@ -32,6 +33,7 @@ test('multiple dynamic group labels use both built packages before configuration
     const guard = await store.connection();
     try {
       await guard.raw.run("insert into manuscripts(id,project_id,title,status,created_at,updated_at) values(?1,?2,'Synthetic draft','active',?3,?3)", [manuscript, projectId, at]);
+      await guard.raw.run("insert into manuscript_files(manuscript_id,relative_path,file_kind,byte_size,sha256,modified_at) values(?1,'main.tex','tex',8,?2,?3)", [manuscript, contentSha, at]);
       for (const conversation of [uuid('b'), uuid('c'), uuid('d')]) await guard.raw.run("insert into agent_conversations(id,title) values(?1,'Context')", [conversation]);
     } finally {await guard.close();}
     const observed: string[] = [];
@@ -48,7 +50,9 @@ test('multiple dynamic group labels use both built packages before configuration
     let failKind: string | null = null;
     const wrapped = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
       {kind: 'paperGroup', label: 'label', labelCapability: 'sample.label'},
+      {kind: 'paper', label: 'label', labelCapability: 'sample.label'},
       {kind: 'manuscript', label: 'label', labelCapability: 'sample.label'},
+      {kind: 'manuscriptFile', label: 'label', labelCapability: 'sample.label'},
     ]}], async input => {
       asked.push(input.provider.kind);
       if (input.provider.kind === failKind) throw new Error('synthetic failure');
@@ -57,21 +61,24 @@ test('multiple dynamic group labels use both built packages before configuration
     assert.ok(wrapped);
     const routed = store.withContextSourceProviders(wrapped);
     routed.writingResourceSource = () => writingFixture();
-    const expectedLabels = await observePreparationLabels(original, groups);
+    const expectedLabels = await observePreparationLabels(original, resources);
     assert.equal(expectedLabels.size, 0);
     assert.equal((await observePreparationLabels(routed, groups)).size, 3);
     assert.deepEqual(asked, ['paperGroup', 'paperGroup', 'manuscript']);
     asked = [];
+    assert.equal((await observePreparationLabels(routed, resources)).size, 5);
+    assert.deepEqual(asked, ['paperGroup', 'paper', 'paperGroup', 'manuscript', 'manuscriptFile']);
+    asked = [];
     const legacy = await saveConfiguration(routed, {conversationId: uuid('b'), expectedRevision: 0n, state});
     assert.equal(legacy.revision, 1n);
-    assert.deepEqual(asked, ['paperGroup', 'paperGroup', 'manuscript']);
+    assert.deepEqual(asked, ['paperGroup', 'paper', 'paperGroup', 'manuscript', 'manuscriptFile']);
     const environment = await readConfigurationEnvironment(routed, {operationId: uuid('f'), conversationId: uuid('c')});
     epoch = environment.epoch;
     const intent = new ContextConfigurationIntent(uuid('f'), uuid('c'), environment.epoch, 0n, state);
     asked = [];
     assert.equal((await saveConfigurationProven(routed, intent)).replayed, false);
-    assert.deepEqual(asked, ['paperGroup', 'paperGroup', 'manuscript']);
-    const request = {conversationId: uuid('d'), requestId: uuid('a'), text: 'Review sources', userInput: [], resources: groups, retrieval: null, model: null, queue: null};
+    assert.deepEqual(asked, ['paperGroup', 'paper', 'paperGroup', 'manuscript', 'manuscriptFile']);
+    const request = {conversationId: uuid('d'), requestId: uuid('a'), text: 'Review sources', userInput: [], resources, retrieval: null, model: null, queue: null};
     asked = [];
     const baseline = await prepareContext(original, models, request);
     assert.ok(observed.some(sql => sql.includes('select title as label from bibliographic_items')));
@@ -79,15 +86,17 @@ test('multiple dynamic group labels use both built packages before configuration
     observed.length = 0;
     const prepared = await prepareContext(routed, models, {...request, requestId: uuid('9')});
     assert.deepEqual(prepared.input.context, baseline.input.context);
-    assert.deepEqual(asked, ['paperGroup', 'paperGroup', 'manuscript']);
-    assert.ok(!observed.some(sql => sql.includes('select title as label from bibliographic_items') || sql.includes('select title as label from manuscripts')));
+    assert.deepEqual(asked, ['paperGroup', 'paper', 'paperGroup', 'manuscript', 'manuscriptFile']);
+    assert.ok(!observed.some(sql => sql.includes('select title as label from bibliographic_items') || sql.includes('select title as label from manuscripts') || sql.includes('a.display_name as label') || sql.includes('f.relative_path as label')));
     asked = [];
     const result = await prepareProven(routed, models, {...request, requestId: uuid('8')}, environment.epoch);
     assert.equal(result.status.type, 'committed');
-    assert.deepEqual(asked, ['paperGroup', 'paperGroup', 'manuscript']);
+    assert.deepEqual(asked, ['paperGroup', 'paper', 'paperGroup', 'manuscript', 'manuscriptFile']);
     asked = [];
+    failKind = 'manuscript';
     assert.equal((await prepareProven(routed, models, {...request, requestId: uuid('8')}, environment.epoch)).status.type, 'committed');
     assert.deepEqual(asked, []);
+    failKind = null;
     for (const managed of [false, true]) {
       const conversationId = randomUUID(), inputId = randomUUID();
       const queueGuard = await store.connection();
@@ -98,18 +107,26 @@ test('multiple dynamic group labels use both built packages before configuration
       asked = [];
       if (managed) assert.equal((await prepareProven(routed, models, queued, environment.epoch)).status.type, 'committed');
       else assert.equal((await prepareContext(routed, models, queued)).queue?.expectedRevision, 2n);
-      assert.deepEqual(asked, ['paperGroup', 'paperGroup', 'manuscript']);
+      assert.deepEqual(asked, ['paperGroup', 'paper', 'paperGroup', 'manuscript', 'manuscriptFile']);
     }
     failKind = 'manuscript';
     await assert.rejects(saveConfiguration(routed, {conversationId: uuid('b'), expectedRevision: 1n, state}), cause => cause instanceof ContextError && cause.kind === 'Unavailable');
     const saved = await readConfigurationEnvironment(store, {operationId: uuid('7'), conversationId: uuid('b')});
     assert.equal(saved.configuration?.revision, 1n);
+    const failedId = randomUUID();
+    await assert.rejects(prepareProven(routed, models, {...request, requestId: failedId}, environment.epoch));
+    const failedGuard = await store.connection();
+    try {
+      assert.equal(Number((await failedGuard.raw.get('select count(*) as n from agent_submissions where request_id=?1', [failedId]))?.n), 0);
+      assert.equal(Number((await failedGuard.raw.get('select count(*) as n from data_sql_operation_receipts where operation_id=?1', [failedId]))?.n), 0);
+    } finally {await failedGuard.close();}
     await assert.rejects(saveConfiguration(routed, {conversationId: randomUUID(), expectedRevision: 0n, state}), cause => cause instanceof ContextError && cause.kind === 'ConversationUnavailable');
     const malformed = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
       {kind: 'paperGroup', label: 'label', labelCapability: 'sample.label'},
     ]}], async () => ({resource: {...groups[0]!, resourceId: 'wrong'}, label: 'wrong'})).providers;
     assert.ok(malformed);
     const malformedAnswers = await observePreparationLabels(store.withContextSourceProviders(malformed), groups);
+    assert.equal(malformedAnswers.size, 2);
     assert.ok([...malformedAnswers.values()].every(value => value instanceof ContextError && value.kind === 'Unavailable'));
     asked = [];
     const override = {...groups[0]!, parts: [{resource: {kind: 'note' as const, resourceId: uuid('6')}, label: 'note', selected: true, access: 'readOnly' as const}]};
@@ -128,7 +145,7 @@ test('multiple dynamic group labels use both built packages before configuration
     assert.equal(restored.configuration?.revision, 1n);
     assert.deepEqual(restored.configuration?.state, state);
     const neverModel = {prepare: async () => {throw new Error('replay must not prepare a model');}} as unknown as AgentModelResolver;
-    const request = {conversationId: uuid('d'), requestId: uuid('8'), text: 'Review sources', userInput: [], resources: groups, retrieval: null, model: null, queue: null};
+    const request = {conversationId: uuid('d'), requestId: uuid('8'), text: 'Review sources', userInput: [], resources, retrieval: null, model: null, queue: null};
     const replay = await prepareProven(reopened.store, neverModel, request, epoch);
     assert.equal(replay.status.type, 'committed');
     if (replay.status.type === 'committed') assert.equal(replay.status.proof.replayed, true);

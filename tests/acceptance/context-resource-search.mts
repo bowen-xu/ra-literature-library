@@ -273,8 +273,10 @@ try {
     const group = {kind: 'paperGroup', resourceId: itemLeftId, parts: [], newMemberAccess: 'readOnly', groupAccess: 'readOnly'};
     const groupSave = new ContextConfigurationIntent(id('ba'), conversation, environment.epoch, 2n,
       {schemaVersion: 1, persistent: [{label: 'group', resource: group}, paper], temporary: []});
-    assert.equal((await saveConfigurationProven(store.withContextSourceProviders(grouped), groupSave)).replayed, false);
-    assert.equal(asks, 0);
+    await assert.rejects(saveConfigurationProven(store.withContextSourceProviders(grouped), groupSave), cause => cause instanceof ContextConfigurationFailure && cause.original instanceof SqlImmediateFailure && cause.original.kind === 'Unavailable');
+    assert.equal(asks, 2);
+    assert.equal((await saveConfigurationProven(store, groupSave)).replayed, false);
+    asks = 0;
     const singleGroupConversation = id('f1');
     const singleGroupGuard = await store.connection();
     try {await singleGroupGuard.raw.run("insert into agent_conversations(id,title) values(?1,'Group context')", [singleGroupConversation]);} finally {await singleGroupGuard.close();}
@@ -367,8 +369,10 @@ try {
       try {assert.equal(Number((await afterLegacyFailure.raw.get('select revision from agent_context_configurations where conversation_id=?1', [id('e1')]))?.revision), 1);}
       finally {await afterLegacyFailure.close();}
       const legacyGrouped = {schemaVersion: 1, persistent: [{label: 'group', resource: group}, paper], temporary: []};
-      assert.equal((await saveConfiguration(store.withContextSourceProviders(grouped), {conversationId: id('e3'), expectedRevision: 0n, state: legacyGrouped})).revision, 1n);
-      assert.equal(asks, 0);
+      await assert.rejects(saveConfiguration(store.withContextSourceProviders(grouped), {conversationId: id('e3'), expectedRevision: 0n, state: legacyGrouped}), cause => cause instanceof ContextError && cause.kind === 'Unavailable');
+      assert.equal(asks, 2);
+      assert.equal((await saveConfiguration(store, {conversationId: id('e3'), expectedRevision: 0n, state: legacyGrouped})).revision, 1n);
+      asks = 0;
       let legacyEntered!: () => void, legacyRelease!: () => void;
       const legacyArrived = new Promise<void>(resolve => {legacyEntered = resolve;});
       const legacyGate = new Promise<void>(resolve => {legacyRelease = resolve;});
@@ -418,9 +422,11 @@ try {
       const anchor = JSON.parse(frozen.status.result.input.context[0]!.anchor!);
       assert.equal(anchor.resource.resourceId, itemLeftId);
       const groupRequest = {...prepareRequest, requestId: id('c4'), resources: [{...group, kind: 'paperGroup' as const, newMemberAccess: 'readOnly' as const, groupAccess: 'readOnly' as const}, paper.resource]};
-      const groupedPreparation = await prepareContextSubmission(store.withContextSourceProviders(grouped), models, groupRequest, environment.epoch);
+      await assert.rejects(prepareContextSubmission(store.withContextSourceProviders(grouped), models, groupRequest, environment.epoch), cause => cause instanceof ContextPrepareError && cause.original instanceof SqlImmediateFailure && cause.original.kind === 'Unavailable');
+      assert.equal(asks, 2);
+      const groupedPreparation = await prepareContextSubmission(store, models, groupRequest, environment.epoch);
       assert.equal(groupedPreparation.status.type, 'committed');
-      assert.equal(asks, 0);
+      asks = 0;
       const duplicateRequest = {...prepareRequest, requestId: id('c9'), resources: [paper.resource, paper.resource]};
       const duplicate = await prepareContextSubmission(store.withContextSourceProviders(grouped), models, duplicateRequest, environment.epoch);
       assert.equal(duplicate.status.type, 'committed');
@@ -1495,8 +1501,10 @@ try {
       const missingConversation = {...unprovenFailure, requestId: id('d1'), conversationId: id('d2')};
       await assert.rejects(prepareContext(failingStore, models, missingConversation), cause => cause instanceof ContextError && cause.kind === 'ConversationUnavailable');
       const unprovenGroup = {...groupRequest, requestId: id('d3')};
-      assert.equal((await prepareContext(store.withContextSourceProviders(grouped), models, unprovenGroup)).requestId, unprovenGroup.requestId);
-      assert.equal(asks, 0);
+      await assert.rejects(prepareContext(store.withContextSourceProviders(grouped), models, unprovenGroup), cause => cause instanceof ContextError && cause.kind === 'Unavailable');
+      assert.equal(asks, 2);
+      assert.equal((await prepareContext(store, models, unprovenGroup)).requestId, unprovenGroup.requestId);
+      asks = 0;
       let reached!: () => void, continuePreparation!: () => void;
       const reachedGate = new Promise<void>(resolve => {reached = resolve;});
       const preparationGate = new Promise<void>(resolve => {continuePreparation = resolve;});
