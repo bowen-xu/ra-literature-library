@@ -50,7 +50,7 @@ test('mixed dynamic groups and direct resources use built packages before config
     const providers = store.contextSourceProviders();
     assert.ok(providers?.provider('paperGroup')?.label);
     assert.ok(providers?.provider('manuscript')?.label);
-    let asked: string[] = [], inventoryAsked: string[] = [];
+    let asked: string[] = [], inventoryAsked: string[] = [], askedResources: unknown[] = [];
     let failKind: string | null = null;
     const wrapped = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
       {kind: 'paperGroup', label: 'label', labelCapability: 'sample.label', inventory: 'inventory', inventoryCapability: 'sample.inventory'},
@@ -60,6 +60,7 @@ test('mixed dynamic groups and direct resources use built packages before config
     ]}], async input => {
       if ((input.question as {question: string}).question === 'label') {
         asked.push(input.provider.kind);
+        askedResources.push((input.question as {resource: unknown}).resource);
         if (input.provider.kind === 'paperGroup' || input.provider.kind === 'manuscript') {
           assert.deepEqual((input.question as {resource: {parts: unknown[]}}).resource.parts, []);
         }
@@ -262,17 +263,24 @@ test('mixed dynamic groups and direct resources use built packages before config
       ...fixedGroups,
       {...fixedGroups[0]!, parts: [...fixedGroups[0]!.parts, {...fixedGroups[0]!.parts[0]!, resource: {...fixedGroups[0]!.parts[0]!.resource, attachmentId: secondAttachment}}]},
       {...fixedGroups[1]!, parts: [...fixedGroups[1]!.parts, {...fixedGroups[1]!.parts[0]!, resource: {...fixedGroups[1]!.parts[0]!.resource, path: 'chapter.tex'}}]},
+      {...fixedGroups[0]!, parts: [...fixedGroups[0]!.parts, {...fixedGroups[0]!.parts[0]!, selected: false, resource: {...fixedGroups[0]!.parts[0]!.resource, attachmentId: secondAttachment}}]},
+      {...fixedGroups[1]!, groupAccess: 'readWrite' as const, parts: [{...fixedGroups[1]!.parts[0]!, access: 'readWrite' as const}, {...fixedGroups[1]!.parts[0]!, selected: false, resource: {...fixedGroups[1]!.parts[0]!.resource, path: 'chapter.tex'}}]},
+      {...fixedGroups[1]!, groupAccess: 'readOnly' as const, parts: [{...fixedGroups[1]!.parts[0]!, access: 'readWrite' as const}, {...fixedGroups[1]!.parts[0]!, selected: false, resource: {...fixedGroups[1]!.parts[0]!.resource, path: 'chapter.tex'}}]},
     ];
     for (const [index, fixed] of fixedSelections.entries()) {
-      const expectedKind = index % 2 === 0 ? 'paper' : 'manuscriptFile';
-      const expectedKinds = fixed.parts.map(() => expectedKind);
-      assert.equal((await observePreparationLabels(store, [fixed])).size, fixed.parts.length);
+      const expectedKind = fixed.kind === 'paperGroup' ? 'paper' : 'manuscriptFile';
+      const expectedKinds = fixed.parts.filter(part => part.selected).map(() => expectedKind);
+      assert.equal((await observePreparationLabels(store, [fixed])).size, expectedKinds.length);
       const fixedRequest = {...request, requestId: randomUUID(), resources: [fixed]};
       const baseline = await prepareContext(original, models, fixedRequest);
-      asked = []; observed.length = 0;
+      asked = []; askedResources = []; observed.length = 0;
       const prepared = await prepareContext(routed, models, {...fixedRequest, requestId: randomUUID()});
       assert.deepEqual(prepared.input.context, baseline.input.context);
       assert.deepEqual(asked, expectedKinds);
+      if (index >= 4) {
+        assert.ok(askedResources.every(resource => (resource as {attachmentId?: string; path?: string}).attachmentId !== secondAttachment && (resource as {path?: string}).path !== 'chapter.tex'));
+      }
+      if (index >= 5) assert.equal(JSON.parse(prepared.input.context[0]!.anchor!).contextAccess, index === 5 ? 'readWrite' : 'readOnly');
       assert.ok(!observed.some(sql => sql.includes('a.display_name as label') || sql.includes('f.relative_path as label')));
       const conversationId = randomUUID();
       const fixedGuard = await store.connection();
@@ -352,6 +360,12 @@ test('mixed dynamic groups and direct resources use built packages before config
     assert.equal((await observePreparationLabels(routed, duplicateMember)).size, 0);
     const unselected = {...fixedGroups[0]!, parts: [{...fixedGroups[0]!.parts[0]!, selected: false}]};
     assert.equal((await observePreparationLabels(routed, [unselected])).size, 0);
+    const noChosen = {...request, requestId: randomUUID(), resources: [unselected, resources[4]!]};
+    const noChosenBaseline = await prepareContext(original, models, noChosen);
+    asked = [];
+    assert.deepEqual((await prepareContext(routed, models, {...noChosen, requestId: randomUUID()})).input.context, noChosenBaseline.input.context);
+    assert.deepEqual(asked, ['manuscriptFile']);
+    asked = [];
     const foreign = {...fixedGroups[0]!, parts: [{...fixedGroups[0]!.parts[0]!, resource: {...fixedGroups[0]!.parts[0]!.resource, resourceId: itemRightId}}]};
     assert.equal((await observePreparationLabels(routed, [foreign])).size, 0);
     const crossOwner = {...fixedGroups[0]!, parts: [{...fixedGroups[0]!.parts[0]!, resource: {kind: 'manuscriptFile' as const, resourceId: itemLeftId, path: 'main.tex'}}]};
@@ -382,6 +396,10 @@ test('mixed dynamic groups and direct resources use built packages before config
     asked = [];
     await assert.rejects(prepareContext(routed, models, {...request, requestId: randomUUID(), resources: [multiForeign]}), cause => cause instanceof ContextError && cause.kind === 'InvalidInput');
     assert.deepEqual(asked, ['paper', 'paper']);
+    const unselectedForeign = {...multiForeign, parts: [multiForeign.parts[0]!, {...multiForeign.parts[1]!, selected: false}]};
+    asked = [];
+    await assert.rejects(prepareContext(routed, models, {...request, requestId: randomUUID(), resources: [unselectedForeign]}), cause => cause instanceof ContextError && cause.kind === 'InvalidInput');
+    assert.deepEqual(asked, ['paper']);
     failKind = null;
     const invalidNoteGroup = {...noteGroups[0]!, parts: []};
     failKind = 'paperGroup';
@@ -445,7 +463,7 @@ test('mixed dynamic groups and direct resources use built packages before config
       {kind: 'manuscriptFile', label: 'label', labelCapability: 'sample.label'},
     ]}], async () => {unexpectedQuestions += 1; throw new Error('replay must not ask');}).providers;
     assert.ok(unavailable);
-    assert.equal(noteReplays.length, 24);
+    assert.equal(noteReplays.length, 30);
     for (const entry of noteReplays) {
       const restoredNote = await prepareProven(reopened.store.withContextSourceProviders(unavailable), neverModel, entry.request, epoch);
       assert.equal(restoredNote.status.type, 'committed');
