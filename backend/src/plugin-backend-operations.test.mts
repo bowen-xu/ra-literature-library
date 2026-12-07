@@ -5,6 +5,7 @@ import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
 import type {DataValue, JsonValue, OperationContext} from '@research-assistant/workbench-backend-sdk/plugin-backend';
 import {createLiteratureBackendHandlers} from './plugin-backend-operations.mts';
+import {createExactLiteratureBackendHandlers} from './plugin-backend-exact.mts';
 import {LITERATURE_ADOPTED_TABLES, LITERATURE_BACKEND_OPERATIONS, LITERATURE_STATEMENTS} from './plugin-data-declaration.mts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -41,7 +42,8 @@ function makeContext(options: {
 
 test('literature backend declarations match handlers and SQL parameter counts', () => {
   const handlers = createLiteratureBackendHandlers();
-  assert.deepEqual(Object.keys(handlers).sort(), LITERATURE_BACKEND_OPERATIONS.map(item => item.name).sort());
+  assert.deepEqual(Object.keys(handlers).sort(), LITERATURE_BACKEND_OPERATIONS.filter(item => item.encoding !== 'exact-json').map(item => item.name).sort());
+  assert.deepEqual(Object.keys(createExactLiteratureBackendHandlers(handlers)).sort(), LITERATURE_BACKEND_OPERATIONS.map(item => item.name).sort());
   assert.equal(new Set(LITERATURE_ADOPTED_TABLES).size, 131);
   for (const statement of LITERATURE_STATEMENTS) {
     const sql = readFileSync(path.join(root, 'backend', statement.path), 'utf8');

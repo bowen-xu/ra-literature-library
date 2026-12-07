@@ -1,6 +1,7 @@
 import {LibraryBig} from "lucide-react";
 import {createElement} from "react";
 import "./plugin.css";
+import {isDesktopRuntime} from "@research-assistant/workbench-sdk/environment";
 import type {PluginActivationContext} from "@research-assistant/workbench-sdk/activation";
 import type {AgentDomainExtensionFacets, AgentExtensionRequest} from "@research-assistant/workbench-sdk/agent-extensions";
 import type {LiteratureInteroperability} from "./public/contracts/literatureGateway";
@@ -38,7 +39,7 @@ function literatureAgentExtensions(): AgentDomainExtensionFacets {
 export function activate(context: PluginActivationContext): void {
   // Without a packaged host, browser and preview ports keep their own resolution.
   const {transport} = context;
-  context.onDispose(configureLiteratureServices(transport.packageKey === undefined ? undefined : createRuntimeLiteraturePort(transport)));
+  context.onDispose(configureLiteratureServices(transport.packageKey === undefined ? undefined : createRuntimeLiteraturePort(transport, {exact: isDesktopRuntime()})));
   const citations = {
     list: (query?: string) => getLiteratureGateway().list(query),
     get: (id: string) => getLiteratureGateway().get(id),

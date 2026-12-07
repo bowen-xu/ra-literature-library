@@ -10,6 +10,7 @@ await buildFrontendPlugin({
   wrapper: "build-literature-library-plugin.mjs",
   manifestExport: "literatureLibraryManifest",
   backendEntry: "backend/src/plugin-backend-main.mts",
+  backendProtocolVersion: 2,
   nativeCapabilities: [
     "literature.note-trace-decision", "literature.catalog-read", "literature.catalog-save",
     "literature.nal-query-collections", "literature.nal-bootstrap", "literature.nal-annotation",

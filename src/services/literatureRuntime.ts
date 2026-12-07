@@ -3,7 +3,7 @@ import type {AttachmentRemovalResult, AttachmentSummary, ImportJob, LiteratureIt
 import type {DerivedResearchView, EvidenceMatrix, EvidenceMatrixCell, ReferenceRecord} from "@research-assistant/core/synthesis";
 import type {ConceptAlgorithmRun, Concept, ConceptIdentityEvent, ConceptMergeDraft, ConceptMergeImpact, ConceptSplitDraft, ConceptCaptureResult, DefinitionClaim, RelationAssertion, RelationNodeSummary, ResearchObjectRevision, StructuredReadingUnit} from "@research-assistant/core/knowledge";
 import {decodeNalQueryDefinitions, decodeNalState} from "@research-assistant/core/nal";
-import type {PluginTransport, PluginTransportSettlement} from "@research-assistant/workbench-sdk/transport";
+import type {PluginExactJsonValue, PluginTransport, PluginTransportSettlement} from "@research-assistant/workbench-sdk/transport";
 import type {NalQueryStore, NalGateway, NalQueryGateway} from "../public/contracts/nalGateway";
 import type {DerivedResearchViewGateway, EvidenceGateway, EvidenceMatrixGateway, LiteratureGateway, ReferenceRecordGateway, ResearchExportGateway, ResearchKnowledgeGateway} from "../public/contracts/domainGateways";
 import {diagnosticError, nativeTerminationMessage} from "./literatureRuntimeDiagnostics";
@@ -340,7 +340,7 @@ function createWriteRequestId(operation: string): string {
 
 /** Finite domain adapter over the host transport. Package identity, admission
  * and native waits stay with the host. */
-export function createRuntimeLiteraturePort(transport: PluginTransport): RuntimeLiteraturePort {
+export function createRuntimeLiteraturePort(transport: PluginTransport, options: {readonly exact?: boolean} = {}): RuntimeLiteraturePort {
   const {packageKey} = transport;
   // Only candidates actually returned by this instance's admitted preview can
   // finish rejection after the activation context closes. This is not a retry.
@@ -356,6 +356,28 @@ export function createRuntimeLiteraturePort(transport: PluginTransport): Runtime
       throw new Error("查询集合存储格式无效");
     return {...row, revision: row.revision as number, legacyImported: row.legacyImported,
       definitions: decodeNalQueryDefinitions(row.definitions), cache: row.cache};
+  }
+  // The existing editor stores ordinary JS numbers. Refuse an exact value it
+  // cannot represent before the editor can rebuild and save a derived cache.
+  function editorValue(value: PluginExactJsonValue): unknown {
+    if (typeof value === "bigint") {
+      if (value < BigInt(Number.MIN_SAFE_INTEGER) || value > BigInt(Number.MAX_SAFE_INTEGER))
+        throw {code: "plugin_backend_value_unsafe", message: "查询缓存无法无损读取，原数据未修改。"};
+      return Number(value);
+    }
+    if (typeof value === "number" && (!Number.isFinite(value) || Object.is(value, -0)))
+      throw {code: "plugin_backend_value_unsafe", message: "查询缓存无法无损读取，原数据未修改。"};
+    if (Array.isArray(value)) return value.map(editorValue);
+    if (value !== null && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, editorValue(child)]));
+    return value;
+  }
+  async function readQueries(): Promise<NalQueryStore> {
+    if (options.exact === false || !transport.requestExact) return queryStore(await call("literature.nal-query-collections", "read_runtime_nal_query_collections"));
+    try {
+      return queryStore(editorValue(await transport.requestExact({
+        capability: "literature.nal-query-collections", operation: "read_runtime_nal_query_collections_exact", payload: {},
+      })));
+    } catch (reason) {throw reason instanceof RuntimeLiteratureError ? reason : new RuntimeLiteratureError(reason, packageKey);}
   }
   async function call<T>(capability: string | readonly string[], command: string, args: Record<string, unknown> = {}): Promise<T> {
     try {
@@ -550,7 +572,7 @@ export function createRuntimeLiteraturePort(transport: PluginTransport): Runtime
       saveReadingUnit: draft => call<StructuredReadingUnit>("literature.reading-units", "save_runtime_structured_reading_unit", {draft}),
     } satisfies RuntimeLiteraturePort["knowledge"]),
     queries: Object.freeze({
-      read: async () => queryStore(await call("literature.nal-query-collections", "read_runtime_nal_query_collections")),
+      read: readQueries,
       save: async (value, expectedRevision) => queryStore(await call("literature.nal-query-collections", "save_runtime_nal_query_collections", {value, expectedRevision})),
     } satisfies RuntimeLiteraturePort["queries"]),
   });

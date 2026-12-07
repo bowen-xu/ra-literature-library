@@ -1,0 +1,276 @@
+{
+  "schemaVersion": 1,
+  "expectedMigration": 0,
+  "steps": [
+    {
+      "name": "seed unsafe cache",
+      "fixtureWrite": {
+        "table": "nal_query_collections",
+        "keyColumn": "id",
+        "key": 1,
+        "column": "cache",
+        "value": "{\"nested\":[9007199254740993,-0.0],\"label\":\"你好\"}"
+      }
+    },
+    {
+      "name": "ordinary access to exact operation is rejected",
+      "capability": "literature.nal-query-collections",
+      "operation": "read_runtime_nal_query_collections_exact",
+      "errorCode": "plugin_transport_encoding_mismatch"
+    },
+    {
+      "name": "ordinary read refuses unsafe cache",
+      "capability": "literature.nal-query-collections",
+      "operation": "read_runtime_nal_query_collections",
+      "errorCode": "plugin_backend_value_unsafe"
+    },
+    {
+      "name": "ordinary direct save cannot overwrite unsafe cache",
+      "capability": "literature.nal-query-collections",
+      "operation": "save_runtime_nal_query_collections",
+      "payload": {
+        "value": {
+          "definitions": [],
+          "cache": null,
+          "legacyImported": true
+        },
+        "expectedRevision": 0
+      },
+      "requestId": "plain-save",
+      "errorCode": "plugin_backend_value_unsafe"
+    },
+    {
+      "name": "exact read preserves data",
+      "capability": "literature.nal-query-collections",
+      "operation": "read_runtime_nal_query_collections_exact",
+      "valueFormat": "exact-json",
+      "expect": {
+        "revision": {
+          "$integer": "0"
+        },
+        "cache": {
+          "nested": [
+            {
+              "$integer": "9007199254740993"
+            },
+            {
+              "$real": "-0"
+            }
+          ],
+          "label": "你好"
+        }
+      },
+      "capture": "seed"
+    },
+    {
+      "name": "exact read leaves bytes unchanged",
+      "fixtureExpect": {
+        "table": "nal_query_collections",
+        "keyColumn": "id",
+        "key": 1,
+        "column": "cache",
+        "value": "{\"nested\":[9007199254740993,-0.0],\"label\":\"你好\"}"
+      }
+    },
+    {
+      "name": "cold reopen seeded cache",
+      "reopen": true
+    },
+    {
+      "name": "cold read retains exact cache",
+      "capability": "literature.nal-query-collections",
+      "operation": "read_runtime_nal_query_collections_exact",
+      "valueFormat": "exact-json",
+      "equalTo": "seed"
+    },
+    {
+      "name": "exact save",
+      "capability": "literature.nal-query-collections",
+      "operation": "save_runtime_nal_query_collections_exact",
+      "valueFormat": "exact-json",
+      "payload": {
+        "value": {
+          "definitions": [],
+          "cache": {
+            "a": {
+              "$integer": "9007199254740993"
+            },
+            "b": {
+              "$real": "-0"
+            },
+            "c": [
+              {
+                "$integer": "18446744073709551615"
+              },
+              true
+            ]
+          },
+          "legacyImported": true
+        },
+        "expectedRevision": {
+          "$integer": "0"
+        }
+      },
+      "requestId": "exact",
+      "expect": {
+        "revision": {
+          "$integer": "1"
+        },
+        "cache": {
+          "a": {
+            "$integer": "9007199254740993"
+          },
+          "b": {
+            "$real": "-0"
+          },
+          "c": [
+            {
+              "$integer": "18446744073709551615"
+            },
+            true
+          ]
+        }
+      },
+      "capture": "saved"
+    },
+    {
+      "name": "saved bytes retain exact values",
+      "fixtureExpect": {
+        "table": "nal_query_collections",
+        "keyColumn": "id",
+        "key": 1,
+        "column": "cache",
+        "value": "{\"a\":9007199254740993,\"b\":-0.0,\"c\":[18446744073709551615,true]}"
+      }
+    },
+    {
+      "name": "stale exact save rolls back",
+      "capability": "literature.nal-query-collections",
+      "operation": "save_runtime_nal_query_collections_exact",
+      "valueFormat": "exact-json",
+      "payload": {
+        "value": {
+          "definitions": [],
+          "cache": null,
+          "legacyImported": true
+        },
+        "expectedRevision": {
+          "$integer": "0"
+        }
+      },
+      "requestId": "stale",
+      "errorCode": "invalid_input",
+      "errorExpect": {
+        "queryErrorKind": "nal_query_cas_conflict"
+      }
+    },
+    {
+      "name": "stale save preserves bytes",
+      "fixtureExpect": {
+        "table": "nal_query_collections",
+        "keyColumn": "id",
+        "key": 1,
+        "column": "cache",
+        "value": "{\"a\":9007199254740993,\"b\":-0.0,\"c\":[18446744073709551615,true]}"
+      }
+    },
+    {
+      "name": "cold reopen exact save",
+      "reopen": true
+    },
+    {
+      "name": "cold read retains saved values",
+      "capability": "literature.nal-query-collections",
+      "operation": "read_runtime_nal_query_collections_exact",
+      "valueFormat": "exact-json",
+      "equalTo": "saved"
+    },
+    {
+      "name": "exact receipt replays after cold reopen",
+      "capability": "literature.nal-query-collections",
+      "operation": "save_runtime_nal_query_collections_exact",
+      "valueFormat": "exact-json",
+      "payload": {
+        "value": {
+          "definitions": [],
+          "cache": {
+            "a": {
+              "$integer": "9007199254740993"
+            },
+            "b": {
+              "$real": "-0"
+            },
+            "c": [
+              {
+                "$integer": "18446744073709551615"
+              },
+              true
+            ]
+          },
+          "legacyImported": true
+        },
+        "expectedRevision": {
+          "$integer": "0"
+        }
+      },
+      "requestId": "exact",
+      "equalTo": "saved"
+    },
+    {
+      "name": "clear exact cache",
+      "capability": "literature.nal-query-collections",
+      "operation": "save_runtime_nal_query_collections_exact",
+      "valueFormat": "exact-json",
+      "payload": {
+        "value": {
+          "definitions": [],
+          "cache": null,
+          "legacyImported": true
+        },
+        "expectedRevision": {
+          "$integer": "1"
+        }
+      },
+      "requestId": "clear-exact",
+      "expect": {
+        "revision": {
+          "$integer": "2"
+        },
+        "cache": null
+      }
+    },
+    {
+      "name": "ordinary JSON marker remains an ordinary object",
+      "capability": "literature.nal-query-collections",
+      "operation": "save_runtime_nal_query_collections",
+      "payload": {
+        "value": {
+          "definitions": [],
+          "cache": {
+            "$integer": "42"
+          },
+          "legacyImported": true
+        },
+        "expectedRevision": 2
+      },
+      "requestId": "ordinary-tag",
+      "expect": {
+        "revision": 3,
+        "cache": {
+          "$integer": "42"
+        }
+      }
+    },
+    {
+      "name": "ordinary JSON marker survives read",
+      "capability": "literature.nal-query-collections",
+      "operation": "read_runtime_nal_query_collections",
+      "expect": {
+        "revision": 3,
+        "cache": {
+          "$integer": "42"
+        }
+      }
+    }
+  ]
+}

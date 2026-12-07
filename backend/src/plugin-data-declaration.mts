@@ -27,6 +27,7 @@ export interface OperationSpec {
   readonly name: string;
   readonly capability: string;
   readonly access: 'read' | 'write';
+  readonly encoding?: 'exact-json';
 }
 
 export const LITERATURE_ATTACHMENTS_CAPABILITY = 'literature.attachments';
@@ -365,6 +366,8 @@ export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
   {name: 'index_runtime_attachment_text', capability: LITERATURE_ATTACHMENTS_CAPABILITY, access: 'write'},
   {name: 'read_runtime_nal_query_collections', capability: LITERATURE_NAL_QUERY_CAPABILITY, access: 'read'},
   {name: 'save_runtime_nal_query_collections', capability: LITERATURE_NAL_QUERY_CAPABILITY, access: 'write'},
+  {name: 'read_runtime_nal_query_collections_exact', capability: LITERATURE_NAL_QUERY_CAPABILITY, access: 'read', encoding: 'exact-json'},
+  {name: 'save_runtime_nal_query_collections_exact', capability: LITERATURE_NAL_QUERY_CAPABILITY, access: 'write', encoding: 'exact-json'},
   {name: 'list_runtime_duplicate_candidates', capability: LITERATURE_DUPLICATE_REVIEW_CAPABILITY, access: 'read'},
   {name: 'list_runtime_merge_operations', capability: LITERATURE_DUPLICATE_REVIEW_CAPABILITY, access: 'read'},
   {name: 'decide_runtime_duplicate_candidate', capability: LITERATURE_DUPLICATE_REVIEW_CAPABILITY, access: 'write'},
