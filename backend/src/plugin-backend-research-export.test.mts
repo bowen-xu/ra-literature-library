@@ -109,6 +109,18 @@ test('the export reads the capture time and the 67 datasets in their fixed order
   assert.ok(markdown.includes('## 观点（1）\n\n- A claim `claim-1`'), 'claim section');
 });
 
+test('a stored revision snapshot preserves integer and real JSON tokens in the exported manifest', async () => {
+  const snapshot = '{"id":"claim-1","positive":18446744073709551615,"negative":-9223372036854775808,"negativeZero":-0.0,"fraction":0.125,"unicode":"Ω"}';
+  const turned = turn(request('/tmp/target'), {reads: {...library(), [dataset('researchObjectRevisions').id]: [
+    row('researchObjectRevisions', {id: text('revision-1'), snapshot_json: text(snapshot)}),
+  ]}});
+  await createLiteratureResearchExportHandlers().export_runtime_research_knowledge!(turned.context);
+  const published = turned.participants[1]!.payload as unknown as {files: {name: string; text: string}[]};
+  const manifest = published.files.find(file => file.name === 'manifest.json')!.text;
+  for (const token of ['"positive": 18446744073709551615', '"negative": -9223372036854775808',
+    '"negativeZero": -0.0', '"fraction": 0.125', '"unicode": "Ω"']) assert.ok(manifest.includes(token), token);
+});
+
 test('an invalid request and a target that cannot be resolved are refused before anything is read', async () => {
   for (const payload of [null, 'export', {}, {request: 'export'}, {request: {}}, {request: {targetDirectory: 7}}]) {
     const turned = turn(payload);

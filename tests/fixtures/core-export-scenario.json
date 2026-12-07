@@ -1,0 +1,181 @@
+{
+  "schemaVersion": 1,
+  "expectedMigration": 0,
+  "steps": [
+    {
+      "name": "legacy command retired in an empty workbench",
+      "retiredCommand": "export_research_knowledge"
+    },
+    {
+      "name": "legacy command retired in an empty workbench",
+      "retiredCommand": "export_runtime_research_knowledge"
+    },
+    {
+      "name": "legacy command retired in an empty workbench",
+      "retiredCommand": "cancel_research_export"
+    },
+    {
+      "name": "legacy command retired in an empty workbench",
+      "retiredCommand": "cancel_runtime_research_export"
+    },
+    {
+      "name": "save catalog item",
+      "capability": "literature.catalog-save",
+      "operation": "save_runtime_literature_item",
+      "payload": {
+        "draft": {
+          "id": null,
+          "itemType": "journalArticle",
+          "title": "Quantum Information Theory",
+          "abstractText": "Survey",
+          "issuedYear": 2026,
+          "containerTitle": "Nature Physics",
+          "conferenceName": "",
+          "proceedingsTitle": "",
+          "place": "",
+          "volume": "22",
+          "issue": "1",
+          "pages": "1-12",
+          "doi": "https://doi.org/10.1038/s41567-026-0001-x",
+          "url": "",
+          "language": "en",
+          "bibtexKey": "qit2026",
+          "rawBibtex": null,
+          "creators": [
+            {
+              "familyName": "Bell",
+              "givenName": "John",
+              "literalName": "",
+              "role": "author"
+            }
+          ],
+          "tags": [
+            "Quantum",
+            "Theory"
+          ],
+          "sourceKind": "user"
+        }
+      },
+      "requestId": "catalog-save-1",
+      "expect": {
+        "title": "Quantum Information Theory",
+        "doi": "10.1038/s41567-026-0001-x",
+        "tags": [
+          "Quantum",
+          "Theory"
+        ],
+        "issuedYear": 2026
+      },
+      "capture": "saved"
+    },
+    {
+      "name": "missing destination is rejected",
+      "capability": "literature.research-export",
+      "operation": "export_runtime_research_knowledge",
+      "payload": {
+        "request": {
+          "targetDirectory": "$MISSING_OUTPUT"
+        }
+      },
+      "errorCode": "invalid_target"
+    },
+    {
+      "name": "export the stored catalog",
+      "capability": "literature.research-export",
+      "operation": "export_runtime_research_knowledge",
+      "payload": {
+        "request": {
+          "targetDirectory": "$OUTPUT"
+        }
+      },
+      "expect": {
+        "fileCount": 2
+      },
+      "capture": "report"
+    },
+    {
+      "name": "verify all published files",
+      "inspectOutput": {
+        "capture": "report",
+        "directoryField": "folderName",
+        "files": [
+          {
+            "name": "manifest.json",
+            "contains": [
+              "Quantum Information Theory",
+              "qit2026"
+            ],
+            "excludes": [
+              "apiKey",
+              "aiProviderSettings",
+              "private-paper.pdf"
+            ],
+            "json": {
+              "schemaVersion": 1,
+              "scope": "all_research_knowledge",
+              "containsAiCandidateHistory": true
+            },
+            "arrayLengths": {
+              "datasets": 67
+            }
+          },
+          {
+            "name": "research-knowledge.md",
+            "contains": [
+              "Research Assistant 研究知识导出"
+            ],
+            "excludes": [
+              "apiKey",
+              "aiProviderSettings",
+              "private-paper.pdf"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "close and reopen database",
+      "reopen": true
+    },
+    {
+      "name": "published files remain after reopen",
+      "inspectOutput": {
+        "capture": "report",
+        "directoryField": "folderName",
+        "files": [
+          {
+            "name": "manifest.json",
+            "contains": [
+              "Quantum Information Theory",
+              "qit2026"
+            ],
+            "excludes": [
+              "apiKey",
+              "aiProviderSettings",
+              "private-paper.pdf"
+            ],
+            "json": {
+              "schemaVersion": 1,
+              "scope": "all_research_knowledge",
+              "containsAiCandidateHistory": true
+            },
+            "arrayLengths": {
+              "datasets": 67
+            }
+          },
+          {
+            "name": "research-knowledge.md",
+            "contains": [
+              "Research Assistant 研究知识导出"
+            ],
+            "excludes": [
+              "apiKey",
+              "aiProviderSettings",
+              "private-paper.pdf"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
