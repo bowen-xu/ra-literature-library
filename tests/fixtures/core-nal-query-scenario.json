@@ -1,0 +1,346 @@
+{
+  "schemaVersion": 1,
+  "expectedMigration": 0,
+  "steps": [
+    {
+      "name": "seed legacy JSON null",
+      "fixtureWrite": {
+        "table": "nal_query_collections",
+        "keyColumn": "id",
+        "key": 1,
+        "column": "cache",
+        "value": "null"
+      }
+    },
+    {
+      "name": "legacy JSON null reads as null",
+      "capability": "literature.nal-query-collections",
+      "operation": "read_runtime_nal_query_collections",
+      "expect": {
+        "revision": 0,
+        "definitions": [],
+        "cache": null,
+        "legacyImported": false
+      },
+      "capture": "legacy"
+    },
+    {
+      "name": "read leaves raw cache unchanged",
+      "fixtureExpect": {
+        "table": "nal_query_collections",
+        "keyColumn": "id",
+        "key": 1,
+        "column": "cache",
+        "value": "null"
+      }
+    },
+    {
+      "name": "cold reopen legacy cache",
+      "reopen": true
+    },
+    {
+      "name": "cold read retains public shape",
+      "capability": "literature.nal-query-collections",
+      "operation": "read_runtime_nal_query_collections",
+      "equalTo": "legacy"
+    },
+    {
+      "name": "cold read leaves raw cache unchanged",
+      "fixtureExpect": {
+        "table": "nal_query_collections",
+        "keyColumn": "id",
+        "key": 1,
+        "column": "cache",
+        "value": "null"
+      }
+    },
+    {
+      "name": "clear null through legacy wire",
+      "capability": "literature.nal-query-collections",
+      "operation": "save_runtime_nal_query_collections",
+      "payload": {
+        "value": {
+          "definitions": [],
+          "cache": null,
+          "legacyImported": true
+        },
+        "expectedRevision": 0
+      },
+      "requestId": "null-clear",
+      "expect": {
+        "revision": 1,
+        "cache": null
+      },
+      "capture": "clear"
+    },
+    {
+      "name": "null wire clears SQL cell",
+      "fixtureExpect": {
+        "table": "nal_query_collections",
+        "keyColumn": "id",
+        "key": 1,
+        "column": "cache",
+        "value": null
+      }
+    },
+    {
+      "name": "replay null clear",
+      "capability": "literature.nal-query-collections",
+      "operation": "save_runtime_nal_query_collections",
+      "payload": {
+        "value": {
+          "definitions": [],
+          "cache": null,
+          "legacyImported": true
+        },
+        "expectedRevision": 0
+      },
+      "requestId": "null-clear",
+      "equalTo": "clear"
+    },
+    {
+      "name": "save nested legacy groups",
+      "capability": "literature.nal-query-collections",
+      "operation": "save_runtime_nal_query_collections",
+      "payload": {
+        "value": {
+          "definitions": [
+            {
+              "id": "q1",
+              "name": "查询",
+              "conditions": [
+                {
+                  "kind": "group",
+                  "connector": "conjunction",
+                  "children": [
+                    {
+                      "copula": "inheritance",
+                      "subject": {
+                        "kind": "variable",
+                        "name": "x"
+                      },
+                      "predicate": {
+                        "kind": "concept",
+                        "id": "c1"
+                      }
+                    },
+                    {
+                      "kind": "group",
+                      "connector": "disjunction",
+                      "children": [
+                        {
+                          "copula": "inheritance",
+                          "subject": {
+                            "kind": "variable",
+                            "name": "x"
+                          },
+                          "predicate": {
+                            "kind": "concept",
+                            "id": "c1"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "outputVariables": [
+                "x"
+              ]
+            }
+          ],
+          "cache": {
+            "version": 1,
+            "nested": [
+              null,
+              true
+            ]
+          },
+          "legacyImported": true
+        },
+        "expectedRevision": 1
+      },
+      "requestId": "nested",
+      "expect": {
+        "revision": 2,
+        "definitions": [
+          {
+            "id": "q1",
+            "name": "查询",
+            "conditions": [
+              {
+                "kind": "group",
+                "connector": "conjunction",
+                "children": [
+                  {
+                    "copula": "inheritance",
+                    "subject": {
+                      "kind": "variable",
+                      "name": "x"
+                    },
+                    "predicate": {
+                      "kind": "concept",
+                      "id": "c1"
+                    }
+                  },
+                  {
+                    "kind": "group",
+                    "connector": "disjunction",
+                    "children": [
+                      {
+                        "copula": "inheritance",
+                        "subject": {
+                          "kind": "variable",
+                          "name": "x"
+                        },
+                        "predicate": {
+                          "kind": "concept",
+                          "id": "c1"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "outputVariables": [
+              "x"
+            ]
+          }
+        ],
+        "cache": {
+          "version": 1,
+          "nested": [
+            null,
+            true
+          ]
+        },
+        "legacyImported": true
+      },
+      "capture": "nested"
+    },
+    {
+      "name": "stale revision rolls back",
+      "capability": "literature.nal-query-collections",
+      "operation": "save_runtime_nal_query_collections",
+      "payload": {
+        "value": {
+          "definitions": [],
+          "cache": null,
+          "legacyImported": true
+        },
+        "expectedRevision": 1
+      },
+      "requestId": "stale",
+      "errorCode": "invalid_input"
+    },
+    {
+      "name": "stale write did not alter state",
+      "capability": "literature.nal-query-collections",
+      "operation": "read_runtime_nal_query_collections",
+      "equalTo": "nested"
+    },
+    {
+      "name": "invalid definition rolls back",
+      "capability": "literature.nal-query-collections",
+      "operation": "save_runtime_nal_query_collections",
+      "payload": {
+        "value": {
+          "definitions": [
+            {
+              "id": "",
+              "name": "",
+              "conditions": []
+            }
+          ],
+          "cache": null,
+          "legacyImported": true
+        },
+        "expectedRevision": 2
+      },
+      "requestId": "invalid",
+      "errorCode": "invalid_input"
+    },
+    {
+      "name": "invalid write did not alter state",
+      "capability": "literature.nal-query-collections",
+      "operation": "read_runtime_nal_query_collections",
+      "equalTo": "nested"
+    },
+    {
+      "name": "cold reopen saved definitions",
+      "reopen": true
+    },
+    {
+      "name": "nested legacy groups and cache survive reopen",
+      "capability": "literature.nal-query-collections",
+      "operation": "read_runtime_nal_query_collections",
+      "equalTo": "nested"
+    },
+    {
+      "name": "receipt survives cold reopen",
+      "capability": "literature.nal-query-collections",
+      "operation": "save_runtime_nal_query_collections",
+      "payload": {
+        "value": {
+          "definitions": [
+            {
+              "id": "q1",
+              "name": "查询",
+              "conditions": [
+                {
+                  "kind": "group",
+                  "connector": "conjunction",
+                  "children": [
+                    {
+                      "copula": "inheritance",
+                      "subject": {
+                        "kind": "variable",
+                        "name": "x"
+                      },
+                      "predicate": {
+                        "kind": "concept",
+                        "id": "c1"
+                      }
+                    },
+                    {
+                      "kind": "group",
+                      "connector": "disjunction",
+                      "children": [
+                        {
+                          "copula": "inheritance",
+                          "subject": {
+                            "kind": "variable",
+                            "name": "x"
+                          },
+                          "predicate": {
+                            "kind": "concept",
+                            "id": "c1"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "outputVariables": [
+                "x"
+              ]
+            }
+          ],
+          "cache": {
+            "version": 1,
+            "nested": [
+              null,
+              true
+            ]
+          },
+          "legacyImported": true
+        },
+        "expectedRevision": 1
+      },
+      "requestId": "nested",
+      "equalTo": "nested"
+    }
+  ]
+}
