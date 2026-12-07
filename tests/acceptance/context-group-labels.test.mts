@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {test} from 'node:test';
 import type {AgentModelResolver} from '../../../../ra-workbench/services/core/src/ai/agent-configuration.mts';
-import {prepareContext} from '../../../../ra-workbench/services/core/src/agent/context-session/index.mts';
+import {prepareContext, type PrepareRequest} from '../../../../ra-workbench/services/core/src/agent/context-session/index.mts';
 import {prepare as prepareProven} from '../../../../ra-workbench/services/core/src/agent/context-session/prepare-status.mts';
 import {observePreparationLabels} from '../../../../ra-workbench/services/core/src/agent/context-session/label-questions.mts';
 import {readConfigurationEnvironment, saveConfiguration, saveConfigurationProven} from '../../../../ra-workbench/services/core/src/agent/context-session/configuration.mts';
@@ -27,6 +27,7 @@ test('mixed dynamic groups and direct resources use built packages before config
   const profile = await createProfile();
   const runtime = await openRuntime(profile, {compose: true});
   let epoch = '';
+  const noteReplays: {request: PrepareRequest; context: Awaited<ReturnType<typeof prepareContext>>['input']['context']}[] = [];
   try {
     const store = runtime.store;
     await seedFixtureData(store);
@@ -138,8 +139,10 @@ test('mixed dynamic groups and direct resources use built packages before config
       assert.deepEqual(inventoryAsked, ['paperGroup', 'paperGroup']);
       assert.deepEqual(asked, ['paperGroup', 'paper', 'paperGroup', 'manuscript', 'manuscriptFile']);
       asked = []; inventoryAsked = [];
-      const managedNote = await prepareProven(routed, models, {...noteRequest, conversationId, requestId: randomUUID()}, environment.epoch);
+      const managedRequest = {...noteRequest, conversationId, requestId: randomUUID()};
+      const managedNote = await prepareProven(routed, models, managedRequest, environment.epoch);
       assert.equal(managedNote.status.type, 'committed');
+      noteReplays.push({request: managedRequest, context: originalNotes.input.context});
       if (managedNote.status.type === 'committed') assert.deepEqual(managedNote.status.result.input.context, originalNotes.input.context);
       assert.deepEqual(inventoryAsked, ['paperGroup', 'paperGroup']);
       assert.deepEqual(asked, ['paperGroup', 'paper', 'paperGroup', 'manuscript', 'manuscriptFile']);
@@ -154,6 +157,7 @@ test('mixed dynamic groups and direct resources use built packages before config
         if (managed) {
           const result = await prepareProven(routed, models, queued, environment.epoch);
           assert.equal(result.status.type, 'committed');
+          noteReplays.push({request: queued, context: originalNotes.input.context});
           if (result.status.type === 'committed') assert.deepEqual(result.status.result.input.context, originalNotes.input.context);
         } else assert.deepEqual((await prepareContext(routed, models, queued)).input.context, originalNotes.input.context);
         assert.deepEqual(inventoryAsked, ['paperGroup', 'paperGroup']);
@@ -206,5 +210,23 @@ test('mixed dynamic groups and direct resources use built packages before config
     const replay = await prepareProven(reopened.store, neverModel, request, epoch);
     assert.equal(replay.status.type, 'committed');
     if (replay.status.type === 'committed') assert.equal(replay.status.proof.replayed, true);
+    let unexpectedQuestions = 0;
+    const unavailable = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
+      {kind: 'paperGroup', label: 'label', labelCapability: 'sample.label', inventory: 'inventory', inventoryCapability: 'sample.inventory'},
+      {kind: 'paper', label: 'label', labelCapability: 'sample.label'},
+      {kind: 'manuscript', label: 'label', labelCapability: 'sample.label'},
+      {kind: 'manuscriptFile', label: 'label', labelCapability: 'sample.label'},
+    ]}], async () => {unexpectedQuestions += 1; throw new Error('replay must not ask');}).providers;
+    assert.ok(unavailable);
+    assert.equal(noteReplays.length, 4);
+    for (const entry of noteReplays) {
+      const restoredNote = await prepareProven(reopened.store.withContextSourceProviders(unavailable), neverModel, entry.request, epoch);
+      assert.equal(restoredNote.status.type, 'committed');
+      if (restoredNote.status.type === 'committed') {
+        assert.equal(restoredNote.status.proof.replayed, true);
+        assert.deepEqual(restoredNote.status.result.input.context, entry.context);
+      }
+    }
+    assert.equal(unexpectedQuestions, 0);
   } finally {await reopened.close();}
 });
