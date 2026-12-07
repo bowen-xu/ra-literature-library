@@ -12,7 +12,7 @@ export function snapshotReady(statuses: readonly AttachmentStatus[]): boolean {r
 export function projectPaperContextSnapshot(input: SnapshotProjectionInput): SnapshotProjection | PaperContextProjectionError {
   if (!snapshotReady(input.attachmentStatuses)) return 'invalidInput';
   const attachments: ContextAttachment[] = input.attachmentStatuses.map((status, ordinal) => ({attachmentId: status.attachmentId, contentSha256: status.contentSha256, parseRunId: status.parseRunId!, ordinal}));
-  const items = [...input.contextItems].map(item => ({...item, imageContentSha256: input.imageHashes[item.id] ?? null})).sort((left, right) => left.id.localeCompare(right.id));
+  const items = input.contextItems.map(item => ({id: item.id, attachmentId: item.attachmentId, contentSha256: item.contentSha256, parseRunId: item.parseRunId, rawRef: item.rawRef, kind: item.kind, label: item.label, pageIndex: item.pageIndex, regions: item.regions, charspan: item.charspan, sourceTextHash: item.sourceTextHash, text: item.text, tableJson: item.tableJson ?? null, imageContentSha256: input.imageHashes[item.id] ?? null})).sort((left, right) => Buffer.compare(Buffer.from(left.id), Buffer.from(right.id)));
   const digestInput: SnapshotDigestInput = {contextSchemaVersion: CONTEXT_SCHEMA_VERSION, paperId: input.paperId, attachments, items};
   try {const contextHash = digestSnapshot(digestInput); return {contextSchemaVersion: CONTEXT_SCHEMA_VERSION, attachments, items, contextHash, snapshotId: `paper-context-${contextHash}`};}
   catch {return 'temporaryUnavailable';}

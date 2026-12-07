@@ -25,6 +25,7 @@ test('analysis admission rechecks real package inventory before publication', as
   process.env.RESEARCH_ASSISTANT_TEST_LITERATURE_PACKAGE = path.join(selected, 'package');
   const runtime = await openRuntime(profile, {compose: true});
   const service = new LiteratureTraceService(runtime.catalog);
+  let savedSnapshot: {paperId: string; snapshotId: string; expectedContextHash: string} | undefined;
   try {
     const store = runtime.store.withNativeNoteTrace({service, packageKey: runtime.litKey});
     await seed(store, 'paper');
@@ -34,7 +35,14 @@ test('analysis admission rechecks real package inventory before publication', as
     const prepared = await withDb(store, db => preparedContext(db, 'paper', ['selected']));
     const imageId = prepared.imageRequests[0]?.contextItemId;
     assert.ok(imageId);
-    const [, snapshot] = await service.prepareAnalysisContext(store, runtime.litKey, new PrepareRequest('paper', ['selected'], [{contextItemId: imageId, dataUrl: 'data:image/png;base64,iVBORw0KGgpzeW50aWM='}]));
+    const imageDraft = {contextItemId: imageId, dataUrl: 'data:image/png;base64,iVBORw0KGgpzeW50aWM='};
+    const [, snapshot] = await service.prepareAnalysisContext(store, runtime.litKey, new PrepareRequest('paper', ['selected'], [imageDraft]));
+    savedSnapshot = {paperId: 'paper', snapshotId: snapshot.snapshotId, expectedContextHash: snapshot.contextHash};
+    const preview = await service.previewPaperContext(store, runtime.litKey, savedSnapshot);
+    assert.ok('Ok' in preview);
+    assert.ok(preview.Ok.items.some(item => item.item.kind === 'picture'));
+    const [, repeated] = await service.prepareAnalysisContext(store, runtime.litKey, new PrepareRequest('paper', ['selected'], [imageDraft]));
+    assert.deepEqual(repeated, snapshot);
     assert.ok(input.template && input.modelSelection);
     const template = await service.resolveAnalysisTemplate(store, runtime.litKey, 'paper', input.template);
     const workflow = await service.createAnalysisWorkflow(store, runtime.litKey, {paperId: 'paper', contextSnapshotId: snapshot.snapshotId, providerId: input.modelSelection.providerId, modelId: input.modelSelection.modelId, reasoningEffort: input.modelSelection.reasoningEffort, promptSetVersion: 'paper-analysis-tools-v3'});
@@ -85,10 +93,25 @@ test('analysis admission rechecks real package inventory before publication', as
     assert.equal(asks, 2);
     assert.equal(started.status, 'overview_running');
     assert.deepEqual(await counts(), [1, 1, 1]);
+    const [, protectedSnapshot] = await service.prepareAnalysisContext(store, runtime.litKey, new PrepareRequest('paper', ['selected'], [imageDraft]));
+    assert.deepEqual(protectedSnapshot, snapshot);
   } finally {
     await service.shutdown();
     await runtime.close();
     if (previousPackage === undefined) delete process.env.RESEARCH_ASSISTANT_TEST_LITERATURE_PACKAGE;
     else process.env.RESEARCH_ASSISTANT_TEST_LITERATURE_PACKAGE = previousPackage;
+  }
+  assert.ok(savedSnapshot);
+  const reopened = await openRuntime(profile, {compose: true});
+  const reopenedService = new LiteratureTraceService(reopened.catalog);
+  try {
+    const preview = await reopenedService.previewPaperContext(reopened.store, reopened.litKey, savedSnapshot);
+    assert.ok('Ok' in preview);
+    assert.ok(preview.Ok.items.some(item => item.item.kind === 'picture'));
+    const count = await withDb(reopened.store, db => db.get('select count(*) as count from paper_context_snapshots'));
+    assert.equal(Number(count?.count), 1);
+  } finally {
+    await reopenedService.shutdown();
+    await reopened.close();
   }
 });

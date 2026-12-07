@@ -41,7 +41,7 @@ function rowsOf(snapshot: SnapshotDigestInput, hash: string) {
     attachments: snapshot.attachments.map(attachment => [text(attachment.attachmentId), text(attachment.contentSha256), text(attachment.parseRunId), integer(BigInt(attachment.ordinal))]),
     items: snapshot.items.map(entry => [text(entry.id), text(entry.attachmentId), text(entry.contentSha256), text(entry.parseRunId), text(entry.rawRef), text(entry.kind), optional(entry.label),
       entry.pageIndex === null ? nil() : integer(BigInt(entry.pageIndex)), text(JSON.stringify(entry.regions)), optional(entry.charspan === null ? null : JSON.stringify(entry.charspan)),
-      optional(entry.sourceTextHash), optional(entry.text), optional(entry.tableJson == null ? null : JSON.stringify((entry.tableJson as {some: unknown}).some)), optional(entry.imageContentSha256)]),
+      optional(entry.sourceTextHash), optional(entry.text), optional(entry.tableJson == null ? null : bytes(encodeCanonicalJsonValue((entry.tableJson as {some: JsonValue}).some))), optional(entry.imageContentSha256)]),
   };
 }
 
@@ -293,7 +293,7 @@ test('the snapshot is verified as the host verified it: its item, its hash, its 
   // Regions, a charspan and a table are the item's text as the host reads them.
   const rich = snapshotOf(
     item({id: 'P1-T1', regions: [{pageIndex: 0, rect: {x: 0.1, y: 0.1, width: 0.5, height: 0.5}}], charspan: [3, 9], sourceTextHash: sha256('source')}),
-    item({id: 'P1-TABLE1', rawRef: '#/tables/0', kind: 'table', pageIndex: null, text: null, tableJson: {some: {rows: 1}}}));
+    item({id: 'P1-TABLE1', rawRef: '#/tables/0', kind: 'table', pageIndex: null, text: null, tableJson: {some: {rows: 1n}}}));
   const {context, calls} = turn(stated(rich), {snapshot: rich});
   assert.deepEqual(await handlers().prepare_reading_submission!(context), SETTLED);
   const inserted = calls.find(call => call.target === 'core.agent-sessions.insertSubmission')!.args[0] as {context: {sourceId: string; anchor: string; text: string}[]};

@@ -1,6 +1,7 @@
 /** Ordered paper-context preview validation migrated from the native plugin. */
 
 import {createHash} from 'node:crypto';
+import {SnapshotDigestInputV1Serde, type SnapshotDigestInputV1} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/paper-context.js';
 
 export const PAPER_CONTEXT_PREVIEW_MAX_BYTES = 8 * 1024 * 1024;
 const MAX_ITEMS = 20_000;
@@ -38,8 +39,8 @@ export function validatePreflight(itemCount: number | bigint, itemBytes: number 
 }
 
 function rectValid(rect: Rect): boolean {return [rect.x, rect.y, rect.width, rect.height].every(Number.isFinite) && rect.x >= 0 && rect.y >= 0 && rect.width > 0 && rect.height > 0 && rect.x + rect.width <= 1.000001 && rect.y + rect.height <= 1.000001;}
-function canonicalItems(items: readonly ContextItem[]): readonly ContextItem[] {return items.map(item => ({...item, regions: item.regions.map(region => ({...region, rect: Object.fromEntries(Object.entries(region.rect).map(([key, value]) => [key, Math.round(value * 1_000_000_000_000) / 1_000_000_000_000])) as unknown as Rect}))}));}
-export function canonicalSnapshotJson(input: SnapshotDigestInput): string {return json({contextSchemaVersion: input.contextSchemaVersion, paperId: input.paperId, attachments: input.attachments, items: canonicalItems(input.items)});}
+function canonicalItems(items: readonly ContextItem[]): readonly ContextItem[] {return items.map(item => ({...item, regions: item.regions.map(region => ({...region, rect: Object.fromEntries(Object.entries(region.rect).map(([key, value]) => {const scaled = value * 1_000_000_000_000; return [key, (scaled < 0 ? -Math.round(-scaled) : Math.round(scaled)) / 1_000_000_000_000];})) as unknown as Rect}))}));}
+export function canonicalSnapshotJson(input: SnapshotDigestInput): string {return Buffer.from(SnapshotDigestInputV1Serde.encode({...input, items: canonicalItems(input.items)} as SnapshotDigestInputV1)).toString('utf8');}
 export function digestSnapshot(input: SnapshotDigestInput): string {return sha(canonicalSnapshotJson(input));}
 
 export function preview(request: PaperContextRequest, snapshot: SnapshotDigestInput): PaperContextPreview | PaperContextError {
