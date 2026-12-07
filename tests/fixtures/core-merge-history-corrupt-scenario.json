@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "expectedMigration": 0,
+  "legacy": {
+    "version": 235,
+    "inserts": [
+      {"table": "bibliographic_items", "values": {"id": "survivor", "item_type": "journalArticle", "title": "Survivor", "created_at": "2026-01-01", "updated_at": "2026-01-01"}},
+      {"table": "bibliographic_items", "values": {"id": "source", "item_type": "journalArticle", "title": "Source", "created_at": "2026-01-01", "updated_at": "2026-01-01"}},
+      {"table": "merge_operations", "values": {"id": "merge", "survivor_item_id": "survivor", "merged_item_id": "source", "snapshot_json": "{}", "state": "applied", "created_at": "2026-01-02"}}
+    ]
+  },
+  "steps": [
+    {"name": "read valid history before corruption", "capability": "literature.duplicate-review", "operation": "list_runtime_merge_operations", "expect": [{"id": "merge", "survivorItemId": "survivor", "survivorTitle": "Survivor", "mergedItemId": "source", "mergedTitle": "Source", "state": "applied", "createdAt": "2026-01-02"}]},
+    {"name": "seed invalid UTF-8 blob in the adopted table", "fixtureWrite": {"table": "bibliographic_items", "keyColumn": "id", "key": "survivor", "column": "title", "value": {"bytes": [255]}}},
+    {"name": "read reports transport data-shape diagnostic", "capability": "literature.duplicate-review", "operation": "list_runtime_merge_operations", "errorCode": "plugin_data_result_invalid", "errorExpect": {"resourceId": "duplicate-merge-history", "phase": "decode", "outcome": "rolledBack"}},
+    {"name": "failed read preserves original bytes", "fixtureExpect": {"table": "bibliographic_items", "keyColumn": "id", "key": "survivor", "column": "title", "value": {"bytes": [255]}}},
+    {"name": "cold reopen", "reopen": true},
+    {"name": "cold reopen preserves original bytes", "fixtureExpect": {"table": "bibliographic_items", "keyColumn": "id", "key": "survivor", "column": "title", "value": {"bytes": [255]}}},
+    {"name": "cold read reports the same diagnostic", "capability": "literature.duplicate-review", "operation": "list_runtime_merge_operations", "errorCode": "plugin_data_result_invalid", "errorExpect": {"resourceId": "duplicate-merge-history", "phase": "decode", "outcome": "rolledBack"}}
+  ]
+}
