@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {projectContextMetadata} from './context-metadata.mts';
-import type {ContextMetadataInputV1} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/context-metadata.js';
+import type {ContextMetadataInputV1} from '@research-assistant/workbench-backend-sdk/context-metadata';
 
 test('context metadata projection preserves base shape, compact JSON and duplicate pairs', () => {
   const input: ContextMetadataInputV1 = {paperId: ' unchanged paper ', base: {title: '题录 Ω', nested: {value: '原文'}, creators: ['overwrite'], identifiers: null},

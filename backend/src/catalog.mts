@@ -4,7 +4,7 @@
  * package transport remain owned by Core.
  */
 
-import type {DataRows, DataValue} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/src/data.js';
+import type {DataRows, DataValue} from '@research-assistant/workbench-backend-sdk/data';
 import {prepareCatalogSave, type CatalogSaveInput, type CatalogSaveOutcome} from './catalog-save.mts';
 
 export type CatalogRequest =

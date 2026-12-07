@@ -1,7 +1,7 @@
 /** Semantic-index control decisions migrated from native/semantic_index.rs. */
 
-import {decodePayload, encodePayload} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/paper-context-wire/codec.js';
-import {IndexDecisionV1Serde, IndexInputV1Serde, type IndexDecisionV1, type IndexWireInputV1, type IndexWireOutcomeV1} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/semantic-index/rules.js';
+import {decodePayload, encodePayload} from '@research-assistant/workbench-backend-sdk/paper-context-wire';
+import {IndexDecisionV1Serde, IndexInputV1Serde, type IndexDecisionV1, type IndexWireInputV1, type IndexWireOutcomeV1} from '@research-assistant/workbench-backend-sdk/semantic-index/rules';
 
 export interface SemanticIndexSpaceStatus {readonly failedCount: bigint; readonly staleCount: bigint}
 export interface EmbeddingJobSummary {readonly status: string; readonly [key: string]: unknown}

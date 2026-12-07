@@ -1,8 +1,8 @@
 /** Finite preparation of the original retrieval stages over owned observations. */
-import {ConceptRetrievalDecisionV1Serde, ConceptRetrievalInputV1Serde} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/concept-retrieval.js';
-import type {ConceptRetrievalDecisionV1, ConceptRetrievalInputV1, ConceptRetrievalSource, ConceptRetrievalWireInputV1, ConceptRetrievalWireOutcomeV1, SourceObservationV1} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/concept-retrieval.js';
-import {decodePayload, encodePayload} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/paper-context-wire/codec.js';
-import {compareUnicode, rustTrim} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/rust-values.js';
+import {ConceptRetrievalDecisionV1Serde, ConceptRetrievalInputV1Serde} from '@research-assistant/workbench-backend-sdk/concept-retrieval';
+import type {ConceptRetrievalDecisionV1, ConceptRetrievalInputV1, ConceptRetrievalSource, ConceptRetrievalWireInputV1, ConceptRetrievalWireOutcomeV1, SourceObservationV1} from '@research-assistant/workbench-backend-sdk/concept-retrieval';
+import {decodePayload, encodePayload} from '@research-assistant/workbench-backend-sdk/paper-context-wire';
+import {compareUnicode, rustTrim} from '@research-assistant/workbench-backend-sdk/rust-values';
 import {configuration, definitionContext, externalPaperCount, ftsQuery, renderContext, selectSources, termUsageContext, validDraft} from './concept-retrieval.mts';
 import {lexicalHits, projectSeed, rankCandidates, selectSeeds} from './concept-retrieval-ranking.mts';
 import {hash} from './retrieval-trace.mts';

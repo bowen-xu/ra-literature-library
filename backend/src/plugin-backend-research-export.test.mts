@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {BackendFailure, type DataValue, type JsonValue, type OperationContext} from '../../.dependencies/sdk/web/workbench-backend-sdk/lib/plugin-backend.js';
+import {BackendFailure, type DataValue, type JsonValue, type OperationContext} from '@research-assistant/workbench-backend-sdk/plugin-backend';
 import {MAX_EXPORT_RECORDS} from './research-export.mts';
 import {RESEARCH_EXPORT_DATASETS, RESEARCH_EXPORT_NOW} from './plugin-data-export-statements.mts';
 import {createLiteratureResearchExportHandlers} from './plugin-backend-research-export.mts';

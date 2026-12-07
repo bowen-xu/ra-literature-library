@@ -1,8 +1,8 @@
 /** Research knowledge export preparation migrated from native/research_export.rs. */
 
-import {encodePrettyJsonValue} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/json-wire.js';
-import type {JsonValue} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/src/json-wire.ts';
-import type {PreparedResearchExportV1, ResearchExportRejectionV1, ResearchExportSnapshotV1} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/src/research-export.ts';
+import {encodePrettyJsonValue} from '@research-assistant/workbench-backend-sdk/json-wire';
+import type {JsonValue} from '@research-assistant/workbench-backend-sdk/json-wire';
+import type {PreparedResearchExportV1, ResearchExportRejectionV1, ResearchExportSnapshotV1} from '@research-assistant/workbench-backend-sdk/research-export';
 
 export const RESEARCH_EXPORT_DATASET_NAMES = [
   'projects', 'papers', 'creators', 'paperCreators', 'paperIdentifiers', 'paperMetadataProvenance', 'projectPapers', 'tags', 'paperTags', 'attachments', 'sourceAnchors', 'claims', 'claimEvidenceLinks', 'notePages', 'notePageBlocks', 'readingNoteSources', 'noteLinks', 'notePageTags', 'readingNoteTags', 'projectNotePages', 'projectReadingNotes', 'noteRevisions', 'noteBlockAssets', 'noteRevisionAssets', 'structuredReadingUnits', 'readingUnitEvidenceLinks', 'terms', 'concepts', 'conceptTerms', 'termUsages', 'definitionClaims', 'definitionEvidenceLinks', 'relationAssertions', 'relationEvidenceLinks', 'researchObjectRevisions', 'conceptIdentityEvents', 'conceptIdentityMappings', 'conceptIdentityRelationImpacts', 'readingProfiles', 'paperReadingProfileSelections', 'paperReadingProfileSelectionRevisions', 'referenceRecords', 'referenceRecordRevisions', 'evidenceMatrices', 'evidenceMatrixRevisions', 'evidenceMatrixCells', 'evidenceMatrixCellRevisions', 'derivedResearchViews', 'derivedResearchViewRevisions', 'aiRuns', 'aiScopeItems', 'aiRunStages', 'aiEvidenceBundles', 'aiEvidenceItems', 'aiCandidates', 'aiCandidateRevisions', 'aiCandidateSummaryVersions', 'aiReviewDecisions', 'aiEvidenceInspections', 'aiCitationAssessments', 'aiOverviewRetryRuns', 'aiOverviewProfileRuns', 'aiAttentionFeedback', 'aiSuggestionRunContexts', 'aiSuggestionItemDecisions', 'aiMatrixSynthesisRunContexts', 'aiMatrixSynthesisInputCells',

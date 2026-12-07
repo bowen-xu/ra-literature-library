@@ -1,20 +1,20 @@
 /** Pure NAL bootstrap preparation migrated from the archived native implementation. */
 import {createHash} from 'node:crypto';
-import type {KnowledgeTerm} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/src/knowledge-snapshot.js';
-import type {NalConcept, NalRule, NalState, NalTerm} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/src/nal-state.js';
-import type {NalAnnotation} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/src/nal-annotation.js';
+import type {KnowledgeTerm} from '@research-assistant/workbench-backend-sdk/knowledge-snapshot';
+import type {NalConcept, NalRule, NalState, NalTerm} from '@research-assistant/workbench-backend-sdk/nal-state';
+import type {NalAnnotation} from '@research-assistant/workbench-backend-sdk/nal-annotation';
 import type {
   BootstrapInputV1, BootstrapPhaseV1, BootstrapRejectionV1, BootstrapStopReasonV1, BootstrapStopV1,
   SourceProbe, TermResolutionV1, PreparedConceptV1, PreparedConceptDetailsV1, PreparedGenerationV1,
   PreparedImportV1, ImportPreparationV1, PreparedNalStatementV1, PreparedRepresentationV1, PreparedSemanticQueueV1,
   QueueResolutionV1, RepairPreparationV1, CleanupPreparationV1, StateProjectionV1, BootstrapPreparationV1,
-} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/src/nal-bootstrap.js';
+} from '@research-assistant/workbench-backend-sdk/nal-bootstrap';
 import {prepareNalBootstrapProbes} from './nal-bootstrap-probes.mts';
 import type {
   BootstrapSourceV1, ConceptCallKeyV1, ConceptIdentitySlotsV1, ConceptIntentV1, ConceptSemanticFactV1,
   ExistingGenerationV1, LegacyAssignmentV1, LegacyCollectionV1, LegacyRelationTypeV1, LegacyRelationV1,
   RepairRecordV1, TermLookupFactV1, TermLookupKeyV1, TermValidationV1, PreparedSemanticSpaceV1, RawNalStateV1,
-} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/src/nal-bootstrap.js';
+} from '@research-assistant/workbench-backend-sdk/nal-bootstrap';
 
 const RENDER_VERSION = 'concept-identity-v1';
 const MIN_I64 = -(1n << 63n);

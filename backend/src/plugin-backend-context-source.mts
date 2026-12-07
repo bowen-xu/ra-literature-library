@@ -11,7 +11,7 @@ import {
   type DataValue,
   type JsonValue,
   type OperationHandler,
-} from '../../.dependencies/sdk/web/workbench-backend-sdk/lib/plugin-backend.js';
+} from '@research-assistant/workbench-backend-sdk/plugin-backend';
 
 function isRecord(value: JsonValue | undefined): value is {readonly [key: string]: JsonValue} {
   return value !== null && typeof value === 'object' && !Array.isArray(value);

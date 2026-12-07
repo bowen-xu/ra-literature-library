@@ -1,4 +1,4 @@
-import {BackendFailure, type JsonValue} from '../../.dependencies/sdk/web/workbench-backend-sdk/lib/plugin-backend.js';
+import {BackendFailure, type JsonValue} from '@research-assistant/workbench-backend-sdk/plugin-backend';
 
 type Copula = 'inheritance' | 'implication';
 type Pattern =
@@ -8,7 +8,7 @@ type Pattern =
   | {readonly kind: 'product' | 'conjunction' | 'disjunction'; readonly terms: readonly Pattern[]}
   | {readonly kind: 'statement'; readonly copula: Copula; readonly subject: Pattern; readonly predicate: Pattern};
 type StatementCondition = {readonly copula: Copula; readonly subject: Pattern; readonly predicate: Pattern};
-type GroupCondition = {readonly kind: 'group'; readonly connector: 'and' | 'or'; readonly children: readonly Condition[]};
+type GroupCondition = {readonly kind: 'group'; readonly connector: 'conjunction' | 'disjunction' | 'and' | 'or'; readonly children: readonly Condition[]};
 type Condition = StatementCondition | GroupCondition;
 interface Definition {
   readonly id: string;
@@ -62,7 +62,8 @@ function decodeCondition(v: unknown, depth = 0): Condition {
   if (depth > 32 || !isObj(v)) invalidStruct();
   if ('children' in v || v.kind === 'group') {
     assertKeys(v, ['kind', 'connector', 'children']);
-    if (v.kind !== 'group' || (v.connector !== 'and' && v.connector !== 'or') || !Array.isArray(v.children)) invalidStruct();
+    if (v.kind !== 'group' || (v.connector !== 'conjunction' && v.connector !== 'disjunction'
+      && v.connector !== 'and' && v.connector !== 'or') || !Array.isArray(v.children)) invalidStruct();
     return {kind: 'group', connector: v.connector, children: v.children.map(c => decodeCondition(c, depth + 1))};
   }
   assertKeys(v, ['copula', 'subject', 'predicate']);

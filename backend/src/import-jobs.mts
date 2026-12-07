@@ -1,7 +1,7 @@
 /** BibTeX import preparation and result-state policy migrated from the native plugin. */
 
 import {prepareCatalogSave, type CatalogSaveInput, type CatalogSaveOutcome} from './catalog-save.mts';
-import type {DataRows, DataValue} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/src/data.js';
+import type {DataRows, DataValue} from '@research-assistant/workbench-backend-sdk/data';
 
 export interface PreparedBibtexEntry {readonly inputLabel: string; readonly rawInput: string; readonly save: CatalogSaveOutcome}
 export interface ImportFinishStates {readonly noFailed: string; readonly noImported: string; readonly mixed: string}

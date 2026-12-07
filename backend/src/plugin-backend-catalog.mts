@@ -5,7 +5,7 @@ import {
   type JsonValue,
   type OperationContext,
   type OperationHandler,
-} from '../../.dependencies/sdk/web/workbench-backend-sdk/lib/plugin-backend.js';
+} from '@research-assistant/workbench-backend-sdk/plugin-backend';
 import {planCatalogQuery} from './catalog.mts';
 import {
   prepareCatalogSave,

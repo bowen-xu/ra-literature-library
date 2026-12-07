@@ -1,5 +1,5 @@
 import type {CatalogDraft, CatalogCreator} from './catalog-save.mts';
-import type {DoiHttpErrorV1, DoiTranslationV1} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/src/doi-metadata.js';
+import type {DoiHttpErrorV1, DoiTranslationV1} from '@research-assistant/workbench-backend-sdk/doi-metadata';
 
 export const DOI_ACCEPT = 'application/vnd.datacite.datacite+json, application/vnd.crossref.unixref+xml, application/vnd.citationstyles.csl+json';
 export const DOI_RESPONSE_LIMIT = 4 * 1024 * 1024;

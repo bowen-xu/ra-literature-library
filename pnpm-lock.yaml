@@ -5,6 +5,9 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
+  '@research-assistant/agent-api': file:.dependencies/sdk/web/agent-api
+  '@research-assistant/semantic-engine-api': file:.dependencies/sdk/web/semantic-engine-api
+  '@research-assistant/workbench-backend-sdk': file:.dependencies/sdk/web/workbench-backend-sdk
   '@research-assistant/core': file:.dependencies/sdk/web/core
   '@research-assistant/data': file:.dependencies/sdk/web/data
   '@research-assistant/writing': file:.dependencies/sdk/web/writing
@@ -17,15 +20,30 @@ importers:
       '@ariakit/react':
         specifier: 0.4.35
         version: 0.4.35(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      '@noble/hashes':
+        specifier: 2.4.0
+        version: 2.4.0
+      '@research-assistant/agent-api':
+        specifier: file:.dependencies/sdk/web/agent-api
+        version: file:.dependencies/sdk/web/agent-api
       '@research-assistant/core':
         specifier: file:.dependencies/sdk/web/core
         version: file:.dependencies/sdk/web/core
       '@research-assistant/data':
         specifier: file:.dependencies/sdk/web/data
         version: file:.dependencies/sdk/web/data
+      '@research-assistant/semantic-engine-api':
+        specifier: file:.dependencies/sdk/web/semantic-engine-api
+        version: file:.dependencies/sdk/web/semantic-engine-api
+      '@research-assistant/workbench-backend-sdk':
+        specifier: file:.dependencies/sdk/web/workbench-backend-sdk
+        version: file:.dependencies/sdk/web/workbench-backend-sdk
       '@research-assistant/workbench-sdk':
         specifier: file:.dependencies/sdk/web/workbench-sdk
         version: file:.dependencies/sdk/web/workbench-sdk(@ariakit/react@0.4.35(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(@blocknote/core@0.52.1(@lezer/common@1.5.2)(@lezer/highlight@1.2.3)(@types/hast@3.0.5))(@blocknote/react@0.52.1(@floating-ui/dom@1.8.0)(@lezer/common@1.5.2)(@lezer/highlight@1.2.3)(@types/hast@3.0.5)(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(@codemirror/autocomplete@6.20.3)(@codemirror/language@6.12.4)(@codemirror/state@6.7.1)(@codemirror/view@6.43.7)(@tiptap/pm@3.29.2)(@types/react@19.2.14)(react@19.2.8)(sonner@2.0.7(react-dom@19.2.8(react@19.2.8))(react@19.2.8))
+      cborg:
+        specifier: 7.0.0
+        version: 7.0.0
       katex:
         specifier: 0.18.1
         version: 0.18.1
@@ -502,14 +520,27 @@ packages:
       '@emnapi/core': ^1.7.1 || ^2.0.0-alpha.3
       '@emnapi/runtime': ^1.7.1 || ^2.0.0-alpha.3
 
+  '@noble/hashes@2.4.0':
+    resolution: {integrity: sha512-X5XaVWZIBCT7HHZGm5I7ZQXDwLG+bGXuSrMQAW+7Zvl87h1kmc1ZB1VSRJcpUfoUrGQp4Fkoxm5kZ+Ms+aW+eA==}
+    engines: {node: '>= 20.19.0'}
+
   '@oxc-project/types@0.142.0':
     resolution: {integrity: sha512-7W+2q5AKQVU36fkaryontrHn3YDt1RyUYXatw9i5H8ocYe2sPKSFB6eS8WNPeRKiN1qAWWZUPm7gwFzJGrccqQ==}
+
+  '@research-assistant/agent-api@file:.dependencies/sdk/web/agent-api':
+    resolution: {directory: .dependencies/sdk/web/agent-api, type: directory}
 
   '@research-assistant/core@file:.dependencies/sdk/web/core':
     resolution: {directory: .dependencies/sdk/web/core, type: directory}
 
   '@research-assistant/data@file:.dependencies/sdk/web/data':
     resolution: {directory: .dependencies/sdk/web/data, type: directory}
+
+  '@research-assistant/semantic-engine-api@file:.dependencies/sdk/web/semantic-engine-api':
+    resolution: {directory: .dependencies/sdk/web/semantic-engine-api, type: directory}
+
+  '@research-assistant/workbench-backend-sdk@file:.dependencies/sdk/web/workbench-backend-sdk':
+    resolution: {directory: .dependencies/sdk/web/workbench-backend-sdk, type: directory}
 
   '@research-assistant/workbench-sdk@file:.dependencies/sdk/web/workbench-sdk':
     resolution: {directory: .dependencies/sdk/web/workbench-sdk, type: directory}
@@ -1011,6 +1042,10 @@ packages:
 
   caniuse-lite@1.0.30001829:
     resolution: {integrity: sha512-FeVvlaVr3r+cdHIYXyZhtVkqroSYjYaoNxItxQNjusurUE+IqODawDsbzk02HJgi2RdKiaGGFm+EKbXku+yITg==}
+
+  cborg@7.0.0:
+    resolution: {integrity: sha512-YYXJ+ozY26INm46oz2P+iOww/LhrfgPz2CuHaskDcitt0rKyh6LlWhNCfMlxxcdD+k7m0TspkRvcPPXAGYzZ8w==}
+    hasBin: true
 
   ccount@2.0.1:
     resolution: {integrity: sha512-eyrF0jiFpY+3drT6383f1qhkbGsLSifNAjA61IUjZjmLCWjItY6LB9ft9YhoDgwfmclB2zhu51Lc7+95b8NRAg==}
@@ -2367,7 +2402,14 @@ snapshots:
       '@tybys/wasm-util': 0.10.3
     optional: true
 
+  '@noble/hashes@2.4.0': {}
+
   '@oxc-project/types@0.142.0': {}
+
+  '@research-assistant/agent-api@file:.dependencies/sdk/web/agent-api':
+    dependencies:
+      '@noble/hashes': 2.4.0
+      cborg: 7.0.0
 
   '@research-assistant/core@file:.dependencies/sdk/web/core':
     dependencies:
@@ -2381,6 +2423,15 @@ snapshots:
     dependencies:
       '@research-assistant/core': file:.dependencies/sdk/web/core
       '@research-assistant/writing': file:.dependencies/sdk/web/writing
+
+  '@research-assistant/semantic-engine-api@file:.dependencies/sdk/web/semantic-engine-api': {}
+
+  '@research-assistant/workbench-backend-sdk@file:.dependencies/sdk/web/workbench-backend-sdk':
+    dependencies:
+      '@noble/hashes': 2.4.0
+      '@research-assistant/agent-api': file:.dependencies/sdk/web/agent-api
+      '@research-assistant/semantic-engine-api': file:.dependencies/sdk/web/semantic-engine-api
+      cborg: 7.0.0
 
   '@research-assistant/workbench-sdk@file:.dependencies/sdk/web/workbench-sdk(@ariakit/react@0.4.35(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(@blocknote/core@0.52.1(@lezer/common@1.5.2)(@lezer/highlight@1.2.3)(@types/hast@3.0.5))(@blocknote/react@0.52.1(@floating-ui/dom@1.8.0)(@lezer/common@1.5.2)(@lezer/highlight@1.2.3)(@types/hast@3.0.5)(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(@codemirror/autocomplete@6.20.3)(@codemirror/language@6.12.4)(@codemirror/state@6.7.1)(@codemirror/view@6.43.7)(@tiptap/pm@3.29.2)(@types/react@19.2.14)(react@19.2.8)(sonner@2.0.7(react-dom@19.2.8(react@19.2.8))(react@19.2.8))':
     dependencies:
@@ -2778,6 +2829,8 @@ snapshots:
       '@types/node': 25.0.3
 
   caniuse-lite@1.0.30001829: {}
+
+  cborg@7.0.0: {}
 
   ccount@2.0.1: {}
 

@@ -7,10 +7,10 @@ import {
   type DataValue,
   type JsonValue,
   type OperationContext,
-} from '../../.dependencies/sdk/web/workbench-backend-sdk/lib/plugin-backend.js';
-import {writeShape, type Shape} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/serde.js';
-import {encodeCanonicalJsonValue} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/json-wire.js';
-import type {JsonEncodeValue} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/serde-json.js';
+} from '@research-assistant/workbench-backend-sdk/plugin-backend';
+import {writeShape, type Shape} from '@research-assistant/workbench-backend-sdk/serde';
+import {encodeCanonicalJsonValue} from '@research-assistant/workbench-backend-sdk/json-wire';
+import type {JsonEncodeValue} from '@research-assistant/workbench-backend-sdk/json-wire';
 import {knowledgeValidation} from './analysis-workflow.mts';
 
 export type Row = readonly DataValue[];

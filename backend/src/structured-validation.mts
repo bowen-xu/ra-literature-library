@@ -1,8 +1,8 @@
 /** Structured candidate validation migrated from native structured_validation.rs. */
 
 import {AiSchemaError, decodeAiCandidatePayload} from '@research-assistant/core/ai';
-import type {CandidateValidationError, EvidenceQuote} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/candidate-contracts.js';
-import type {StructuredValidationInputV1, StructuredValidationOutcomeV1} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/structured-validation.js';
+import type {CandidateValidationError, EvidenceQuote} from '@research-assistant/workbench-backend-sdk/candidate-contracts';
+import type {StructuredValidationInputV1, StructuredValidationOutcomeV1} from '@research-assistant/workbench-backend-sdk/structured-validation';
 
 const invalidInput = (detail: string): CandidateValidationError => ({kind: 'invalidInput', detail});
 const invalidAt = (path: string, message: string): CandidateValidationError => ({kind: 'validation', detail: {path, message}});

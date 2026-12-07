@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {projectAnalysisHistory, projectAnalysisHistoryWire} from './analysis-history.mts';
-import {decodePayload, encodePayload} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/paper-context-wire/codec.js';
-import {HistoryInputV1Serde, HistoryResultV1Serde} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/analysis-history.js';
+import {decodePayload, encodePayload} from '@research-assistant/workbench-backend-sdk/paper-context-wire';
+import {HistoryInputV1Serde, HistoryResultV1Serde} from '@research-assistant/workbench-backend-sdk/analysis-history';
 
 const capture = {row: {id: 'workflow', conversationId: 'not-uuid', paperId: 'paper', contextSnapshotId: null, status: 'succeeded', providerId: 'provider', modelId: 'model', reasoningEffort: null, promptSetVersion: 'v1', activeTurnKind: null, revision: 2, supersedesWorkflowId: null, createdAt: 'created', updatedAt: 'updated', completedAt: 'done'}, turns: [{row: {id: 'turn', workflowId: 'workflow', ordinal: 0, kind: 'paper_overview', status: 'succeeded', candidateId: null, createdAt: 'created', finishedAt: 'done'}, attempts: [{id: 'attempt', turnId: 'turn', sharedConversationId: 'not-uuid', attempt: 1, status: 'succeeded', providerId: 'provider', modelId: 'model', createdAt: 'created'}]}]};
 

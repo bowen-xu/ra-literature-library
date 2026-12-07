@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type {AiCandidate} from '@research-assistant/core/ai';
-import {decodePayload, encodePayload} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/paper-context-wire/codec.js';
-import {PaperConfirmationInputV1Serde, PaperConfirmationResultV1Serde} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/paper-confirmation/wire.js';
+import {decodePayload, encodePayload} from '@research-assistant/workbench-backend-sdk/paper-context-wire';
+import {PaperConfirmationInputV1Serde, PaperConfirmationResultV1Serde} from '@research-assistant/workbench-backend-sdk/paper-confirmation/wire';
 import {fieldAnchors, fieldPlan, normalizePaperDraft, preparePaperConfirmation, preparePaperConfirmationWire, prepareUnit, type PaperConfirmationInput} from './paper-confirmation.mts';
 
 function fixture(): {candidate: AiCandidate; overview: any} {

@@ -8,8 +8,8 @@ import {
   type JsonValue,
   type OperationContext,
   type OperationHandler,
-} from '../../.dependencies/sdk/web/workbench-backend-sdk/lib/plugin-backend.js';
-import {rustTrim} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/rust-values.js';
+} from '@research-assistant/workbench-backend-sdk/plugin-backend';
+import {rustTrim} from '@research-assistant/workbench-backend-sdk/rust-values';
 import {
   canonicalJson,
   decide,

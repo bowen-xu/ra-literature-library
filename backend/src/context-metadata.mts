@@ -1,8 +1,8 @@
 /** Caller-captured context metadata projection migrated from native/context_metadata.rs. */
-import {ContextMetadataInputV1Serde, type ContextMetadataDecisionV1, type ContextMetadataInputV1, type ContextMetadataOutcomeV1, type ContextMetadataRequestV1} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/context-metadata.js';
-import {encodeJsonValue} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/json-wire.js';
-import {decodePayload} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/paper-context-wire/codec.js';
-import {isJsonObject} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/rust-values.js';
+import {ContextMetadataInputV1Serde, type ContextMetadataDecisionV1, type ContextMetadataInputV1, type ContextMetadataOutcomeV1, type ContextMetadataRequestV1} from '@research-assistant/workbench-backend-sdk/context-metadata';
+import {encodeJsonValue} from '@research-assistant/workbench-backend-sdk/json-wire';
+import {decodePayload} from '@research-assistant/workbench-backend-sdk/paper-context-wire';
+import {isJsonObject} from '@research-assistant/workbench-backend-sdk/rust-values';
 
 export function projectContextMetadata(input: ContextMetadataInputV1): ContextMetadataDecisionV1 {
   if (input.base !== null && !isJsonObject(input.base)) return {status: 'rejected', reason: 'invalidBase'};

@@ -37,7 +37,7 @@ test('snapshot digest retains exact integers, field order and JSON number kinds'
 
 test('the old projected hash without its persisted input field remains unverified', () => {
   const base = input();
-  const item = {...base.contextItems[0]!, paperId: 'paper', imageContentSha256: base.imageHashes.item};
+  const item = {...base.contextItems[0]!, paperId: 'paper', imageContentSha256: base.imageHashes.item!};
   const attachment = {attachmentId: 'attachment', contentSha256: 'a'.repeat(64), parseRunId: 'parse', ordinal: 0};
   const oldHash = createHash('sha256').update(JSON.stringify({contextSchemaVersion: 1, paperId: 'paper', attachments: [attachment], items: [item]})).digest('hex');
   const {paperId: _paperId, ...stored} = item;

@@ -1,6 +1,6 @@
 /** Original RRF fusion, revision filtering, tie order and eight-seed limit. */
-import type {CandidateRankV1, ConceptIdentityV1, ConceptRetrievalSeed, LexicalHitV1, VectorObservationV1} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/concept-retrieval.js';
-import {compareUnicode} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/rust-values.js';
+import type {CandidateRankV1, ConceptIdentityV1, ConceptRetrievalSeed, LexicalHitV1, VectorObservationV1} from '@research-assistant/workbench-backend-sdk/concept-retrieval';
+import {compareUnicode} from '@research-assistant/workbench-backend-sdk/rust-values';
 
 type Rank = {-readonly [K in keyof CandidateRankV1]: CandidateRankV1[K]};
 function empty(conceptId: string): Rank {return {conceptId, lexicalRank: null, vectorRank: null, vectorDistanceBits: null, vectorRevision: null};}

@@ -1,9 +1,9 @@
 /** Reference validation and save-value preparation migrated from the native plugin. */
 
-import {ReferenceMetadataFieldSerde, ReferenceRecordDraftSerde} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/reference-records.js';
-import type {ReferenceRecordDraft, ReferenceRecordPlanV1} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/reference-records.js';
-import {rustTrim} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/rust-values.js';
-import {defineSerde} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/serde.js';
+import {ReferenceMetadataFieldSerde, ReferenceRecordDraftSerde} from '@research-assistant/workbench-backend-sdk/reference-records';
+import type {ReferenceRecordDraft, ReferenceRecordPlanV1} from '@research-assistant/workbench-backend-sdk/reference-records';
+import {rustTrim} from '@research-assistant/workbench-backend-sdk/rust-values';
+import {defineSerde} from '@research-assistant/workbench-backend-sdk/serde';
 
 const FieldsSerde = defineSerde<ReferenceRecordDraft['fields']>({kind: 'array', item: {kind: 'ref', resolve: () => ReferenceMetadataFieldSerde.shape}});
 export type ReferenceRecordRejection = 'invalidFields' | 'invalidStates' | 'invalidMetadataFields' | 'fieldsEncoding' | 'snapshotEncoding';

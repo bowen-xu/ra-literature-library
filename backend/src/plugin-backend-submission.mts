@@ -9,7 +9,7 @@
  * A failure of records is reported with the class of the host's SQL operations (`invalid`,
  * `conflict`, `corrupt`, `unavailable`), the phase of its step and a cause without private
  * data; `unbound` ends the request as unbound and `invalid_input` as invalid. */
-import {BackendFailure, type DataValue, type JsonValue, type OperationContext, type OperationHandler} from '../../.dependencies/sdk/web/workbench-backend-sdk/lib/plugin-backend.js';
+import {BackendFailure, type DataValue, type JsonValue, type OperationContext, type OperationHandler} from '@research-assistant/workbench-backend-sdk/plugin-backend';
 import {requireItemScope} from './plugin-backend-session.mts';
 import {contextFromPreview, failed, imagesIn, isClass, previewIn, retrievalIn, textParam, unbound, type Fence, type Image} from './reading-submission.mts';
 

@@ -1,6 +1,6 @@
 /** Analysis workflow history projection migrated from native analysis_history.rs. */
-import {decodePayload, encodePayload} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/paper-context-wire/codec.js';
-import {HistoryInputV1Serde, HistoryResultV1Serde, type HistoryResultV1, type HistoryWireInputV1, type HistoryWireOutcomeV1} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/analysis-history.js';
+import {decodePayload, encodePayload} from '@research-assistant/workbench-backend-sdk/paper-context-wire';
+import {HistoryInputV1Serde, HistoryResultV1Serde, type HistoryResultV1, type HistoryWireInputV1, type HistoryWireOutcomeV1} from '@research-assistant/workbench-backend-sdk/analysis-history';
 
 export interface AnalysisAttemptRow {readonly id: string; readonly turnId: string; readonly [key: string]: unknown}
 export interface CapturedTurn {readonly row: Record<string, unknown>; readonly attempts: readonly AnalysisAttemptRow[]}

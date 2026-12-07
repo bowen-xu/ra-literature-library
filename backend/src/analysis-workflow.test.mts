@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createHash} from 'node:crypto';
-import {CandidatePayloadSerde} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/candidate-contracts/payloads.js';
-import {AiTaskSpecDraftSerde} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/generation.js';
-import {PaperTaskPromptSerde, TaskPromptInputV1Serde} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/analysis-workflow/prompt.js';
-import {AnalysisWorkflowErrorSerde} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/analysis-workflow.js';
-import {defineSerde} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/serde.js';
+import {CandidatePayloadSerde} from '@research-assistant/workbench-backend-sdk/candidate-contracts';
+import {AiTaskSpecDraftSerde} from '@research-assistant/workbench-backend-sdk/generation';
+import {PaperTaskPromptSerde, TaskPromptInputV1Serde} from '@research-assistant/workbench-backend-sdk/analysis-workflow/prompt';
+import {AnalysisWorkflowErrorSerde} from '@research-assistant/workbench-backend-sdk/analysis-workflow';
+import {defineSerde} from '@research-assistant/workbench-backend-sdk/serde';
 import {decideCandidate} from './analysis-workflow.mts';
-import {decodePayload, encodePayload} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/paper-context-wire/codec.js';
-import {WorkflowDecisionV1Serde, WorkflowInputV1Serde} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/analysis-workflow/wire.js';
+import {decodePayload, encodePayload} from '@research-assistant/workbench-backend-sdk/paper-context-wire';
+import {WorkflowDecisionV1Serde, WorkflowInputV1Serde} from '@research-assistant/workbench-backend-sdk/analysis-workflow/wire';
 import {buildDoclingPrompt, candidateRecovery, completionProjection, decideAnalysisWorkflow, decideTemplate, doclingRowDecision, genericReview, legacyPrompt, matrixContext, matrixEvidence, overviewTask, packSources, planAttempt, researchMessages, selectPages, selectionPreview, submissionScope, suggestionMessages, validateAttemptMessages, validateAttemptTurn, validateDoclingImages, validateDoclingSources, validateDraft, validateGeneration, validatePortraitEvidence, validatePortraitPaper, validatePortraitSources, validateResearchBundle, validateReuse, validateSources, validateStart, validateTaskScope} from './analysis-workflow.mts';
 
 test('analysis workflow validation preserves original gates', () => {

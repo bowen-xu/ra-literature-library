@@ -1,7 +1,7 @@
 /** Original retrieval query and source policies, independent of storage and providers. */
-import type {ConceptRetrievalEdge, ConceptRetrievalPreviewDraft, ConceptRetrievalSeed, ConceptRetrievalSource} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/concept-retrieval.js';
-import {encodeJsonValue} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/json-wire.js';
-import {compareUnicode, rustTrim, utf8Length} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/rust-values.js';
+import type {ConceptRetrievalEdge, ConceptRetrievalPreviewDraft, ConceptRetrievalSeed, ConceptRetrievalSource} from '@research-assistant/workbench-backend-sdk/concept-retrieval';
+import {encodeJsonValue} from '@research-assistant/workbench-backend-sdk/json-wire';
+import {compareUnicode, rustTrim, utf8Length} from '@research-assistant/workbench-backend-sdk/rust-values';
 export const SOURCE_LIMIT = 12;
 
 export function selectSources(seedIds: readonly string[], sources: readonly ConceptRetrievalSource[]): ConceptRetrievalSource[] {

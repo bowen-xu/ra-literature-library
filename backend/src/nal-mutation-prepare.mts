@@ -1,10 +1,10 @@
 /** NAL mutation plan preparation migrated from the archived native adapter. */
 import {prepareNalAnnotationLink, type NalAnnotation} from './nal-annotation.mts';
 import {prepareNalBootstrap, projectRules} from './nal-bootstrap.mts';
-import type {BootstrapInputV1} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/src/nal-bootstrap.js';
-import type {NalMutationPrepareInput, NalMutationPreparation, NalMutationPlan, NalTermPreparation, NalStatementPreparation, NalStatementBatchPreparation, NalConceptKindPreparation, NalTransitivityAction, NalMutationRejection} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/src/nal-mutation/plans.js';
-import type {NalMutation} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/src/nal-mutation.js';
-import type {NalStatement, NalTerm} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/src/nal-state.js';
+import type {BootstrapInputV1} from '@research-assistant/workbench-backend-sdk/nal-bootstrap';
+import type {NalMutationPrepareInput, NalMutationPreparation, NalMutationPlan, NalTermPreparation, NalStatementPreparation, NalStatementBatchPreparation, NalConceptKindPreparation, NalTransitivityAction, NalMutationRejection} from '@research-assistant/workbench-backend-sdk/nal-mutation';
+import type {NalMutation} from '@research-assistant/workbench-backend-sdk/nal-mutation';
+import type {NalStatement, NalTerm} from '@research-assistant/workbench-backend-sdk/nal-state';
 
 type RawMutation = NalMutation;
 const reject = (reason: NalMutationRejection): {kind: 'rejected'; reason: NalMutationRejection} => ({kind: 'rejected', reason});

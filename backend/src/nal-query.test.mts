@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {prepareNalQuerySave, projectNalQueryRow, rejectionMessage, validateNalQueryContent} from './nal-query.mts';
-import {savePlanEncode, type Condition, type Content, type Definition} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/nal-query.js';
+import {savePlanEncode, type Condition, type Content, type Definition} from '@research-assistant/workbench-backend-sdk/nal-query';
 
 const statement: Condition = {copula: 'inheritance', subject: {kind: 'variable', name: 'x'}, predicate: {kind: 'concept', id: 'domain'}};
 const definition = (overrides: Partial<Definition> = {}): Definition => ({id: 'q', name: '查询', parentId: null, conditions: [statement], outputVariables: ['x'], outputMode: null, ...overrides});

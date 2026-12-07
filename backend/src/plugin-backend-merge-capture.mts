@@ -5,13 +5,13 @@ import {
   type JsonValue,
   type OperationContext,
   type OperationHandler,
-} from '../../.dependencies/sdk/web/workbench-backend-sdk/lib/plugin-backend.js';
+} from '@research-assistant/workbench-backend-sdk/plugin-backend';
 import {normalizeDetails, prepareTerm, validateDetails, type ConceptDetails} from './concepts.mts';
 import type {NalStatement, NalTerm} from './nal-mutation.mts';
 import {readConcept, readTerm} from './plugin-backend-evidence.mts';
 import {snapshotJson} from './knowledge-support.mts';
-import {ConceptSerde, TermSerde} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/concepts.js';
-import {DefinitionClaimSerde, TermUsageSerde} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/knowledge-promotion/models.js';
+import {ConceptSerde, TermSerde} from '@research-assistant/workbench-backend-sdk/concepts';
+import {DefinitionClaimSerde, TermUsageSerde} from '@research-assistant/workbench-backend-sdk/knowledge-promotion/models';
 
 type Row = readonly DataValue[];
 type JsonObject = {readonly [key: string]: JsonValue};

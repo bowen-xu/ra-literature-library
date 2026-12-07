@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {decodePayload, encodePayload} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/paper-context-wire/codec.js';
-import {IndexDecisionV1Serde, IndexInputV1Serde} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/semantic-index/rules.js';
+import {decodePayload, encodePayload} from '@research-assistant/workbench-backend-sdk/paper-context-wire';
+import {IndexDecisionV1Serde, IndexInputV1Serde} from '@research-assistant/workbench-backend-sdk/semantic-index/rules';
 import {decideSemanticIndex, decideSemanticIndexWire, retainedEmbeddingJob} from './semantic-index.mts';
 
 test('semantic-index status and retry decisions preserve reconciliation and job reuse rules', () => {

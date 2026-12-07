@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {test} from 'node:test';
-import {BackendFailure, type DataValue, type JsonValue, type OperationContext} from '../../.dependencies/sdk/web/workbench-backend-sdk/lib/plugin-backend.js';
+import {BackendFailure, type DataValue, type JsonValue, type OperationContext} from '@research-assistant/workbench-backend-sdk/plugin-backend';
 import {createLiteratureAlgorithmHandlers} from './plugin-backend-algorithms.mts';
 
 const text = (value: string): DataValue => ({kind: 'text', value});

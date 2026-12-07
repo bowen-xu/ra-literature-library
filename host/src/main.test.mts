@@ -5,9 +5,9 @@ import {mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {test, type TestContext} from 'node:test';
 import os from 'node:os';
 import path from 'node:path';
-import {CatalogInputSerde, type CatalogInput} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/catalog/input.js';
-import {CatalogOutputSerde, type CatalogOutput} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/catalog/output.js';
-import type {BootstrapSourceV1} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/nal-bootstrap/source.js';
+import {CatalogInputSerde, type CatalogInput} from '@research-assistant/workbench-backend-sdk/catalog';
+import {CatalogOutputSerde, type CatalogOutput} from '@research-assistant/workbench-backend-sdk/catalog';
+import type {BootstrapSourceV1} from '@research-assistant/workbench-backend-sdk/nal-bootstrap';
 
 const base = {protocolVersion: 2, pluginId: 'literature_library', packageKey: 'a'.repeat(64), instanceId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'};
 interface Frame {readonly requestId: string; readonly body: {readonly kind: string; readonly payload?: {readonly relativeHandle: string; readonly byteSize: number; readonly sha256: string}}}

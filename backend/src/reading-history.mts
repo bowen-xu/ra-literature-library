@@ -1,7 +1,7 @@
 /** Reading-history projections and bootstrap qualification migrated from native reading_history.rs. */
 
-import {decodeJsonValue} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/json-wire.js';
-import type {JsonOption} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/serde.js';
+import {decodeJsonValue} from '@research-assistant/workbench-backend-sdk/json-wire';
+import type {JsonOption} from '@research-assistant/workbench-backend-sdk/serde';
 import {sessionSummary, type ReadingSessionRow, type PaperAiReadingSessionSummary} from './paper-context-prepare.mts';
 
 export interface ReadingDebugRow {readonly turnId: string; readonly rawRequestJson: string | null; readonly rawResponseJson: string | null}

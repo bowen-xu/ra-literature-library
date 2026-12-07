@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import path from 'node:path';
 import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
-import type {DataValue, JsonValue, OperationContext} from '../../.dependencies/sdk/web/workbench-backend-sdk/lib/plugin-backend.js';
+import type {DataValue, JsonValue, OperationContext} from '@research-assistant/workbench-backend-sdk/plugin-backend';
 import {createLiteratureBackendHandlers} from './plugin-backend-operations.mts';
 import {LITERATURE_ADOPTED_TABLES, LITERATURE_BACKEND_OPERATIONS, LITERATURE_STATEMENTS} from './plugin-data-declaration.mts';
 

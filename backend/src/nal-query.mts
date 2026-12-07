@@ -1,8 +1,8 @@
 /** Canonical NAL query collection decisions migrated from native/nal_query.rs.
  * The SDK owns the recursive wire types and their structural codecs. */
-import {ContentSerde, savePlanDecodeContent, savePlanEncode, storedRowDecode} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/nal-query.js';
-import type {Condition, Content, Definition, GroupCondition, Pattern, PrepareOutcome, ProjectionOutcome, Rejection, SavePlan, StoredRow} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/nal-query.js';
-import {rustTrim, utf8Length} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/rust-values.js';
+import {ContentSerde, savePlanDecodeContent, savePlanEncode, storedRowDecode} from '@research-assistant/workbench-backend-sdk/nal-query';
+import type {Condition, Content, Definition, GroupCondition, Pattern, PrepareOutcome, ProjectionOutcome, Rejection, SavePlan, StoredRow} from '@research-assistant/workbench-backend-sdk/nal-query';
+import {rustTrim, utf8Length} from '@research-assistant/workbench-backend-sdk/rust-values';
 
 export type NalRejectionKind = Rejection['kind'];
 const rejected = (kind: NalRejectionKind): {readonly status: 'rejected'; readonly reason: Rejection} => ({status: 'rejected', reason: {kind}});

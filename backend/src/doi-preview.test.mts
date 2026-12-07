@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {decideDoiPreview} from './doi-preview.mts';
 import {DOI_ACCEPT, DOI_RESPONSE_LIMIT, HTML_RESPONSE_LIMIT, finishDoi, prepareDoi, resolverError} from './doi-metadata.mts';
-import type {DoiHttpErrorV1} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/src/doi-metadata.js';
+import type {DoiHttpErrorV1} from '@research-assistant/workbench-backend-sdk/doi-metadata';
 
 const doi = '10.1000/example';
 const body = (body: string, finalHttps = true) => ({Ok: {contentType: 'application/json', body, finalHttps}});

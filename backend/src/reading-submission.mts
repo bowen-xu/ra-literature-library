@@ -4,9 +4,9 @@
  * and the retrieval trace it consumes. Ported from the host's `paper_preview` reader and
  * its `agent_preview`. Every function takes the statement runner of an operation; none
  * opens a connection, and none commits. */
-import {BackendFailure, type DataValue} from '../../.dependencies/sdk/web/workbench-backend-sdk/lib/plugin-backend.js';
-import {decodeJsonValue, encodeCanonicalJsonValue, encodeJsonValue} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/json-wire.js';
-import type {JsonValue} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/src/json-wire.ts';
+import {BackendFailure, type DataValue} from '@research-assistant/workbench-backend-sdk/plugin-backend';
+import {decodeJsonValue, encodeCanonicalJsonValue, encodeJsonValue} from '@research-assistant/workbench-backend-sdk/json-wire';
+import type {JsonValue} from '@research-assistant/workbench-backend-sdk/json-wire';
 import {evaluate, type ContextAttachment, type ContextItem, type PaperContextError, type PaperContextPreview, type PaperContextRequest,
   type SnapshotDigestInput} from './paper-context-preview.mts';
 import {decidePaperRetrieval} from './paper-retrieval.mts';

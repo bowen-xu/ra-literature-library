@@ -1,7 +1,7 @@
 /** Finite annotation/link preparation migrated from native/nal_annotation_prepare.rs. */
 import {planNalAnnotation, prepareNalAnnotationLink, validateNalAnnotationRequest, type NalAnnotationRequest} from './nal-annotation.mts';
 import {prepareNalBootstrap} from './nal-bootstrap.mts';
-import type {NalAnnotationDecision, NalAnnotationPreparation, NalAnnotationPrepareInput, NalAnnotationValidation} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/src/nal-annotation-prepare.js';
+import type {NalAnnotationDecision, NalAnnotationPreparation, NalAnnotationPrepareInput, NalAnnotationValidation} from '@research-assistant/workbench-backend-sdk/nal-annotation-prepare';
 
 /** Dispatched before the caller captures any database source. */
 export function validateNalAnnotation(request: NalAnnotationRequest): NalAnnotationValidation {

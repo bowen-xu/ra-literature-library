@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {prepareNalMutation} from './nal-mutation-prepare.mts';
 import {prepareNalBootstrapProbes} from './nal-bootstrap-probes.mts';
-import type {BootstrapInputV1, BootstrapSourceV1} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/src/nal-bootstrap.js';
+import type {BootstrapInputV1, BootstrapSourceV1} from '@research-assistant/workbench-backend-sdk/nal-bootstrap';
 
 const available = <T,>(value: T) => ({state: 'available', value} as const);
 function input(mutation: unknown, sourcePatch: Partial<BootstrapSourceV1> = {}): Parameters<typeof prepareNalMutation>[0] {

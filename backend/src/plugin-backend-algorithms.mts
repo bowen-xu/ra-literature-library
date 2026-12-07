@@ -11,20 +11,20 @@ import {
   type JsonValue,
   type OperationContext,
   type OperationHandler,
-} from '../../.dependencies/sdk/web/workbench-backend-sdk/lib/plugin-backend.js';
-import {defineSerde} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/serde.js';
-import {decodePayload} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/paper-context-wire/codec.js';
-import {encodeCanonicalJsonValue, encodeJsonValue} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/json-wire.js';
-import type {JsonEncodeValue} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/serde-json.js';
+} from '@research-assistant/workbench-backend-sdk/plugin-backend';
+import {defineSerde} from '@research-assistant/workbench-backend-sdk/serde';
+import {decodePayload} from '@research-assistant/workbench-backend-sdk/paper-context-wire';
+import {encodeCanonicalJsonValue, encodeJsonValue} from '@research-assistant/workbench-backend-sdk/json-wire';
+import type {JsonEncodeValue} from '@research-assistant/workbench-backend-sdk/json-wire';
 import {
   ConceptEvolutionEventSerde,
   SharedFoundationConceptSerde,
   type ConceptEvolutionEvent,
   type PaperFoundationSimilarity,
   type SharedFoundationConcept,
-} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/knowledge-promotion/algorithms.js';
-import type {FoundationRejectionV1} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/knowledge-promotion/foundations.js';
-import {rustTrim} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/rust-values.js';
+} from '@research-assistant/workbench-backend-sdk/knowledge-promotion/algorithms';
+import type {FoundationRejectionV1} from '@research-assistant/workbench-backend-sdk/knowledge-promotion/foundations';
+import {rustTrim} from '@research-assistant/workbench-backend-sdk/rust-values';
 import {foundationResultSerde} from './analysis-workflow.mts';
 import {
   checked,

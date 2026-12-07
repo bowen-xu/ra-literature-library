@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import type {DataValue, JsonValue, OperationContext} from '../../.dependencies/sdk/web/workbench-backend-sdk/lib/plugin-backend.js';
+import type {DataValue, JsonValue, OperationContext} from '@research-assistant/workbench-backend-sdk/plugin-backend';
 import {createLiteratureEvidenceHandlers} from './plugin-backend-evidence.mts';
 import {createLiteratureMergeAndCaptureHandlers} from './plugin-backend-merge-capture.mts';
 import {createLiteratureNalAndConceptHandlers} from './plugin-backend-nal-concepts.mts';

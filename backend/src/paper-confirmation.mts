@@ -8,9 +8,9 @@
  */
 
 import {createHash} from 'node:crypto';
-import {decodePayload, encodePayload} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/paper-context-wire/codec.js';
-import {PaperConfirmationInputV1Serde, PaperConfirmationResultV1Serde, type PaperConfirmationDecisionV1, type PaperConfirmationResultV1, type PaperConfirmationWireInputV1, type PaperConfirmationWireOutcomeV1} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/paper-confirmation/wire.js';
-import type {UnitDecisionV1, UnitProblemV1} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/paper-confirmation/unit.js';
+import {decodePayload, encodePayload} from '@research-assistant/workbench-backend-sdk/paper-context-wire';
+import {PaperConfirmationInputV1Serde, PaperConfirmationResultV1Serde, type PaperConfirmationDecisionV1, type PaperConfirmationResultV1, type PaperConfirmationWireInputV1, type PaperConfirmationWireOutcomeV1} from '@research-assistant/workbench-backend-sdk/paper-confirmation/wire';
+import type {UnitDecisionV1, UnitProblemV1} from '@research-assistant/workbench-backend-sdk/paper-confirmation/unit';
 import {
   decodeAiCandidatePayload,
   overviewFieldTitle,

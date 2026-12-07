@@ -1,4 +1,4 @@
-import {serveBackend} from '../../.dependencies/sdk/web/workbench-backend-sdk/lib/plugin-backend.js';
+import {serveBackend} from '@research-assistant/workbench-backend-sdk/plugin-backend';
 import {createLiteratureBackendHandlers} from './plugin-backend-operations.mts';
 
 await serveBackend(createLiteratureBackendHandlers(), {

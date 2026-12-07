@@ -10,13 +10,13 @@ import {
   type JsonValue,
   type OperationContext,
   type OperationHandler,
-} from '../../.dependencies/sdk/web/workbench-backend-sdk/lib/plugin-backend.js';
-import {ConceptMergeImpactSerde} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/knowledge-promotion/identity.js';
-import {ConceptSerde} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/concepts.js';
-import {writeShape} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/serde.js';
-import {encodeCanonicalJsonValue, encodeJsonValue} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/json-wire.js';
-import type {JsonEncodeValue} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/serde-json.js';
-import {rustTrim} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/rust-values.js';
+} from '@research-assistant/workbench-backend-sdk/plugin-backend';
+import {ConceptMergeImpactSerde} from '@research-assistant/workbench-backend-sdk/knowledge-promotion/identity';
+import {ConceptSerde} from '@research-assistant/workbench-backend-sdk/concepts';
+import {writeShape} from '@research-assistant/workbench-backend-sdk/serde';
+import {encodeCanonicalJsonValue, encodeJsonValue} from '@research-assistant/workbench-backend-sdk/json-wire';
+import type {JsonEncodeValue} from '@research-assistant/workbench-backend-sdk/json-wire';
+import {rustTrim} from '@research-assistant/workbench-backend-sdk/rust-values';
 import {readConcept} from './plugin-backend-evidence.mts';
 import {indexConceptSemantic} from './plugin-backend-merge-capture.mts';
 import {

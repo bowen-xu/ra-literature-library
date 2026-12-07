@@ -5,7 +5,7 @@ import {
   type JsonValue,
   type OperationContext,
   type OperationHandler,
-} from '../../.dependencies/sdk/web/workbench-backend-sdk/lib/plugin-backend.js';
+} from '@research-assistant/workbench-backend-sdk/plugin-backend';
 import {planCatalogQuery} from './catalog.mts';
 import {prepareConcept, type ConceptDraft} from './concepts.mts';
 import {
@@ -31,7 +31,7 @@ import {
 import {readCatalogItem} from './plugin-backend-catalog.mts';
 import {readConcept, readTerm} from './plugin-backend-evidence.mts';
 import {snapshotJson} from './knowledge-support.mts';
-import {KnowledgeConceptSerde, KnowledgeTermSerde} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/knowledge-snapshot.js';
+import {KnowledgeConceptSerde, KnowledgeTermSerde} from '@research-assistant/workbench-backend-sdk/knowledge-snapshot';
 
 type Row = readonly DataValue[];
 type JsonObject = {readonly [key: string]: JsonValue};

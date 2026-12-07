@@ -5,14 +5,14 @@ import {mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {FileBackedCatalogRuntime} from './catalog-runtime.mts';
-import {CatalogInputSerde, type CatalogInput} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/catalog/input.js';
-import {CatalogOutputSerde, type CatalogOutput} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/catalog/output.js';
-import {ConceptRetrievalDecisionV1Serde, ConceptRetrievalInputV1Serde, type ConceptRetrievalDecisionV1, type ConceptRetrievalInputV1} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/concept-retrieval.js';
-import {ContextMetadataInputV1Serde, type ContextMetadataInputV1} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/context-metadata.js';
-import {decodePayload, encodePayload} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/paper-context-wire/codec.js';
-import {savePlanEncode, type Content, type Pattern, type SavePlan} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/nal-query.js';
-import {IndexDecisionV1Serde, IndexInputV1Serde} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/semantic-index/rules.js';
-import type {ReferenceRecordDraft} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/reference-records.js';
+import {CatalogInputSerde, type CatalogInput} from '@research-assistant/workbench-backend-sdk/catalog';
+import {CatalogOutputSerde, type CatalogOutput} from '@research-assistant/workbench-backend-sdk/catalog';
+import {ConceptRetrievalDecisionV1Serde, ConceptRetrievalInputV1Serde, type ConceptRetrievalDecisionV1, type ConceptRetrievalInputV1} from '@research-assistant/workbench-backend-sdk/concept-retrieval';
+import {ContextMetadataInputV1Serde, type ContextMetadataInputV1} from '@research-assistant/workbench-backend-sdk/context-metadata';
+import {decodePayload, encodePayload} from '@research-assistant/workbench-backend-sdk/paper-context-wire';
+import {savePlanEncode, type Content, type Pattern, type SavePlan} from '@research-assistant/workbench-backend-sdk/nal-query';
+import {IndexDecisionV1Serde, IndexInputV1Serde} from '@research-assistant/workbench-backend-sdk/semantic-index/rules';
+import type {ReferenceRecordDraft} from '@research-assistant/workbench-backend-sdk/reference-records';
 
 /** One Core catalog request: inputs and results cross only the SDK codecs. */
 async function exchange<K extends CatalogOutput['kind']>(input: CatalogInput, kind: K): Promise<Extract<CatalogOutput, {readonly kind: K}>> {

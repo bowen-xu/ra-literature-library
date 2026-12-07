@@ -3,10 +3,10 @@
 import {createHash, randomUUID} from 'node:crypto';
 import {readFile, writeFile} from 'node:fs/promises';
 import path from 'node:path';
-import {CatalogInputSerde} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/catalog/input.js';
-import type {CatalogInput} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/catalog/input.js';
-import {CatalogOutputSerde} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/catalog/output.js';
-import type {CatalogOutput} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/catalog/output.js';
+import {CatalogInputSerde} from '@research-assistant/workbench-backend-sdk/catalog';
+import type {CatalogInput} from '@research-assistant/workbench-backend-sdk/catalog';
+import {CatalogOutputSerde} from '@research-assistant/workbench-backend-sdk/catalog';
+import type {CatalogOutput} from '@research-assistant/workbench-backend-sdk/catalog';
 import {dispatchCatalog} from '../../backend/src/catalog-dispatch.mts';
 import {catalogResultHandle, type SnapshotRef} from '../../backend/src/literature-trace-protocol.mts';
 import type {CatalogOperation} from '../../backend/src/catalog-protocol.mts';

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {decodePayload, encodePayload} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/paper-context-wire/codec.js';
-import type {PaperContextInputV1} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/paper-context-wire.js';
-import {PaperContextBuildInputV1Serde, PreparedPaperContextV1Serde} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/paper-context.js';
-import {PaperPreparationDecisionV1Serde, PaperPreparationInputV1Serde} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/paper-context-prepare.js';
-import {PaperContextPreviewDecisionV1Serde, PaperContextPreviewInputV1Serde} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/lib/paper-context-preview.js';
+import {decodePayload, encodePayload} from '@research-assistant/workbench-backend-sdk/paper-context-wire';
+import type {PaperContextInputV1} from '@research-assistant/workbench-backend-sdk/paper-context-wire';
+import {PaperContextBuildInputV1Serde, PreparedPaperContextV1Serde} from '@research-assistant/workbench-backend-sdk/paper-context';
+import {PaperPreparationDecisionV1Serde, PaperPreparationInputV1Serde} from '@research-assistant/workbench-backend-sdk/paper-context-prepare';
+import {PaperContextPreviewDecisionV1Serde, PaperContextPreviewInputV1Serde} from '@research-assistant/workbench-backend-sdk/paper-context-preview';
 import {preparePaperContext} from './paper-context.mts';
 
 test('paper-context wire adapter builds Docling items from a CBOR request', () => {

@@ -2,7 +2,7 @@
 
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
-import type {DataRows, DataValue} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/src/data.js';
+import type {DataRows, DataValue} from '@research-assistant/workbench-backend-sdk/data';
 
 export interface F64Bits {readonly value: string; asString(): string; toF64(): number}
 class F64BitsValue implements F64Bits {

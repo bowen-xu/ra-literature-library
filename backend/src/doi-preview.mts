@@ -1,4 +1,4 @@
-import type {DoiPreviewInputV1, DoiPreviewOutcomeV1, DoiTranslationV1} from '../../../../ra-workbench-sdk/packages/workbench-backend-sdk/src/doi-metadata.js';
+import type {DoiPreviewInputV1, DoiPreviewOutcomeV1, DoiTranslationV1} from '@research-assistant/workbench-backend-sdk/doi-metadata';
 import type {CatalogItemRows} from './catalog.mts';
 import {projectCatalog, type CatalogProjectionInput} from './catalog.mts';
 import {diffMetadata, type MetadataItem} from './metadata.mts';
