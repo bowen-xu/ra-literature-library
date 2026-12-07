@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import {afterEach, expect, it, vi} from "vitest";
 import type {PluginActivationContext, PluginCapabilityContribution} from "@research-assistant/workbench-sdk/activation";
-import type {LiteratureInteroperability} from "@research-assistant/workbench-sdk/domain-capabilities";
+import type {LiteratureInteroperability} from "./public/contracts/literatureGateway";
 import {activate} from "./index";
 import {literatureLibraryManifest} from "./public/manifest";
 import {getLiteratureGateway} from "./services/literatureGateway";

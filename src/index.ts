@@ -3,7 +3,7 @@ import {createElement} from "react";
 import "./plugin.css";
 import type {PluginActivationContext} from "@research-assistant/workbench-sdk/activation";
 import type {AgentDomainExtensionFacets, AgentExtensionRequest} from "@research-assistant/workbench-sdk/agent-extensions";
-import type {LiteratureInteroperability} from "@research-assistant/workbench-sdk/domain-capabilities";
+import type {LiteratureInteroperability} from "./public/contracts/literatureGateway";
 import type {LiteratureDraft, LiteratureMetadataPatch} from "@research-assistant/core/literature";
 import {LiteratureWorkspace} from "./public/workspace";
 import {ReadingNoteResearchActions} from "./public/research";
