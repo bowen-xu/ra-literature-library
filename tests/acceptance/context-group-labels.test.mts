@@ -11,7 +11,7 @@ import {ContextSourceProviders} from '../../../../ra-workbench/services/core/src
 import {Error as ContextError} from '../../../../ra-workbench/services/core/src/agent/context-session/error.mts';
 import {applyChecked} from '../../../../ra-workbench/services/core/src/agent/repository/input-queue.mts';
 import {source as writingFixture} from '../../../../ra-workbench/services/core/tests/original/writing-resources/test-sources.mts';
-import {at, attachmentId, contentSha, createProfile, itemLeftId, itemRightId, openRuntime, projectId, seedFixtureData, uuid} from './literature-backend-harness.mts';
+import {at, attachmentId, contentSha, createProfile, itemLeftId, itemRightId, notePageId, openRuntime, projectId, seedFixtureData, uuid} from './literature-backend-harness.mts';
 
 const manuscript = uuid('e');
 const groups = [
@@ -30,10 +30,12 @@ test('mixed dynamic groups and direct resources use built packages before config
   try {
     const store = runtime.store;
     await seedFixtureData(store);
+    const standaloneNote = randomUUID();
     const guard = await store.connection();
     try {
       await guard.raw.run("insert into manuscripts(id,project_id,title,status,created_at,updated_at) values(?1,?2,'Synthetic draft','active',?3,?3)", [manuscript, projectId, at]);
       await guard.raw.run("insert into manuscript_files(manuscript_id,relative_path,file_kind,byte_size,sha256,modified_at) values(?1,'main.tex','tex',8,?2,?3)", [manuscript, contentSha, at]);
+      await guard.raw.run("insert into note_pages(id,title,created_at,updated_at) values(?1,'Independent note',?2,?2)", [standaloneNote, at]);
       for (const conversation of [uuid('b'), uuid('c'), uuid('d')]) await guard.raw.run("insert into agent_conversations(id,title) values(?1,'Context')", [conversation]);
     } finally {await guard.close();}
     const observed: string[] = [];
@@ -46,17 +48,18 @@ test('mixed dynamic groups and direct resources use built packages before config
     const providers = store.contextSourceProviders();
     assert.ok(providers?.provider('paperGroup')?.label);
     assert.ok(providers?.provider('manuscript')?.label);
-    let asked: string[] = [];
+    let asked: string[] = [], inventoryAsked: string[] = [];
     let failKind: string | null = null;
     const wrapped = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
-      {kind: 'paperGroup', label: 'label', labelCapability: 'sample.label'},
+      {kind: 'paperGroup', label: 'label', labelCapability: 'sample.label', inventory: 'inventory', inventoryCapability: 'sample.inventory'},
       {kind: 'paper', label: 'label', labelCapability: 'sample.label'},
       {kind: 'manuscript', label: 'label', labelCapability: 'sample.label'},
       {kind: 'manuscriptFile', label: 'label', labelCapability: 'sample.label'},
     ]}], async input => {
-      asked.push(input.provider.kind);
-      if (input.provider.kind === failKind) throw new Error('synthetic failure');
-      return providers.question(input.provider.kind, 'label', input.question!, input.signal);
+      if ((input.question as {question: string}).question === 'label') asked.push(input.provider.kind);
+      else inventoryAsked.push(input.provider.kind);
+      if (input.provider.kind === failKind && (input.question as {question: string}).question === 'label') throw new Error('synthetic failure');
+      return providers.question(input.provider.kind, (input.question as {question: 'label' | 'inventory'}).question, input.question!, input.signal);
     }).providers;
     assert.ok(wrapped);
     const routed = store.withContextSourceProviders(wrapped);
@@ -109,6 +112,57 @@ test('mixed dynamic groups and direct resources use built packages before config
       else assert.equal((await prepareContext(routed, models, queued)).queue?.expectedRevision, 2n);
       assert.deepEqual(asked, ['paperGroup', 'paper', 'paperGroup', 'manuscript', 'manuscriptFile']);
     }
+    const notes = [{kind: 'note' as const, resourceId: notePageId}, {kind: 'note' as const, resourceId: standaloneNote}];
+    for (const selected of [[...notes, ...resources], [...resources, ...notes]]) {
+      const noteRequest = {...request, requestId: randomUUID(), resources: selected};
+      const originalNotes = await prepareContext(original, models, noteRequest);
+      asked = []; inventoryAsked = [];
+      const routedNotes = await prepareContext(routed, models, {...noteRequest, requestId: randomUUID()});
+      assert.deepEqual(routedNotes.input.context, originalNotes.input.context);
+      assert.deepEqual(inventoryAsked, ['paperGroup', 'paperGroup']);
+      assert.deepEqual(asked, ['paperGroup', 'paper', 'paperGroup', 'manuscript', 'manuscriptFile']);
+      const anchors = routedNotes.input.context.map(row => JSON.parse(row.anchor!).resource);
+      assert.equal(anchors.filter(resource => resource.kind === 'note' && resource.resourceId === notePageId).length, 0);
+      assert.equal(anchors.filter(resource => resource.kind === 'note' && resource.resourceId === standaloneNote).length, 1);
+      const noteState = {schemaVersion: 1, persistent: selected.map(resource => ({label: 'source', resource})), temporary: []};
+      const conversationId = randomUUID();
+      const noteGuard = await store.connection();
+      try {await noteGuard.raw.run("insert into agent_conversations(id,title) values(?1,'Note mix')", [conversationId]);} finally {await noteGuard.close();}
+      asked = []; inventoryAsked = [];
+      assert.equal((await saveConfiguration(routed, {conversationId, expectedRevision: 0n, state: noteState})).revision, 1n);
+      assert.deepEqual(inventoryAsked, ['paperGroup', 'paperGroup']);
+      assert.deepEqual(asked, ['paperGroup', 'paper', 'paperGroup', 'manuscript', 'manuscriptFile']);
+      const managedIntent = new ContextConfigurationIntent(randomUUID(), conversationId, environment.epoch, 1n, noteState);
+      asked = []; inventoryAsked = [];
+      assert.equal((await saveConfigurationProven(routed, managedIntent)).replayed, false);
+      assert.deepEqual(inventoryAsked, ['paperGroup', 'paperGroup']);
+      assert.deepEqual(asked, ['paperGroup', 'paper', 'paperGroup', 'manuscript', 'manuscriptFile']);
+      asked = []; inventoryAsked = [];
+      const managedNote = await prepareProven(routed, models, {...noteRequest, conversationId, requestId: randomUUID()}, environment.epoch);
+      assert.equal(managedNote.status.type, 'committed');
+      if (managedNote.status.type === 'committed') assert.deepEqual(managedNote.status.result.input.context, originalNotes.input.context);
+      assert.deepEqual(inventoryAsked, ['paperGroup', 'paperGroup']);
+      assert.deepEqual(asked, ['paperGroup', 'paper', 'paperGroup', 'manuscript', 'manuscriptFile']);
+      for (const managed of [false, true]) {
+        const queueConversation = randomUUID(), inputId = randomUUID();
+        const queuedGuard = await store.connection();
+        try {await queuedGuard.raw.run("insert into agent_conversations(id,title) values(?1,'Note queue')", [queueConversation]);} finally {await queuedGuard.close();}
+        await store.sharedAgentConnection().withGuard(guard => applyChecked(guard.raw, queueConversation, randomUUID(), 0n,
+          {kind: 'add', input: {id: inputId, text: request.text, userInput: [], origin: null}}, async () => {}));
+        const queued = {...noteRequest, conversationId: queueConversation, requestId: randomUUID(), queue: {inputId, expectedRevision: 1n}};
+        asked = []; inventoryAsked = [];
+        if (managed) {
+          const result = await prepareProven(routed, models, queued, environment.epoch);
+          assert.equal(result.status.type, 'committed');
+          if (result.status.type === 'committed') assert.deepEqual(result.status.result.input.context, originalNotes.input.context);
+        } else assert.deepEqual((await prepareContext(routed, models, queued)).input.context, originalNotes.input.context);
+        assert.deepEqual(inventoryAsked, ['paperGroup', 'paperGroup']);
+        assert.deepEqual(asked, ['paperGroup', 'paper', 'paperGroup', 'manuscript', 'manuscriptFile']);
+      }
+      failKind = 'paperGroup';
+      await assert.rejects(prepareContext(routed, models, {...noteRequest, requestId: randomUUID()}), cause => cause instanceof ContextError && cause.kind === 'Unavailable');
+      failKind = null;
+    }
     failKind = 'manuscript';
     await assert.rejects(saveConfiguration(routed, {conversationId: uuid('b'), expectedRevision: 1n, state}), cause => cause instanceof ContextError && cause.kind === 'Unavailable');
     const saved = await readConfigurationEnvironment(store, {operationId: uuid('7'), conversationId: uuid('b')});
@@ -131,8 +185,11 @@ test('mixed dynamic groups and direct resources use built packages before config
     asked = [];
     const override = {...groups[0]!, parts: [{resource: {kind: 'note' as const, resourceId: uuid('6')}, label: 'note', selected: true, access: 'readOnly' as const}]};
     assert.equal((await observePreparationLabels(routed, [groups[0]!, override])).size, 0);
-    assert.equal((await observePreparationLabels(routed, [groups[0]!, {kind: 'note', resourceId: uuid('6')}])).size, 0);
+    assert.equal((await observePreparationLabels(routed, [groups[0]!, {kind: 'note', resourceId: uuid('6')}])).size, 1);
+    assert.deepEqual(asked, ['paperGroup']);
+    asked = [];
     assert.equal((await observePreparationLabels(routed, [groups[0]!, groups[0]!])).size, 0);
+    assert.equal((await observePreparationLabels(routed, [groups[0]!, {kind: 'note', resourceId: notePageId}, {kind: 'note', resourceId: notePageId}])).size, 0);
     assert.equal((await observePreparationLabels(routed, Array.from({length: 33}, () => groups[0]!))).size, 0);
     assert.deepEqual(asked, []);
     const canceled = new AbortController(); canceled.abort();
