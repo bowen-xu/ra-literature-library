@@ -304,7 +304,7 @@ try {
     await assert.rejects(saveConfiguration(store.withContextSourceProviders(grouped), {conversationId: singleGroupConversation, expectedRevision: 1n,
       state: {schemaVersion: 1, persistent: [{label: 'group', resource: invalidGroup}], temporary: []}}),
       cause => cause instanceof ContextError && cause.kind === 'InvalidInput');
-    assert.equal(asks, beforeInvalid, 'a group with overrides must keep the old route');
+    assert.equal(asks, beforeInvalid + 1, 'the group label is asked without its invalid override');
     asks = 0;
     const writingGroup = {kind: 'manuscript' as const, resourceId: DRAFT, parts: [], newMemberAccess: 'readOnly' as const, groupAccess: 'readOnly' as const};
     const writingGroupConversation = id('f5');

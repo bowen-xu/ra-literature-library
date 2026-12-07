@@ -4,7 +4,7 @@ import {test} from 'node:test';
 import type {AgentModelResolver} from '../../../../ra-workbench/services/core/src/ai/agent-configuration.mts';
 import {prepareContext, type PrepareRequest} from '../../../../ra-workbench/services/core/src/agent/context-session/index.mts';
 import {prepare as prepareProven} from '../../../../ra-workbench/services/core/src/agent/context-session/prepare-status.mts';
-import {observePreparationLabels} from '../../../../ra-workbench/services/core/src/agent/context-session/label-questions.mts';
+import {labelIdentity, observePreparationLabels} from '../../../../ra-workbench/services/core/src/agent/context-session/label-questions.mts';
 import {readConfigurationEnvironment, saveConfiguration, saveConfigurationProven} from '../../../../ra-workbench/services/core/src/agent/context-session/configuration.mts';
 import {ContextConfigurationIntent} from '../../../../ra-workbench/services/core/src/data-interface/sql-immediate/context-configuration.mts';
 import {ContextSourceProviders} from '../../../../ra-workbench/services/core/src/agent/context-session/source-providers.mts';
@@ -57,8 +57,12 @@ test('mixed dynamic groups and direct resources use built packages before config
       {kind: 'manuscript', label: 'label', labelCapability: 'sample.label'},
       {kind: 'manuscriptFile', label: 'label', labelCapability: 'sample.label'},
     ]}], async input => {
-      if ((input.question as {question: string}).question === 'label') asked.push(input.provider.kind);
-      else inventoryAsked.push(input.provider.kind);
+      if ((input.question as {question: string}).question === 'label') {
+        asked.push(input.provider.kind);
+        if (input.provider.kind === 'paperGroup' || input.provider.kind === 'manuscript') {
+          assert.deepEqual((input.question as {resource: {parts: unknown[]}}).resource.parts, []);
+        }
+      } else inventoryAsked.push(input.provider.kind);
       if (input.provider.kind === failKind && (input.question as {question: string}).question === 'label') throw new Error('synthetic failure');
       return providers.question(input.provider.kind, (input.question as {question: 'label' | 'inventory'}).question, input.question!, input.signal);
     }).providers;
@@ -114,7 +118,10 @@ test('mixed dynamic groups and direct resources use built packages before config
       assert.deepEqual(asked, ['paperGroup', 'paper', 'paperGroup', 'manuscript', 'manuscriptFile']);
     }
     const notes = [{kind: 'note' as const, resourceId: notePageId}, {kind: 'note' as const, resourceId: standaloneNote}];
-    for (const selected of [[...notes, ...resources], [...resources, ...notes]]) {
+    const paperOverride = {...groups[0]!, parts: [{resource: notes[0]!, label: 'Private note label', selected: true, access: 'readOnly' as const}]};
+    const writingOverride = {...groups[2]!, parts: [{resource: resources[4]!, label: 'Private file label', selected: false, access: 'readOnly' as const}]};
+    const withOverrides = [paperOverride, resources[1]!, groups[1]!, writingOverride, resources[4]!];
+    for (const selected of [[...notes, ...resources], [...resources, ...notes], [...notes, ...withOverrides], [...withOverrides, ...notes]]) {
       const noteRequest = {...request, requestId: randomUUID(), resources: selected};
       const originalNotes = await prepareContext(original, models, noteRequest);
       asked = []; inventoryAsked = [];
@@ -188,7 +195,15 @@ test('mixed dynamic groups and direct resources use built packages before config
     assert.ok([...malformedAnswers.values()].every(value => value instanceof ContextError && value.kind === 'Unavailable'));
     asked = [];
     const override = {...groups[0]!, parts: [{resource: {kind: 'note' as const, resourceId: uuid('6')}, label: 'note', selected: true, access: 'readOnly' as const}]};
-    assert.equal((await observePreparationLabels(routed, [groups[0]!, override])).size, 0);
+    const distinctOverrides = await observePreparationLabels(routed, [groups[0]!, override]);
+    assert.equal(distinctOverrides.size, 2);
+    assert.equal(distinctOverrides.get(labelIdentity(groups[0]!)), 'Left Paper');
+    assert.equal(distinctOverrides.get(labelIdentity(override)), 'Left Paper');
+    assert.deepEqual(asked, ['paperGroup', 'paperGroup']);
+    failKind = 'paperGroup';
+    await assert.rejects(prepareContext(routed, models, {...request, requestId: randomUUID(), resources: [override]}), cause => cause instanceof ContextError && cause.kind === 'InvalidInput');
+    failKind = null;
+    asked = [];
     assert.equal((await observePreparationLabels(routed, [groups[0]!, {kind: 'note', resourceId: uuid('6')}])).size, 1);
     assert.deepEqual(asked, ['paperGroup']);
     asked = [];
@@ -218,7 +233,7 @@ test('mixed dynamic groups and direct resources use built packages before config
       {kind: 'manuscriptFile', label: 'label', labelCapability: 'sample.label'},
     ]}], async () => {unexpectedQuestions += 1; throw new Error('replay must not ask');}).providers;
     assert.ok(unavailable);
-    assert.equal(noteReplays.length, 4);
+    assert.equal(noteReplays.length, 8);
     for (const entry of noteReplays) {
       const restoredNote = await prepareProven(reopened.store.withContextSourceProviders(unavailable), neverModel, entry.request, epoch);
       assert.equal(restoredNote.status.type, 'committed');
