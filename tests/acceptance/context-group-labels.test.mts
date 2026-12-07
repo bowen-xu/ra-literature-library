@@ -308,7 +308,48 @@ test('mixed dynamic groups and direct resources use built packages before config
         assert.deepEqual(asked, expectedKinds);
       }
     }
+    for (const selected of [
+      [fixedSelections[2]!, fixedSelections[3]!, groups[1]!, notes[1]!],
+      [notes[1]!, groups[1]!, fixedSelections[3]!, fixedSelections[2]!],
+    ]) {
+      const mixedRequest = {...request, requestId: randomUUID(), resources: selected};
+      const baseline = await prepareContext(original, models, mixedRequest);
+      const expectedKinds = selected.flatMap(resource => 'parts' in resource && resource.newMemberAccess === null && resource.kind !== 'noteGroup'
+        ? resource.parts.map(part => part.resource.kind) : resource.kind === 'paperGroup' ? ['paperGroup'] : []);
+      asked = [];
+      assert.deepEqual((await prepareContext(routed, models, {...mixedRequest, requestId: randomUUID()})).input.context, baseline.input.context);
+      assert.deepEqual(asked, expectedKinds);
+      const conversationId = randomUUID(), owner = await store.connection();
+      try {await owner.raw.run("insert into agent_conversations(id,title) values(?1,'Fixed mix')", [conversationId]);} finally {await owner.close();}
+      const mixedState = {schemaVersion: 1, persistent: selected.map(resource => ({label: 'source', resource})), temporary: []};
+      asked = [];
+      assert.equal((await saveConfiguration(routed, {conversationId, expectedRevision: 0n, state: mixedState})).revision, 1n);
+      assert.deepEqual(asked, expectedKinds);
+      asked = [];
+      assert.equal((await saveConfigurationProven(routed, new ContextConfigurationIntent(randomUUID(), conversationId, environment.epoch, 1n, mixedState))).replayed, false);
+      assert.deepEqual(asked, expectedKinds);
+      const managedRequest = {...mixedRequest, conversationId, requestId: randomUUID()};
+      asked = [];
+      const managed = await prepareProven(routed, models, managedRequest, environment.epoch);
+      assert.equal(managed.status.type, 'committed');
+      if (managed.status.type === 'committed') assert.deepEqual(managed.status.result.input.context, baseline.input.context);
+      noteReplays.push({request: managedRequest, context: baseline.input.context});
+      assert.deepEqual(asked, expectedKinds);
+      const queueConversation = randomUUID(), inputId = randomUUID(), queueGuard = await store.connection();
+      try {await queueGuard.raw.run("insert into agent_conversations(id,title) values(?1,'Fixed mix queue')", [queueConversation]);} finally {await queueGuard.close();}
+      await store.sharedAgentConnection().withGuard(guard => applyChecked(guard.raw, queueConversation, randomUUID(), 0n,
+        {kind: 'add', input: {id: inputId, text: request.text, userInput: [], origin: null}}, async () => {}));
+      const queued = {...mixedRequest, conversationId: queueConversation, requestId: randomUUID(), queue: {inputId, expectedRevision: 1n}};
+      asked = [];
+      const queuedResult = await prepareProven(routed, models, queued, environment.epoch);
+      assert.equal(queuedResult.status.type, 'committed');
+      if (queuedResult.status.type === 'committed') assert.deepEqual(queuedResult.status.result.input.context, baseline.input.context);
+      noteReplays.push({request: queued, context: baseline.input.context});
+      assert.deepEqual(asked, expectedKinds);
+    }
     asked = [];
+    const duplicateMember = [fixedSelections[2]!, fixedSelections[2]!.parts[0]!.resource];
+    assert.equal((await observePreparationLabels(routed, duplicateMember)).size, 0);
     const unselected = {...fixedGroups[0]!, parts: [{...fixedGroups[0]!.parts[0]!, selected: false}]};
     assert.equal((await observePreparationLabels(routed, [unselected])).size, 0);
     const foreign = {...fixedGroups[0]!, parts: [{...fixedGroups[0]!.parts[0]!, resource: {...fixedGroups[0]!.parts[0]!.resource, resourceId: itemRightId}}]};
@@ -326,6 +367,8 @@ test('mixed dynamic groups and direct resources use built packages before config
     ]}], async input => {boundaryQuestions += 1; return {resource: (input.question as {resource: unknown}).resource, label: 'synthetic'};}).providers;
     assert.ok(boundaryProvider);
     assert.equal((await observePreparationLabels(store.withContextSourceProviders(boundaryProvider), [{...tooMany, parts: tooMany.parts.slice(0, 32)}])).size, 32);
+    assert.equal(boundaryQuestions, 32);
+    assert.equal((await observePreparationLabels(store.withContextSourceProviders(boundaryProvider), [{...tooMany, parts: tooMany.parts.slice(0, 32)}, tooMany.parts[32]!.resource])).size, 0);
     assert.equal(boundaryQuestions, 32);
     assert.deepEqual(asked, []);
     const foreignAttachment = randomUUID();
@@ -402,7 +445,7 @@ test('mixed dynamic groups and direct resources use built packages before config
       {kind: 'manuscriptFile', label: 'label', labelCapability: 'sample.label'},
     ]}], async () => {unexpectedQuestions += 1; throw new Error('replay must not ask');}).providers;
     assert.ok(unavailable);
-    assert.equal(noteReplays.length, 20);
+    assert.equal(noteReplays.length, 24);
     for (const entry of noteReplays) {
       const restoredNote = await prepareProven(reopened.store.withContextSourceProviders(unavailable), neverModel, entry.request, epoch);
       assert.equal(restoredNote.status.type, 'committed');
