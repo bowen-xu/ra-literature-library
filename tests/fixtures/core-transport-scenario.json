@@ -1,0 +1,334 @@
+{
+  "schemaVersion": 1,
+  "expectedMigration": 0,
+  "steps": [
+    {
+      "name": "empty catalog",
+      "capability": "literature.catalog-read",
+      "operation": "list_runtime_literature",
+      "payload": {
+        "query": "Quantum Information"
+      },
+      "expect": []
+    },
+    {
+      "name": "write requires request identity",
+      "capability": "literature.catalog-save",
+      "operation": "save_runtime_literature_item",
+      "payload": {
+        "draft": {
+          "id": null,
+          "itemType": "journalArticle",
+          "title": "Quantum Information Theory",
+          "abstractText": "Survey",
+          "issuedYear": 2026,
+          "containerTitle": "Nature Physics",
+          "conferenceName": "",
+          "proceedingsTitle": "",
+          "place": "",
+          "volume": "22",
+          "issue": "1",
+          "pages": "1-12",
+          "doi": "https://doi.org/10.1038/s41567-026-0001-x",
+          "url": "",
+          "language": "en",
+          "bibtexKey": "qit2026",
+          "rawBibtex": null,
+          "creators": [
+            {
+              "familyName": "Bell",
+              "givenName": "John",
+              "literalName": "",
+              "role": "author"
+            }
+          ],
+          "tags": [
+            "Quantum",
+            "Theory"
+          ],
+          "sourceKind": "user"
+        }
+      },
+      "errorCode": "plugin_operation_request_id_required"
+    },
+    {
+      "name": "save catalog item",
+      "capability": "literature.catalog-save",
+      "operation": "save_runtime_literature_item",
+      "payload": {
+        "draft": {
+          "id": null,
+          "itemType": "journalArticle",
+          "title": "Quantum Information Theory",
+          "abstractText": "Survey",
+          "issuedYear": 2026,
+          "containerTitle": "Nature Physics",
+          "conferenceName": "",
+          "proceedingsTitle": "",
+          "place": "",
+          "volume": "22",
+          "issue": "1",
+          "pages": "1-12",
+          "doi": "https://doi.org/10.1038/s41567-026-0001-x",
+          "url": "",
+          "language": "en",
+          "bibtexKey": "qit2026",
+          "rawBibtex": null,
+          "creators": [
+            {
+              "familyName": "Bell",
+              "givenName": "John",
+              "literalName": "",
+              "role": "author"
+            }
+          ],
+          "tags": [
+            "Quantum",
+            "Theory"
+          ],
+          "sourceKind": "user"
+        }
+      },
+      "requestId": "catalog-save-1",
+      "expect": {
+        "title": "Quantum Information Theory",
+        "doi": "10.1038/s41567-026-0001-x",
+        "tags": [
+          "Quantum",
+          "Theory"
+        ],
+        "issuedYear": 2026
+      },
+      "capture": "saved"
+    },
+    {
+      "name": "replay same write",
+      "capability": "literature.catalog-save",
+      "operation": "save_runtime_literature_item",
+      "payload": {
+        "draft": {
+          "id": null,
+          "itemType": "journalArticle",
+          "title": "Quantum Information Theory",
+          "abstractText": "Survey",
+          "issuedYear": 2026,
+          "containerTitle": "Nature Physics",
+          "conferenceName": "",
+          "proceedingsTitle": "",
+          "place": "",
+          "volume": "22",
+          "issue": "1",
+          "pages": "1-12",
+          "doi": "https://doi.org/10.1038/s41567-026-0001-x",
+          "url": "",
+          "language": "en",
+          "bibtexKey": "qit2026",
+          "rawBibtex": null,
+          "creators": [
+            {
+              "familyName": "Bell",
+              "givenName": "John",
+              "literalName": "",
+              "role": "author"
+            }
+          ],
+          "tags": [
+            "Quantum",
+            "Theory"
+          ],
+          "sourceKind": "user"
+        }
+      },
+      "requestId": "catalog-save-1",
+      "equalTo": "saved"
+    },
+    {
+      "name": "reject reused request with a changed payload",
+      "capability": "literature.catalog-save",
+      "operation": "save_runtime_literature_item",
+      "payload": {
+        "draft": {
+          "id": null,
+          "itemType": "journalArticle",
+          "title": "Changed",
+          "abstractText": "Survey",
+          "issuedYear": 2026,
+          "containerTitle": "Nature Physics",
+          "conferenceName": "",
+          "proceedingsTitle": "",
+          "place": "",
+          "volume": "22",
+          "issue": "1",
+          "pages": "1-12",
+          "doi": "https://doi.org/10.1038/s41567-026-0001-x",
+          "url": "",
+          "language": "en",
+          "bibtexKey": "qit2026",
+          "rawBibtex": null,
+          "creators": [
+            {
+              "familyName": "Bell",
+              "givenName": "John",
+              "literalName": "",
+              "role": "author"
+            }
+          ],
+          "tags": [
+            "Quantum",
+            "Theory"
+          ],
+          "sourceKind": "user"
+        }
+      },
+      "requestId": "catalog-save-1",
+      "errorCode": "plugin_operation_request_reused"
+    },
+    {
+      "name": "search committed catalog item",
+      "capability": "literature.catalog-read",
+      "operation": "list_runtime_literature",
+      "payload": {
+        "query": "Quantum Information"
+      },
+      "expect": [
+        {
+          "title": "Quantum Information Theory",
+          "doi": "10.1038/s41567-026-0001-x",
+          "tags": [
+            "Quantum",
+            "Theory"
+          ],
+          "issuedYear": 2026
+        }
+      ],
+      "capture": "catalog"
+    },
+    {
+      "name": "reject undeclared capability",
+      "capability": "unknown.capability",
+      "operation": "list_runtime_literature",
+      "payload": {},
+      "errorCode": "plugin_capability_unavailable"
+    },
+    {
+      "name": "reject operation under another declared capability",
+      "capability": "literature.catalog-save",
+      "operation": "list_runtime_literature",
+      "payload": {},
+      "errorCode": "plugin_operation_unavailable"
+    },
+    {
+      "name": "rejections preserve catalog",
+      "capability": "literature.catalog-read",
+      "operation": "list_runtime_literature",
+      "payload": {
+        "query": "Quantum Information"
+      },
+      "equalTo": "catalog"
+    },
+    {
+      "name": "close and reopen database",
+      "reopen": true
+    },
+    {
+      "name": "catalog survives reopen",
+      "capability": "literature.catalog-read",
+      "operation": "list_runtime_literature",
+      "payload": {
+        "query": "Quantum Information"
+      },
+      "equalTo": "catalog"
+    },
+    {
+      "name": "write receipt survives reopen",
+      "capability": "literature.catalog-save",
+      "operation": "save_runtime_literature_item",
+      "payload": {
+        "draft": {
+          "id": null,
+          "itemType": "journalArticle",
+          "title": "Quantum Information Theory",
+          "abstractText": "Survey",
+          "issuedYear": 2026,
+          "containerTitle": "Nature Physics",
+          "conferenceName": "",
+          "proceedingsTitle": "",
+          "place": "",
+          "volume": "22",
+          "issue": "1",
+          "pages": "1-12",
+          "doi": "https://doi.org/10.1038/s41567-026-0001-x",
+          "url": "",
+          "language": "en",
+          "bibtexKey": "qit2026",
+          "rawBibtex": null,
+          "creators": [
+            {
+              "familyName": "Bell",
+              "givenName": "John",
+              "literalName": "",
+              "role": "author"
+            }
+          ],
+          "tags": [
+            "Quantum",
+            "Theory"
+          ],
+          "sourceKind": "user"
+        }
+      },
+      "requestId": "catalog-save-1",
+      "equalTo": "saved"
+    },
+    {
+      "name": "reused request still rejected after reopen",
+      "capability": "literature.catalog-save",
+      "operation": "save_runtime_literature_item",
+      "payload": {
+        "draft": {
+          "id": null,
+          "itemType": "journalArticle",
+          "title": "Changed",
+          "abstractText": "Survey",
+          "issuedYear": 2026,
+          "containerTitle": "Nature Physics",
+          "conferenceName": "",
+          "proceedingsTitle": "",
+          "place": "",
+          "volume": "22",
+          "issue": "1",
+          "pages": "1-12",
+          "doi": "https://doi.org/10.1038/s41567-026-0001-x",
+          "url": "",
+          "language": "en",
+          "bibtexKey": "qit2026",
+          "rawBibtex": null,
+          "creators": [
+            {
+              "familyName": "Bell",
+              "givenName": "John",
+              "literalName": "",
+              "role": "author"
+            }
+          ],
+          "tags": [
+            "Quantum",
+            "Theory"
+          ],
+          "sourceKind": "user"
+        }
+      },
+      "requestId": "catalog-save-1",
+      "errorCode": "plugin_operation_request_reused"
+    },
+    {
+      "name": "replayed write did not duplicate catalog item",
+      "capability": "literature.catalog-read",
+      "operation": "list_runtime_literature",
+      "payload": {
+        "query": "Quantum Information"
+      },
+      "equalTo": "catalog"
+    }
+  ]
+}
