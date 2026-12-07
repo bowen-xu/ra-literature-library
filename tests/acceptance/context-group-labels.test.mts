@@ -8,6 +8,7 @@ import {labelIdentity, observePreparationLabels} from '../../../../ra-workbench/
 import {readConfigurationEnvironment, saveConfiguration, saveConfigurationProven} from '../../../../ra-workbench/services/core/src/agent/context-session/configuration.mts';
 import {ContextConfigurationIntent} from '../../../../ra-workbench/services/core/src/data-interface/sql-immediate/context-configuration.mts';
 import {ContextSourceProviders} from '../../../../ra-workbench/services/core/src/agent/context-session/source-providers.mts';
+import {Binding} from '../../../../ra-workbench/services/core/src/runtime-plugins/project-files/context.mts';
 import {Error as ContextError} from '../../../../ra-workbench/services/core/src/agent/context-session/error.mts';
 import {applyChecked} from '../../../../ra-workbench/services/core/src/agent/repository/input-queue.mts';
 import {source as writingFixture} from '../../../../ra-workbench/services/core/tests/original/writing-resources/test-sources.mts';
@@ -224,6 +225,33 @@ test('mixed dynamic groups and direct resources use built packages before config
       {...groups[0]!, newMemberAccess: null, parts: [{resource: {...resources[1]!, pageIndex: null}, label: 'Private fixed paper', selected: true, access: 'readOnly' as const}]},
       {...groups[2]!, newMemberAccess: null, parts: [{resource: resources[4]!, label: 'Private fixed file', selected: true, access: 'readOnly' as const}]},
     ];
+    for (const selected of [[groups[2]!], [groups[0]!, groups[2]!], [fixedGroups[1]!]]) {
+      const terminal = new globalThis.Error('synthetic retry complete');
+      const observations: ReadonlyMap<string, unknown>[] = [];
+      const binding = Object.create(Binding.prototype) as Binding;
+      Object.defineProperty(binding, 'run', {value: async (...args: Parameters<Binding['run']>) => {
+        const [database, , , , attempt] = args;
+        const simulated = Object.assign(Object.create(database), {prepareContextWithReader: async (_command: unknown, source: {labels: ReadonlyMap<string, unknown>}) => {
+          observations.push(source.labels);
+        }}) as typeof database;
+        await attempt(simulated, null as never);
+        const change = await store.connection();
+        try {await change.raw.run("update manuscripts set title='Changed draft' where id=?1", [manuscript]);} finally {await change.close();}
+        await attempt(simulated, null as never);
+        throw terminal;
+      }});
+      asked = [];
+      await assert.rejects(prepareProven(routed.withNativeWritingContext(binding), models, {...request, requestId: randomUUID(), resources: selected}, environment.epoch), cause => cause === terminal);
+      const expectedKinds = selected.flatMap(resource => resource.kind === 'manuscript' && resource.newMemberAccess === null ? ['manuscriptFile'] : [resource.kind]);
+      assert.deepEqual(asked, [...expectedKinds, ...expectedKinds]);
+      assert.equal(observations.length, 2);
+      if (selected.includes(groups[2]!)) {
+        assert.equal(observations[0]!.get(labelIdentity(groups[2]!)), 'Synthetic draft');
+        assert.equal(observations[1]!.get(labelIdentity(groups[2]!)), 'Changed draft');
+      }
+      const restore = await store.connection();
+      try {await restore.raw.run("update manuscripts set title='Synthetic draft' where id=?1", [manuscript]);} finally {await restore.close();}
+    }
     for (const [index, fixed] of fixedGroups.entries()) {
       const expectedKind = index === 0 ? 'paper' : 'manuscriptFile';
       assert.equal((await observePreparationLabels(store, [fixed])).size, 1);
