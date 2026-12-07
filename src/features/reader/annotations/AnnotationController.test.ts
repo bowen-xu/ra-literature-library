@@ -6,6 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AnnotationController } from "./AnnotationController";
 
+const recovered = vi.hoisted(() => vi.fn());
+vi.mock("@research-assistant/workbench-sdk/note-resources", () => ({stageRecoveredNoteDocument: recovered}));
+
 function note(overrides: Partial<ReadingNoteBlock> = {}): ReadingNoteBlock {
   return {
     id: "note-1" as ReadingNoteBlock["id"],
@@ -213,6 +216,28 @@ describe("AnnotationController", () => {
     expect(controller.getSnapshot()).toMatchObject({ saveState: "conflict", annotations: [{ color: "#fedcba" }] });
     await vi.advanceTimersByTimeAsync(2_000);
     expect(notes.updateReadingNote).not.toHaveBeenCalled();
+  });
+
+  it("converts a legacy annotation body to a Core note document before staging", async () => {
+    const current = note({pageId: "page-1" as ReadingNoteBlock["pageId"]});
+    const controller = new AnnotationController({gateway: gateway(current)});
+    await controller.load("paper-1", "attachment-1");
+    controller.restoreRecoveryDrafts([{id: current.id, baseRevision: 2, color: current.color, status: "active", body: "旧正文\n第二行"}]);
+    expect(recovered).toHaveBeenCalledWith("page-1", 2, expect.objectContaining({pageId: "page-1", blocks: [
+      expect.objectContaining({content: {kind: "inline", items: [{type: "text", text: "旧正文", styles: []}]}}),
+      expect.objectContaining({content: {kind: "inline", items: [{type: "text", text: "第二行", styles: []}]}}),
+    ]}));
+    controller.dispose();
+  });
+  it("keeps the existing PDF conflict message when the shared recovery slot is occupied", async () => {
+    const current = note({pageId: "page-1" as ReadingNoteBlock["pageId"]});
+    const controller = new AnnotationController({gateway: gateway(current)});
+    await controller.load("paper-1", "attachment-1");
+    const conflict = new Error("generic"); conflict.name = "NoteRecoveryConflictError";
+    recovered.mockImplementationOnce(() => {throw conflict;});
+    expect(() => controller.restoreRecoveryDrafts([{id: current.id, baseRevision: 2, color: current.color, status: "active", body: "正文"}]))
+      .toThrow("已有另一份旧批注恢复文档，原 PDF 草稿已保留");
+    controller.dispose();
   });
 });
 

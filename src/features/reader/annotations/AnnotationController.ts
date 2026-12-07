@@ -1,5 +1,5 @@
 import type { NoteAnnotationGateway } from "@research-assistant/workbench-sdk/note-resources";
-import { stageLegacyAnnotationDocument } from "@research-assistant/workbench-sdk/literature-notes";
+import { stageRecoveredNoteDocument } from "@research-assistant/workbench-sdk/note-resources";
 import type {
   NoteBlockId,
   NoteLifecycleStatus,
@@ -7,7 +7,7 @@ import type {
   ReadingNoteDraft,
 } from "@research-assistant/core/notes";
 import { NotesGatewayError } from "@research-assistant/data/notes";
-import { isPositionReadingNote, readingNoteSourceAt } from "@research-assistant/core/notes";
+import { createNoteDocumentFromText, noteBlockId, isPositionReadingNote, readingNoteSourceAt } from "@research-assistant/core/notes";
 import type { SourceRect } from "@research-assistant/core/literature";
 
 export type AnnotationSaveState = "saved" | "dirty" | "saving" | "failed" | "conflict";
@@ -292,7 +292,13 @@ export class AnnotationController {
         continue;
       }
       if (draft.body !== undefined && current.pageId) {
-        stageLegacyAnnotationDocument(current.pageId, draft.baseRevision, draft.body);
+        try {
+          stageRecoveredNoteDocument(current.pageId, draft.baseRevision,
+            createNoteDocumentFromText(current.pageId, draft.body, () => noteBlockId(crypto.randomUUID())));
+        } catch (reason) {
+          if (reason instanceof Error && reason.name === "NoteRecoveryConflictError") throw new Error("已有另一份旧批注恢复文档，原 PDF 草稿已保留");
+          throw reason;
+        }
         documentDrafts += 1;
       }
       const { trashedAt: previousTrashedAt, ...withoutTrash } = current;

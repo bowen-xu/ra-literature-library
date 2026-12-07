@@ -3,13 +3,12 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { SquarePen, Trash2 } from "lucide-react";
 import type { LiteratureItem } from "@research-assistant/core/literature";
 import type { LiteratureNoteSummary } from "@research-assistant/data/notes";
-import { useLiteratureNotes, useNoteResourceVersion } from "@research-assistant/workbench-sdk/note-resources";
+import { useLiteratureNotes, useNoteResourceVersion, requestNotePageTrash } from "@research-assistant/workbench-sdk/note-resources";
 import { notify } from "@research-assistant/workbench-sdk/feedback";
 import { ControlHint } from "@research-assistant/workbench-sdk/overlay";
 import { usePointerReorder } from "@research-assistant/workbench-sdk/reorder";
 import { ReorderGroup } from "@research-assistant/workbench-sdk/reorder";
 import { ReorderableListRow, ReorderDragHandle } from "@research-assistant/workbench-sdk/reorder";
-import { requestLiteratureNoteTrash } from "@research-assistant/workbench-sdk/literature-notes";
 import type { NotePageId } from "@research-assistant/core/notes";
 import { moveLiteratureNote, orderedLiteratureNoteIds, readLiteratureNoteOrder, saveLiteratureNoteOrder } from "./literatureNoteOrder";
 
@@ -42,7 +41,7 @@ export function LiteratureNotes({ item, active, heading, feedback }: { readonly 
   async function trash(id: NotePageId): Promise<void> {
     if (deleting !== undefined) return;
     setDeleting(id);
-    try { await requestLiteratureNoteTrash(id); await load(); }
+    try { await requestNotePageTrash(id); await load(); }
     catch (reason) { notify.error(reason instanceof Error ? reason.message : String(reason)); }
     finally { if (alive.current) setDeleting(undefined); }
   }
