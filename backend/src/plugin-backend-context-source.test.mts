@@ -35,7 +35,10 @@ async function refused(read: Promise<unknown>, code: string): Promise<void> {
 }
 
 test('the search is declared as the paper kind\'s question: one read operation over one statement, the search the Workbench ran over the same tables', () => {
-  assert.deepEqual(LITERATURE_AGENT.contextSources, [{kind: 'paper', search: 'search_context_papers', label: 'label_context_resource'}, {kind: 'paperGroup', label: 'label_context_resource', inventory: 'inventory_context_group'}]);
+  assert.deepEqual(LITERATURE_AGENT.contextSources, [
+    {kind: 'paper', search: 'search_context_papers', label: 'label_context_resource'},
+    {kind: 'paperGroup', label: 'label_context_resource', inventory: 'inventory_context_group', memberOwner: 'check_context_member_owner', noteOwners: 'read_context_note_owners'},
+  ]);
   assert.deepEqual(LITERATURE_BACKEND_OPERATIONS.filter(operation => operation.name === 'search_context_papers'),
     [{name: 'search_context_papers', capability: LITERATURE_CATALOG_READ_CAPABILITY, access: 'read'}]);
   const column = {dataType: 'text', nullable: false};
@@ -75,6 +78,35 @@ test('inventory question keeps its owner and orders the package statement result
   assert.deepEqual(await handler(context), {kind: 'paperGroup', resourceId: ITEM, members: [{id: ATTACHMENT, label: 'first.pdf'}, {id: SECOND, label: 'second.pdf'}]});
   assert.deepEqual(asked, [`catalog-context-pdf-inventory ${JSON.stringify([text(ITEM)])}`]);
   await refused(handler({...context, payload: {request: {question: 'inventory', kind: 'noteGroup', resourceId: ITEM}}}), 'invalid_input');
+});
+
+test('memberOwner and noteOwners questions read the package statements and preserve ownership rules', async () => {
+  const asked: string[] = [];
+  const handlers = createLiteratureContextSourceHandlers();
+  const baseContext: OperationContext = {
+    operation: 'check_context_member_owner', access: 'read',
+    payload: {request: {question: 'memberOwner', kind: 'paperGroup', resourceId: ITEM, memberId: ATTACHMENT}},
+    async read(statement, args = []) {
+      asked.push(`${statement} ${JSON.stringify(args)}`);
+      if (statement === 'catalog-context-attachment-owner') return [[text(ITEM)]];
+      if (statement === 'catalog-context-note-owners') return [[text(ITEM)], [text(SECOND)]];
+      return [];
+    },
+    async write() {throw new Error('read must not write');}, async notifyDelete() {throw new Error('read must not delete');},
+    async callParticipant() {throw new Error('read needs no participant');},
+  };
+  assert.deepEqual(await handlers.check_context_member_owner!(baseContext), {kind: 'paperGroup', resourceId: ITEM, memberId: ATTACHMENT, allowed: true});
+  assert.deepEqual(await handlers.check_context_member_owner!({...baseContext, async read() {return [];}}), {kind: 'paperGroup', resourceId: ITEM, memberId: ATTACHMENT, allowed: true});
+  assert.deepEqual(await handlers.check_context_member_owner!({...baseContext, async read() {return [[text(SECOND)]];}}), {kind: 'paperGroup', resourceId: ITEM, memberId: ATTACHMENT, allowed: false});
+  await refused(handlers.check_context_member_owner!({...baseContext, payload: {request: {question: 'memberOwner', kind: 'noteGroup', resourceId: ITEM, memberId: ATTACHMENT}}}), 'invalid_input');
+
+  const noteCtx: OperationContext = {...baseContext, operation: 'read_context_note_owners', payload: {request: {question: 'noteOwners', kind: 'paperGroup', noteId: ATTACHMENT}}};
+  assert.deepEqual(await handlers.read_context_note_owners!(noteCtx), {kind: 'paperGroup', noteId: ATTACHMENT, ownerIds: [ITEM, SECOND]});
+  await refused(handlers.read_context_note_owners!({...noteCtx, payload: {request: {question: 'noteOwners', kind: 'noteGroup', noteId: ATTACHMENT}}}), 'invalid_input');
+  assert.deepEqual(asked, [
+    `catalog-context-attachment-owner ${JSON.stringify([text(ATTACHMENT)])}`,
+    `catalog-context-note-owners ${JSON.stringify([text(ATTACHMENT)])}`,
+  ]);
 });
 
 test('the search answers with each PDF attachment as the context names it, in the statement\'s order, with the label the search always gave', async () => {

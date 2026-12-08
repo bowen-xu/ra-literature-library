@@ -41,6 +41,23 @@ export function createLiteratureContextSourceHandlers(): Readonly<Record<string,
       const rows = await read('catalog-context-pdf-inventory', [{kind: 'text', value: resourceId}]);
       return {kind: request.kind, resourceId, members: rows.map(row => ({id: rowText(row, 0), label: rowText(row, 1)}))};
     },
+    async check_context_member_owner({payload, read}) {
+      const request = requireObject(requireObject(payload, '成员归属问询无效。').request, '成员归属问询无效。');
+      if (request.question !== 'memberOwner' || request.kind !== 'paperGroup') throw new BackendFailure('invalid_input', '成员归属种类无效。');
+      const resourceId = requireString(request, 'resourceId', '条目标识无效。');
+      const memberId = requireString(request, 'memberId', '成员标识无效。');
+      const rows = await read('catalog-context-attachment-owner', [{kind: 'text', value: memberId}]);
+      if (rows.length > 1) throw new BackendFailure('storage_error', '成员归属记录重复。');
+      const allowed = rows.length === 0 || rowText(rows[0]!, 0) === resourceId;
+      return {kind: request.kind, resourceId, memberId, allowed};
+    },
+    async read_context_note_owners({payload, read}) {
+      const request = requireObject(requireObject(payload, '笔记归属问询无效。').request, '笔记归属问询无效。');
+      if (request.question !== 'noteOwners' || request.kind !== 'paperGroup') throw new BackendFailure('invalid_input', '笔记归属种类无效。');
+      const noteId = requireString(request, 'noteId', '笔记标识无效。');
+      const rows = await read('catalog-context-note-owners', [{kind: 'text', value: noteId}]);
+      return {kind: request.kind, noteId, ownerIds: rows.map(row => rowText(row, 0))};
+    },
     async label_context_resource({payload, read}) {
       const request = requireObject(requireObject(payload, '标签问询无效。').request, '标签问询无效。');
       const resource = requireObject(request.resource, '资源无效。');
