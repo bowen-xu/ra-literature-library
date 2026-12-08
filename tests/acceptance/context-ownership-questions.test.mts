@@ -11,6 +11,10 @@ import {NoteBackend} from '../../../../ra-workbench/services/core/src/agent/text
 import {resolve as resolveTextAddress} from '../../../../ra-workbench/services/core/src/agent/text-tools/addresses.mts';
 import {observeAddressRoots} from '../../../../ra-workbench/services/core/src/agent/context-session/note-target-questions.mts';
 import {agentListHostResources} from '../../../../ra-workbench/services/core/src/agent/resource-catalog.mts';
+import {agentListExecutionHosts, agentSetHostShellAuthorization, freezeGrantSql, grantForStore} from '../../../../ra-workbench/services/core/src/agent/host-execution.mts';
+import * as noteSubmission from '../../../../ra-workbench/services/core/src/agent/note-submission.mts';
+import {SqliteConversationCatalog} from '../../../../ra-workbench/services/core/src/agent/repository/catalog.mts';
+import {agentPreviewReadingNoteContext} from '../../../../ra-workbench/services/core/src/notes/reading-agent-context.mts';
 import {createLiteratureNote, listNoteBacklinks, listNoteLinks, upsertNoteLink} from '../../../../ra-workbench/services/core/src/notes/commands.mts';
 import {NotesCommandError, NotesError} from '../../../../ra-workbench/services/core/src/notes/error.mts';
 import {digestSnapshot} from '../../backend/src/paper-context-preview.mts';
@@ -78,7 +82,7 @@ test('general context-session recommendation, configuration, preparation, and to
       await guard.raw.run("insert into agent_conversations(id,title) values(?1,'Context A'),(?2,'Context B')", [convA, convB]);
     } finally {await guard.close();}
 
-    const claimId = randomUUID(), hostMsConv = randomUUID(), hostPaperConv = randomUUID(), hostNoteConv = randomUUID();
+    const claimId = randomUUID(), hostMsConv = randomUUID(), hostPaperConv = randomUUID(), hostNoteConv = randomUUID(), hostReadingConv = randomUUID(), badOrdinaryNoteConv = randomUUID();
     const snapshotHash = digestSnapshot({
       contextSchemaVersion: 1n,
       paperId: itemLeftId,
@@ -107,11 +111,13 @@ test('general context-session recommendation, configuration, preparation, and to
       await seedExtraGuard.raw.run('insert into paper_context_snapshots(id,paper_id,context_hash,context_schema_version,created_at) values(?1,?2,?3,1,?4)', [snapshotId, itemLeftId, snapshotHash, at]);
       await seedExtraGuard.raw.run('insert into paper_context_attachments(snapshot_id,attachment_id,content_sha256,parse_run_id,ordinal) values(?1,?2,?3,?4,0)', [snapshotId, parsedAttachmentId, contentSha, 'parse-left']);
       await seedExtraGuard.raw.run("insert into paper_context_items(snapshot_id,context_item_id,attachment_id,content_sha256,parse_run_id,raw_ref,item_kind,label,page_index,regions_json,charspan_json,source_text_hash,text_content,table_json,image_content_sha256,created_at) values(?1,'text-0',?2,?3,'parse-left','#/texts/0','text',null,0,'[]',null,null,'Helios illuminates the frozen snapshot.',null,null,?4)", [snapshotId, parsedAttachmentId, contentSha, at]);
-      await seedExtraGuard.raw.run("insert into agent_conversations(id,title) values(?1,'Host Manuscript'),(?2,'Host Paper'),(?3,'Host Note')", [hostMsConv, hostPaperConv, hostNoteConv]);
-      await seedExtraGuard.raw.run('insert into agent_conversation_bindings(conversation_id,resource_kind,resource_id) values(?1,?2,?3),(?4,?5,?6),(?7,?8,?9)', [
+      await seedExtraGuard.raw.run("insert into agent_conversations(id,title) values(?1,'Host Manuscript'),(?2,'Host Paper'),(?3,'Host Note'),(?4,'Host Reading Note'),(?5,'Invalid Ordinary Reading Page')", [hostMsConv, hostPaperConv, hostNoteConv, hostReadingConv, badOrdinaryNoteConv]);
+      await seedExtraGuard.raw.run('insert into agent_conversation_bindings(conversation_id,resource_kind,resource_id) values(?1,?2,?3),(?4,?5,?6),(?7,?8,?9),(?10,?11,?12),(?13,?14,?15)', [
         hostMsConv, 'manuscript', manuscriptId,
         hostPaperConv, 'paper', itemLeftId,
         hostNoteConv, 'note', standaloneNote,
+        hostReadingConv, 'readingNote', readingBlock,
+        badOrdinaryNoteConv, 'note', readingNote,
       ]);
     } finally {await seedExtraGuard.close();}
 
@@ -431,6 +437,97 @@ test('general context-session recommendation, configuration, preparation, and to
     const outgoing = await listNoteLinks(store, standaloneNote);
     assert.equal(outgoing.length, 4);
     assert.equal(outgoing.every(item => item.isBroken === false), true);
+
+    // 11. `agentPreviewReadingNoteContext`, `noteSubmission` (`Page` + `Reading`), and `agentListHostResources` (`readingNote`) operate without Core `reading_note_sources` SQL.
+    const revGuard = await store.connection();
+    let currentReadingRev = 0n;
+    try {
+      const revRow = await revGuard.raw.get<{revision: bigint}>('select revision from note_pages where id=?1', [readingNote]);
+      currentReadingRev = BigInt(revRow?.revision ?? 0n);
+      await revGuard.raw.run('update note_blocks set revision=?1 where id=?2', [currentReadingRev, readingBlock]);
+    } finally {await revGuard.close();}
+    const readingPreview = await agentPreviewReadingNoteContext(store, {readingNoteId: readingBlock, expectedRevision: currentReadingRev});
+    assert.equal(readingPreview.source.sourceId, `reading-note:${readingBlock}`);
+    assert.equal(readingPreview.source.text.includes('"paperTitle":"Left Paper"'), true);
+
+    const listedHostReading = await agentListHostResources(store, {conversationId: hostReadingConv, kind: 'readingNote', resourceId: readingBlock});
+    assert.equal(listedHostReading.length, 1);
+
+    const ordinaryReqId = randomUUID();
+    const preparedOrdinary = await noteSubmission.prepare(store, models, {
+      conversationId: hostNoteConv,
+      requestId: ordinaryReqId,
+      text: 'Summarize standalone note',
+      userInput: [],
+      context: {pageId: standaloneNote, expectedRevision: 0n, blockId: null},
+      retrieval: null,
+      model: null,
+      sessionConfig: null,
+      turnConfig: null,
+    });
+    assert.deepEqual(await noteSubmission.restore(store, {conversationId: hostNoteConv, requestId: ordinaryReqId, pageId: standaloneNote}), preparedOrdinary);
+    await assert.rejects(
+      noteSubmission.prepare(store, models, {
+        conversationId: badOrdinaryNoteConv,
+        requestId: randomUUID(),
+        text: 'Must reject sourced page on ordinary note session',
+        userInput: [],
+        context: {pageId: readingNote, expectedRevision: currentReadingRev, blockId: null},
+        retrieval: null,
+        model: null,
+        sessionConfig: null,
+        turnConfig: null,
+      }),
+      cause => cause instanceof noteSubmission.Error && cause.kind === 'Unbound',
+    );
+
+    const readingSubReqId = randomUUID();
+    const preparedReadingSub = await noteSubmission.prepareSelected(store, models, {
+      conversationId: hostReadingConv,
+      requestId: readingSubReqId,
+      text: 'Summarize reading note evidence',
+      userInput: [],
+      context: noteSubmission.source.Selection.Reading({readingNoteId: readingBlock, expectedRevision: currentReadingRev}),
+      retrieval: null,
+      model: null,
+      sessionConfig: null,
+      turnConfig: null,
+    });
+    assert.equal(preparedReadingSub.input.context[0]?.sourceId, `reading-note:${readingBlock}`);
+    assert.deepEqual(
+      await noteSubmission.restoreSelected(store, {
+        conversationId: hostReadingConv,
+        requestId: readingSubReqId,
+        resource: noteSubmission.source.Resource.Reading(readingBlock),
+      }),
+      preparedReadingSub,
+    );
+
+    // 12. `agentListExecutionHosts`, `agentSetHostShellAuthorization`, and `grantForStore` validate `note` and `readingNote` shell grants and exclude directory hosts without Core `reading_note_sources` SQL.
+    const execHosts = await agentListExecutionHosts(store);
+    assert.equal(execHosts.some(item => item.conversationId === hostMsConv), false);
+    assert.equal(execHosts.some(item => item.conversationId === hostNoteConv), true);
+    assert.equal(execHosts.some(item => item.conversationId === hostReadingConv), true);
+    await agentSetHostShellAuthorization(store, hostNoteConv, true);
+    await agentSetHostShellAuthorization(store, hostReadingConv, true);
+    await assert.rejects(agentSetHostShellAuthorization(store, badOrdinaryNoteConv, true));
+    const freezeGuard = await store.connection();
+    try {
+      await freezeGrantSql(freezeGuard.raw, preparedOrdinary);
+      await freezeGrantSql(freezeGuard.raw, preparedReadingSub);
+    } finally {await freezeGuard.close();}
+    assert.equal(typeof (await grantForStore(store, preparedOrdinary)), 'string');
+    assert.equal(typeof (await grantForStore(store, preparedReadingSub)), 'string');
+
+    // 13. `SqliteConversationCatalog.fromAppStore(store)` confirms `note` and `readingNote` binding targets via `contextSources` without Core `reading_note_sources` SQL.
+    const convCatalog = SqliteConversationCatalog.fromAppStore(store);
+    const createdOrdConv = randomUUID(), createdReadConv = randomUUID();
+    await convCatalog.createBound({operation_id: randomUUID(), id: createdOrdConv, binding: {kind: 'note', resourceId: standaloneNote}});
+    await convCatalog.createBound({operation_id: randomUUID(), id: createdReadConv, binding: {kind: 'readingNote', resourceId: readingBlock}});
+    await assert.rejects(convCatalog.createBound({operation_id: randomUUID(), id: randomUUID(), binding: {kind: 'note', resourceId: readingNote}}));
+    await assert.rejects(convCatalog.createBound({operation_id: randomUUID(), id: randomUUID(), binding: {kind: 'readingNote', resourceId: randomUUID()}}));
+    await convCatalog.authorizeRollback(createdOrdConv, randomUUID(), {kind: 'note', resourceId: standaloneNote});
+    await convCatalog.authorizeRollback(createdReadConv, randomUUID(), {kind: 'readingNote', resourceId: readingBlock});
 
     db.get = origGet;
     db.all = origAll;

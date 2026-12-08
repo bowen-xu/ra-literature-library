@@ -36,6 +36,17 @@ function rowText(row: readonly DataValue[], index: number): string {
   if (value?.kind !== 'text') throw new BackendFailure('storage_error', `文献数据库行格式无效：catalog-context-search[${index}] requires text`);
   return value.value;
 }
+function rowNullableText(row: readonly DataValue[], index: number): string | null {
+  const value = row[index];
+  if (value?.kind === 'null') return null;
+  if (value?.kind !== 'text') throw new BackendFailure('storage_error', `文献数据库行格式无效：column[${index}] requires nullable text`);
+  return value.value;
+}
+function rowInteger(row: readonly DataValue[], index: number): bigint {
+  const value = row[index];
+  if (value?.kind !== 'integer') throw new BackendFailure('storage_error', `文献数据库行格式无效：column[${index}] requires integer`);
+  return value.value;
+}
 
 export function createLiteratureContextSourceHandlers(): Readonly<Record<string, OperationHandler>> {
   return {
@@ -92,6 +103,35 @@ export function createLiteratureContextSourceHandlers(): Readonly<Record<string,
       if (request.question !== 'noteOwners' || request.kind !== 'paperGroup') throw new BackendFailure('invalid_input', '笔记归属种类无效。');
       if (request.blockId !== undefined) {
         const blockId = requireString(request, 'blockId', '块标识无效。');
+        if (request.readingSource === true) {
+          const rows = await read('catalog-context-reading-source', [{kind: 'text', value: blockId}]);
+          if (rows.length > 1) throw new BackendFailure('storage_error', '阅读笔记块记录重复。');
+          if (rows.length === 0) return {kind: request.kind, blockId, pageId: null, readingSource: null};
+          const row = rows[0]!;
+          const pageId = rowText(row, 0);
+          return {
+            kind: request.kind,
+            blockId,
+            pageId,
+            readingSource: {
+              pageId,
+              noteType: rowText(row, 1),
+              anchorId: rowNullableText(row, 2),
+              paperId: rowText(row, 3),
+              paperTitle: rowText(row, 4),
+              attachmentId: rowText(row, 5),
+              contentSha256: rowText(row, 6),
+              pageIndex: rowInteger(row, 7).toString(),
+              pageLabel: rowNullableText(row, 8),
+              rects: rowText(row, 9),
+              quoteExact: rowText(row, 10),
+              quotePrefix: rowText(row, 11),
+              quoteSuffix: rowText(row, 12),
+              selector: rowNullableText(row, 13),
+              locatorVersion: rowInteger(row, 14).toString(),
+            },
+          };
+        }
         const rows = await read('catalog-context-block-page', [{kind: 'text', value: blockId}]);
         if (rows.length > 1) throw new BackendFailure('storage_error', '阅读笔记块记录重复。');
         return {kind: request.kind, blockId, pageId: rows.length === 0 ? null : rowText(rows[0]!, 0)};

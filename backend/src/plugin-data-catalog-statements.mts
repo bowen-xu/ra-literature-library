@@ -25,6 +25,13 @@ export const LITERATURE_CATALOG_STATEMENTS: readonly StatementSpec[] = [
   {id: 'catalog-context-attachment-owner', path: 'data/catalog-context-attachment-owner.v1.sql', access: 'read', parameters: [text], columns: [text]},
   {id: 'catalog-context-note-owners', path: 'data/catalog-context-note-owners.v1.sql', access: 'read', parameters: [text], columns: [text]},
   {id: 'catalog-context-block-page', path: 'data/catalog-context-block-page.v1.sql', access: 'read', parameters: [text], columns: [text]},
+  {
+    id: 'catalog-context-reading-source',
+    path: 'data/catalog-context-reading-source.v1.sql',
+    access: 'read',
+    parameters: [text],
+    columns: [text, text, nullableText, text, text, text, text, integer, nullableText, text, text, text, text, nullableText, integer],
+  },
   {id: 'catalog-context-sourced-notes', path: 'data/catalog-context-sourced-notes.v1.sql', access: 'read', parameters: [text], columns: [text]},
   {id: 'catalog-context-owner-notes', path: 'data/catalog-context-owner-notes.v1.sql', access: 'read', parameters: [text], columns: [text]},
   {id: 'catalog-context-batch-owner-notes', path: 'data/catalog-context-batch-owner-notes.v1.sql', access: 'read', parameters: [text], columns: [text, text]},

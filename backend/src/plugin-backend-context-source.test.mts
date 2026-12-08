@@ -236,6 +236,41 @@ test('descriptor question resolves the active PDF attachment digest and item tit
       return [[text(ATTACHMENT)]];
     },
   }), {kind: 'paperGroup', blockId: SECOND, pageId: ATTACHMENT});
+  assert.deepEqual(await noteHandler({
+    ...context,
+    operation: 'read_context_note_owners',
+    payload: {request: {question: 'noteOwners', kind: 'paperGroup', blockId: SECOND, readingSource: true}},
+    async read(statement, args = []) {
+      assert.equal(statement, 'catalog-context-reading-source');
+      assert.deepEqual(args, [text(SECOND)]);
+      return [[
+        text(ATTACHMENT), text('highlight'), {kind: 'null', value: null}, text(ITEM), text('Left Paper'),
+        text(ATTACHMENT), text('a'.repeat(64)), {kind: 'integer', value: 2n}, text('p.3'), text('[]'),
+        text('quote'), text('pre'), text('suf'), {kind: 'null', value: null}, {kind: 'integer', value: 1n},
+      ]];
+    },
+  }), {
+    kind: 'paperGroup',
+    blockId: SECOND,
+    pageId: ATTACHMENT,
+    readingSource: {
+      pageId: ATTACHMENT,
+      noteType: 'highlight',
+      anchorId: null,
+      paperId: ITEM,
+      paperTitle: 'Left Paper',
+      attachmentId: ATTACHMENT,
+      contentSha256: 'a'.repeat(64),
+      pageIndex: '2',
+      pageLabel: 'p.3',
+      rects: '[]',
+      quoteExact: 'quote',
+      quotePrefix: 'pre',
+      quoteSuffix: 'suf',
+      selector: null,
+      locatorVersion: '1',
+    },
+  });
   await refused(handler({...context, payload: {request: {question: 'descriptor', kind: 'paperGroup', resourceId: ITEM, memberId: null}}}), 'invalid_input');
   await refused(handler({...context, payload: {request: {question: 'descriptor', kind: 'paper', resourceId: ITEM, memberId: 7}}}), 'invalid_input');
   assert.deepEqual(await handler({
