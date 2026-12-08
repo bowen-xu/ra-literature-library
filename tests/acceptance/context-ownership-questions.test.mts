@@ -7,7 +7,9 @@ import {DoclingError} from '../../../../ra-workbench/services/core/src/docling/e
 import {prepare as prepareDoclingInput} from '../../../../ra-workbench/services/core/src/docling/parse/input.mts';
 import {DoclingPreparation} from '../../../../ra-workbench/services/core/src/docling/preparation.mts';
 import {saveParseResponse} from '../../../../ra-workbench/services/core/src/docling/repository.mts';
+import {ConversationId} from '../../../../ra-workbench/packages/agent-core/src/conversation/index.mts';
 import type {AgentModelResolver} from '../../../../ra-workbench/services/core/src/ai/agent-configuration.mts';
+import {AgentSessionService} from '../../../../ra-workbench/services/core/src/agent/service.mts';
 import {agentRecommendContext, agentSearchContextCatalog, prepareContext} from '../../../../ra-workbench/services/core/src/agent/context-session/index.mts';
 import {prepare as prepareProven} from '../../../../ra-workbench/services/core/src/agent/context-session/prepare-status.mts';
 import {addCreatedIn, observeStoredConfiguration, readConfigurationEnvironment, readIn as readConfigurationIn, saveConfiguration, saveConfigurationProven} from '../../../../ra-workbench/services/core/src/agent/context-session/configuration.mts';
@@ -17,7 +19,17 @@ import {resolve as resolveTextAddress} from '../../../../ra-workbench/services/c
 import {observeAddressRoots} from '../../../../ra-workbench/services/core/src/agent/context-session/note-target-questions.mts';
 import {agentListHostResources} from '../../../../ra-workbench/services/core/src/agent/resource-catalog.mts';
 import {agentListExecutionHosts, agentSetHostShellAuthorization, freezeGrantSql, grantForStore} from '../../../../ra-workbench/services/core/src/agent/host-execution.mts';
+import * as noteQueue from '../../../../ra-workbench/services/core/src/agent/note-queue.mts';
+import * as noteQueuePreview from '../../../../ra-workbench/services/core/src/agent/note-queue-preview.mts';
+import * as noteQueueRecovery from '../../../../ra-workbench/services/core/src/agent/note-queue-recovery.mts';
+import * as noteSteering from '../../../../ra-workbench/services/core/src/agent/note-steering.mts';
+import * as noteApplication from '../../../../ra-workbench/services/core/src/agent/note-application.mts';
+import * as noteRejection from '../../../../ra-workbench/services/core/src/agent/note-rejection.mts';
+import * as noteUndo from '../../../../ra-workbench/services/core/src/agent/note-undo.mts';
 import * as noteSubmission from '../../../../ra-workbench/services/core/src/agent/note-submission.mts';
+import {agentCancelUnregisteredSteeringHandoff, agentReadSteeringHandoffs} from '../../../../ra-workbench/services/core/src/agent/context-session/steering.mts';
+import {SteeringHandoffIntent} from '../../../../ra-workbench/services/core/src/data-interface/sql-immediate/steering-handoff.mts';
+import {FinishSteeringHandoff} from '../../../../ra-workbench/services/core/src/data-interface/sql-immediate/steering-handoff-finish.mts';
 import {SqliteConversationCatalog} from '../../../../ra-workbench/services/core/src/agent/repository/catalog.mts';
 import {agentPreviewReadingNoteContext} from '../../../../ra-workbench/services/core/src/notes/reading-agent-context.mts';
 import {createLiteratureNote, listNoteBacklinks, listNoteLinks, upsertNoteLink} from '../../../../ra-workbench/services/core/src/notes/commands.mts';
@@ -534,14 +546,6 @@ test('general context-session recommendation, configuration, preparation, and to
     await convCatalog.authorizeRollback(createdOrdConv, randomUUID(), {kind: 'note', resourceId: standaloneNote});
     await convCatalog.authorizeRollback(createdReadConv, randomUUID(), {kind: 'readingNote', resourceId: readingBlock});
 
-    db.get = origGet;
-    db.all = origAll;
-    assert.equal(dispatchedOps.includes('check_context_member_owner'), true);
-    assert.equal(dispatchedOps.includes('read_context_note_owners'), true);
-    assert.equal(dispatchedOps.includes('read_context_owner_notes'), true);
-    assert.equal(dispatchedOps.includes('inventory_context_group'), true);
-    assert.equal(dispatchedOps.includes('read_context_source'), true);
-    assert.equal(dispatchedOps.includes('read_context_paper_metadata'), true);
     // 14. Docling parse input capture and DoclingPreparation in pure PluginDataService mode (zero Core attachments/bibliographic_items SQL).
     assert.equal(store.paperReadingSource(), null);
     assert.equal(store.nativeNoteTrace(), null);
@@ -597,6 +601,166 @@ test('general context-session recommendation, configuration, preparation, and to
     assert.equal(forcedRun.contentSha256, contentSha);
     assert.equal(syntheticParses, 1);
 
+    // 15. Note input queues, queue preview/recovery, note steering, steering handoffs, note rewrite statuses, and NoteBackend reading-host authorization without Core `reading_note_sources` SQL.
+    const ordScope: noteQueue.Scope = {kind: 'note', resourceId: standaloneNote};
+    const readScope: noteQueue.Scope = {kind: 'readingNote', resourceId: readingBlock};
+    const badOrdScope: noteQueue.Scope = {kind: 'note', resourceId: readingNote};
+    assert.equal((await noteQueue.read(store, {conversationId: hostNoteConv, scope: ordScope})).queue.revision, 0n);
+    assert.equal((await noteQueue.read(store, {conversationId: hostReadingConv, scope: readScope})).queue.revision, 0n);
+    await assert.rejects(noteQueue.read(store, {conversationId: badOrdinaryNoteConv, scope: badOrdScope}));
+
+    const ordQueueInputId = randomUUID(), readQueueInputId = randomUUID();
+    const editedOrdQueue = await noteQueue.edit(
+      store,
+      new noteQueue.EditRequest(hostNoteConv, ordScope, randomUUID(), 0n, null, {type: 'add', inputId: ordQueueInputId, text: 'Queued ordinary note item', userInput: []}),
+    );
+    assert.equal(editedOrdQueue.queue.revision, 1n);
+    const editedReadQueue = await noteQueue.edit(
+      store,
+      new noteQueue.EditRequest(hostReadingConv, readScope, randomUUID(), 0n, null, {type: 'add', inputId: readQueueInputId, text: 'Queued reading note item', userInput: []}),
+    );
+    assert.equal(editedReadQueue.queue.revision, 1n);
+    await assert.rejects(
+      noteQueue.edit(
+        store,
+        new noteQueue.EditRequest(badOrdinaryNoteConv, badOrdScope, randomUUID(), 0n, null, {type: 'add', inputId: randomUUID(), text: 'Invalid queued item', userInput: []}),
+      ),
+    );
+
+    assert.equal(await noteQueuePreview.readPending(store, {conversationId: hostNoteConv, scope: ordScope}), null);
+    assert.equal(await noteQueuePreview.readPending(store, {conversationId: hostReadingConv, scope: readScope}), null);
+    await assert.rejects(noteQueuePreview.readPending(store, {conversationId: badOrdinaryNoteConv, scope: badOrdScope}));
+
+    const unstartedOrd = await noteSubmission.recovery.list(store, {conversationId: hostNoteConv, pageId: standaloneNote, after: null, limit: 10});
+    assert.equal(unstartedOrd.items.some(item => item.requestId === ordinaryReqId), true);
+    const unstartedReadQueue = await noteQueueRecovery.list(store, {conversationId: hostReadingConv, scope: readScope, after: null, limit: 10});
+    assert.deepEqual(unstartedReadQueue.items, []);
+    await assert.rejects(noteSubmission.recovery.list(store, {conversationId: badOrdinaryNoteConv, pageId: readingNote, after: null, limit: 10}));
+
+    const readingHostBackend = new NoteBackend(store, preparedReadingSub);
+    const readingHostSnap = await readingHostBackend.read(`notes/root/${readingNote}.md`, true, false);
+    assert.equal(readingHostSnap.text.includes('Helios'), true);
+    const ordHostBackend = new NoteBackend(store, preparedOrdinary);
+    const ordHostSnap = await ordHostBackend.read(`notes/root/${standaloneNote}.md`, true, false);
+    assert.equal(ordHostSnap.name, 'Standalone note');
+
+    assert.equal(await noteApplication.status(store, {conversationId: hostNoteConv, pageId: standaloneNote, turnId: preparedOrdinary.turn_id, itemId: randomUUID()}), null);
+    assert.equal(await noteRejection.status(store, {conversationId: hostNoteConv, pageId: standaloneNote, turnId: preparedOrdinary.turn_id, itemId: randomUUID()}), null);
+    assert.equal(await noteUndo.status(store, {conversationId: hostNoteConv, pageId: standaloneNote, turnId: preparedOrdinary.turn_id, itemId: randomUUID()}), null);
+    await assert.rejects(noteApplication.status(store, {conversationId: badOrdinaryNoteConv, pageId: readingNote, turnId: randomUUID(), itemId: randomUUID()}));
+
+    const sessionService = await AgentSessionService.fromAppStore(store);
+    const ordConvId = ConversationId.fromUuid(hostNoteConv), readConvId = ConversationId.fromUuid(hostReadingConv);
+    await sessionService.open(ordConvId);
+    await sessionService.open(readConvId);
+    await sessionService.commitPayload(ordConvId, preparedOrdinary.request_id, {
+      type: 'turnStarted',
+      taskKind: 'regular',
+      turnId: preparedOrdinary.turn_id,
+      contextSnapshotId: preparedOrdinary.context_snapshot_id,
+      model: structuredClone(preparedOrdinary.input.model),
+    });
+    await sessionService.commitPayload(readConvId, preparedReadingSub.request_id, {
+      type: 'turnStarted',
+      taskKind: 'regular',
+      turnId: preparedReadingSub.turn_id,
+      contextSnapshotId: preparedReadingSub.context_snapshot_id,
+      model: structuredClone(preparedReadingSub.input.model),
+    });
+    const ordSteerInputId = randomUUID(), readSteerInputId = randomUUID();
+    const steeredOrd = await noteSteering.steer(store, {
+      conversationId: hostNoteConv,
+      scope: ordScope,
+      turnId: preparedOrdinary.turn_id,
+      inputId: ordSteerInputId,
+      text: 'Steer ordinary note turn',
+      userInput: [],
+    });
+    assert.equal(steeredOrd.inputId, ordSteerInputId);
+    const steeredRead = await noteSteering.steer(store, {
+      conversationId: hostReadingConv,
+      scope: readScope,
+      turnId: preparedReadingSub.turn_id,
+      inputId: readSteerInputId,
+      text: 'Steer reading note turn',
+      userInput: [],
+    });
+    assert.equal(steeredRead.inputId, readSteerInputId);
+    await assert.rejects(noteSteering.steer(store, {
+      conversationId: badOrdinaryNoteConv,
+      scope: badOrdScope,
+      turnId: randomUUID(),
+      inputId: randomUUID(),
+      text: 'Must reject',
+      userInput: [],
+    }));
+    await sessionService.commitPayload(ordConvId, randomUUID(), {type: 'turnFinished', turnId: preparedOrdinary.turn_id, outcome: 'canceled'});
+    await sessionService.commitPayload(readConvId, randomUUID(), {type: 'turnFinished', turnId: preparedReadingSub.turn_id, outcome: 'canceled'});
+    const recoveredOrdSteer = await noteSteering.recover(store, {conversationId: hostNoteConv, scope: ordScope, turnId: preparedOrdinary.turn_id});
+    assert.equal(recoveredOrdSteer.inputs.length, 1);
+    assert.equal(recoveredOrdSteer.inputs[0]?.inputId, ordSteerInputId);
+    const recoveredReadSteer = await noteSteering.recover(store, {conversationId: hostReadingConv, scope: readScope, turnId: preparedReadingSub.turn_id});
+    assert.equal(recoveredReadSteer.inputs.length, 1);
+    assert.equal(recoveredReadSteer.inputs[0]?.inputId, readSteerInputId);
+    await assert.rejects(noteSteering.recover(store, {conversationId: badOrdinaryNoteConv, scope: badOrdScope, turnId: randomUUID()}));
+
+    const currentEpoch = (await agentReadSteeringHandoffs(store, {conversationId: hostReadingConv, expectedEpoch: null})).epoch;
+    const cancelReadHandoff = await agentCancelUnregisteredSteeringHandoff(
+      store,
+      new FinishSteeringHandoff(
+        new SteeringHandoffIntent(
+          randomUUID(),
+          hostReadingConv,
+          preparedReadingSub.turn_id,
+          randomUUID(),
+          readQueueInputId,
+          1n,
+          currentEpoch,
+          {kind: 'readingNote', resourceId: readingBlock},
+          0,
+          false,
+          false,
+          {kind: 'readingNote', resourceId: readingBlock},
+          'Queued reading note item',
+          [],
+        ),
+        currentEpoch,
+      ),
+    );
+    assert.equal(cancelReadHandoff.family, 'agent.steering.handoff.cancel');
+    await assert.rejects(
+      agentCancelUnregisteredSteeringHandoff(
+        store,
+        new FinishSteeringHandoff(
+          new SteeringHandoffIntent(
+            randomUUID(),
+            badOrdinaryNoteConv,
+            randomUUID(),
+            randomUUID(),
+            randomUUID(),
+            0n,
+            currentEpoch,
+            {kind: 'note', resourceId: readingNote},
+            0,
+            false,
+            false,
+            {kind: 'note', resourceId: readingNote},
+            'Invalid handoff',
+            [],
+          ),
+          currentEpoch,
+        ),
+      ),
+    );
+
+    db.get = origGet;
+    db.all = origAll;
+    assert.equal(dispatchedOps.includes('check_context_member_owner'), true);
+    assert.equal(dispatchedOps.includes('read_context_note_owners'), true);
+    assert.equal(dispatchedOps.includes('read_context_owner_notes'), true);
+    assert.equal(dispatchedOps.includes('inventory_context_group'), true);
+    assert.equal(dispatchedOps.includes('read_context_source'), true);
+    assert.equal(dispatchedOps.includes('read_context_paper_metadata'), true);
     assert.equal(dispatchedOps.includes('describe_context_paper'), true);
     assert.equal(coreSql.some(sql => sql.includes('reading_note_sources')), false, `unexpected Core reading_note_sources SQL: ${JSON.stringify(coreSql.filter(s => s.includes('reading_note_sources')))}`);
     assert.equal(coreSql.some(sql => sql.includes('bibliographic_items')), false, `unexpected Core bibliographic_items SQL: ${JSON.stringify(coreSql.filter(s => s.includes('bibliographic_items')))}`);
