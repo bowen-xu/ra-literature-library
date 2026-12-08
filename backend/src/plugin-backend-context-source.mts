@@ -54,6 +54,14 @@ export function createLiteratureContextSourceHandlers(): Readonly<Record<string,
     async read_context_note_owners({payload, read}) {
       const request = requireObject(requireObject(payload, '笔记归属问询无效。').request, '笔记归属问询无效。');
       if (request.question !== 'noteOwners' || request.kind !== 'paperGroup') throw new BackendFailure('invalid_input', '笔记归属种类无效。');
+      if (request.noteIds !== undefined) {
+        if (!Array.isArray(request.noteIds) || request.noteIds.length > 256 || !request.noteIds.every(id => typeof id === 'string')) {
+          throw new BackendFailure('invalid_input', '笔记标识列表无效。');
+        }
+        if (request.noteIds.length === 0) return {kind: request.kind, sourcedNoteIds: []};
+        const rows = await read('catalog-context-sourced-notes', [{kind: 'text', value: JSON.stringify(request.noteIds)}]);
+        return {kind: request.kind, sourcedNoteIds: rows.map(row => rowText(row, 0))};
+      }
       const noteId = requireString(request, 'noteId', '笔记标识无效。');
       const rows = await read('catalog-context-note-owners', [{kind: 'text', value: noteId}]);
       return {kind: request.kind, noteId, ownerIds: rows.map(row => rowText(row, 0))};
@@ -61,6 +69,23 @@ export function createLiteratureContextSourceHandlers(): Readonly<Record<string,
     async read_context_owner_notes({payload, read}) {
       const request = requireObject(requireObject(payload, '条目笔记问询无效。').request, '条目笔记问询无效。');
       if (request.question !== 'ownerNotes' || request.kind !== 'paperGroup') throw new BackendFailure('invalid_input', '条目笔记种类无效。');
+      if (request.resourceIds !== undefined) {
+        if (!Array.isArray(request.resourceIds) || request.resourceIds.length > 256 || !request.resourceIds.every(id => typeof id === 'string')) {
+          throw new BackendFailure('invalid_input', '条目标识列表无效。');
+        }
+        const ids = request.resourceIds as readonly string[];
+        const grouped = new Map<string, string[]>();
+        for (const id of ids) grouped.set(id, []);
+        if (ids.length > 0) {
+          const rows = await read('catalog-context-batch-owner-notes', [{kind: 'text', value: JSON.stringify(ids)}]);
+          for (const row of rows) {
+            const ownerId = rowText(row, 0), pageId = rowText(row, 1);
+            const bucket = grouped.get(ownerId);
+            if (bucket !== undefined) bucket.push(pageId);
+          }
+        }
+        return {kind: request.kind, items: ids.map(resourceId => ({resourceId, noteIds: grouped.get(resourceId) ?? []}))};
+      }
       const resourceId = requireString(request, 'resourceId', '条目标识无效。');
       const rows = await read('catalog-context-owner-notes', [{kind: 'text', value: resourceId}]);
       return {kind: request.kind, resourceId, noteIds: rows.map(row => rowText(row, 0))};
@@ -96,9 +121,34 @@ export function createLiteratureContextSourceHandlers(): Readonly<Record<string,
     },
     async search_context_papers({payload, read}) {
       const request = requireObject(requireObject(payload, '上下文来源搜索请求无效。').request, '上下文来源无效。');
-      if (request.question !== 'search' || request.kind !== 'paper') throw new BackendFailure('unavailable', '这个包不回答这类搜索问询。');
+      if (request.question !== 'search' || (request.kind !== 'paper' && request.kind !== 'paperGroup')) {
+        throw new BackendFailure('unavailable', '这个包不回答这类搜索问询。');
+      }
       const query = requireString(request, 'query', '搜索词无效');
       if (Buffer.byteLength(query) > 512) throw new BackendFailure('invalid_input', '搜索词超过长度上限。');
+      if (request.kind === 'paperGroup') {
+        const items = await read('context-catalog-papers', [{kind: 'text', value: query}]);
+        const candidates: JsonValue[] = [];
+        for (const item of items) {
+          const id = rowText(item, 0), title = rowText(item, 1);
+          const pdfs = await read('catalog-context-pdf-inventory', [{kind: 'text', value: id}]);
+          const parts: JsonValue[] = [
+            {resource: {kind: 'paperMetadata', resourceId: id}, label: '元数据', selected: true, access: 'readWrite'},
+            ...pdfs.map(pdf => ({
+              resource: {kind: 'paper', resourceId: id, attachmentId: rowText(pdf, 0), pageIndex: null},
+              label: rowText(pdf, 1),
+              selected: true,
+              access: 'readOnly',
+            })),
+            {resource: {kind: 'paperNotes', resourceId: id, excludedNoteIds: []}, label: '阅读笔记', selected: true, access: 'readWrite'},
+          ];
+          candidates.push({
+            label: title,
+            resource: {kind: 'paperGroup', resourceId: id, parts, newMemberAccess: 'readWrite', groupAccess: 'readWrite'},
+          });
+        }
+        return {candidates};
+      }
       const rows = await read('catalog-context-search', [{kind: 'text', value: query}]);
       return {candidates: rows.map(row => ({
         resource: {kind: 'paper', resourceId: rowText(row, 0), attachmentId: rowText(row, 1), pageIndex: null},

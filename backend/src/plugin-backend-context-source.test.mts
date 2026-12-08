@@ -37,7 +37,7 @@ async function refused(read: Promise<unknown>, code: string): Promise<void> {
 test('the search is declared as the paper kind\'s question: one read operation over one statement, the search the Workbench ran over the same tables', () => {
   assert.deepEqual(LITERATURE_AGENT.contextSources, [
     {kind: 'paper', search: 'search_context_papers', label: 'label_context_resource', descriptor: 'describe_context_paper'},
-    {kind: 'paperGroup', label: 'label_context_resource', inventory: 'inventory_context_group', memberOwner: 'check_context_member_owner', noteOwners: 'read_context_note_owners', ownerNotes: 'read_context_owner_notes'},
+    {kind: 'paperGroup', search: 'search_context_papers', label: 'label_context_resource', inventory: 'inventory_context_group', memberOwner: 'check_context_member_owner', noteOwners: 'read_context_note_owners', ownerNotes: 'read_context_owner_notes'},
   ]);
   assert.deepEqual(LITERATURE_BACKEND_OPERATIONS.filter(operation => operation.name === 'search_context_papers'),
     [{name: 'search_context_papers', capability: LITERATURE_CATALOG_READ_CAPABILITY, access: 'read'}]);
@@ -112,6 +112,75 @@ test('memberOwner and noteOwners questions read the package statements and prese
     `catalog-context-attachment-owner ${JSON.stringify([text(ATTACHMENT)])}`,
     `catalog-context-note-owners ${JSON.stringify([text(ATTACHMENT)])}`,
     `catalog-context-owner-notes ${JSON.stringify([text(ITEM)])}`,
+  ]);
+
+  const batchNotesCtx: OperationContext = {
+    ...baseContext,
+    operation: 'read_context_note_owners',
+    payload: {request: {question: 'noteOwners', kind: 'paperGroup', noteIds: [ATTACHMENT, SECOND]}},
+    async read(statement, args = []) {
+      assert.equal(statement, 'catalog-context-sourced-notes');
+      assert.deepEqual(args, [text(JSON.stringify([ATTACHMENT, SECOND]))]);
+      return [[text(ATTACHMENT)]];
+    },
+  };
+  assert.deepEqual(await handlers.read_context_note_owners!(batchNotesCtx), {
+    kind: 'paperGroup',
+    sourcedNoteIds: [ATTACHMENT],
+  });
+
+  const batchOwnersCtx: OperationContext = {
+    ...baseContext,
+    operation: 'read_context_owner_notes',
+    payload: {request: {question: 'ownerNotes', kind: 'paperGroup', resourceIds: [ITEM, SECOND]}},
+    async read(statement, args = []) {
+      assert.equal(statement, 'catalog-context-batch-owner-notes');
+      assert.deepEqual(args, [text(JSON.stringify([ITEM, SECOND]))]);
+      return [[text(ITEM), text(ATTACHMENT)]];
+    },
+  };
+  assert.deepEqual(await handlers.read_context_owner_notes!(batchOwnersCtx), {
+    kind: 'paperGroup',
+    items: [{resourceId: ITEM, noteIds: [ATTACHMENT]}, {resourceId: SECOND, noteIds: []}],
+  });
+});
+
+test('paperGroup catalog search answers with metadata, PDF attachments, and reading-notes group parts', async () => {
+  const asked: string[] = [];
+  const context: OperationContext = {
+    operation: 'search_context_papers',
+    access: 'read',
+    payload: {request: {question: 'search', kind: 'paperGroup', query: 'Needle'}},
+    async read(statement, args = []) {
+      asked.push(`${statement} ${JSON.stringify(args)}`);
+      if (statement === 'context-catalog-papers') return [[text(ITEM), text('Needle Paper')]];
+      if (statement === 'catalog-context-pdf-inventory') return [[text(ATTACHMENT), text('first.pdf')]];
+      return [];
+    },
+    async write() {throw new Error('read must not write');},
+    async notifyDelete() {throw new Error('read must not delete');},
+    async callParticipant() {throw new Error('read needs no participant');},
+  };
+  const handler = createLiteratureContextSourceHandlers().search_context_papers!;
+  assert.deepEqual(await handler(context), {
+    candidates: [{
+      label: 'Needle Paper',
+      resource: {
+        kind: 'paperGroup',
+        resourceId: ITEM,
+        newMemberAccess: 'readWrite',
+        groupAccess: 'readWrite',
+        parts: [
+          {resource: {kind: 'paperMetadata', resourceId: ITEM}, label: '元数据', selected: true, access: 'readWrite'},
+          {resource: {kind: 'paper', resourceId: ITEM, attachmentId: ATTACHMENT, pageIndex: null}, label: 'first.pdf', selected: true, access: 'readOnly'},
+          {resource: {kind: 'paperNotes', resourceId: ITEM, excludedNoteIds: []}, label: '阅读笔记', selected: true, access: 'readWrite'},
+        ],
+      },
+    }],
+  });
+  assert.deepEqual(asked, [
+    'context-catalog-papers [{"kind":"text","value":"Needle"}]',
+    `catalog-context-pdf-inventory ${JSON.stringify([text(ITEM)])}`,
   ]);
 });
 

@@ -23,7 +23,10 @@ export const LITERATURE_CATALOG_STATEMENTS: readonly StatementSpec[] = [
   {id: 'catalog-context-pdf-inventory', path: 'data/catalog-context-pdf-inventory.v1.sql', access: 'read', parameters: [text], columns: [text, text]},
   {id: 'catalog-context-attachment-owner', path: 'data/catalog-context-attachment-owner.v1.sql', access: 'read', parameters: [text], columns: [text]},
   {id: 'catalog-context-note-owners', path: 'data/catalog-context-note-owners.v1.sql', access: 'read', parameters: [text], columns: [text]},
+  {id: 'catalog-context-sourced-notes', path: 'data/catalog-context-sourced-notes.v1.sql', access: 'read', parameters: [text], columns: [text]},
   {id: 'catalog-context-owner-notes', path: 'data/catalog-context-owner-notes.v1.sql', access: 'read', parameters: [text], columns: [text]},
+  {id: 'catalog-context-batch-owner-notes', path: 'data/catalog-context-batch-owner-notes.v1.sql', access: 'read', parameters: [text], columns: [text, text]},
+  {id: 'context-catalog-papers', path: 'data/context-catalog-papers.v1.sql', access: 'read', parameters: [text], columns: [text, text]},
   // The Agent context resource search's candidates (`plugin-backend-context-source.mts`): the PDF
   // attachments of the items that are not in the trash whose title or attachment name contains a query.
   {id: 'catalog-context-search', path: 'data/catalog-context-search.v1.sql', access: 'read', parameters: [text], columns: [text, text, text, text]},
