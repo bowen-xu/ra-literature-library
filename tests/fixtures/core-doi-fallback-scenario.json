@@ -1,0 +1,508 @@
+{
+  "schemaVersion": 1,
+  "expectedMigration": 1,
+  "steps": [
+    {
+      "name": "save nel",
+      "capability": "literature.catalog-save",
+      "operation": "save_runtime_literature_item",
+      "requestId": "doi-fallback-nel",
+      "payload": {
+        "draft": {
+          "id": "10000000-0000-4000-8000-000000000001",
+          "itemType": "journalArticle",
+          "title": "DOI fallback nel",
+          "abstractText": "",
+          "issuedYear": null,
+          "containerTitle": "",
+          "conferenceName": "",
+          "proceedingsTitle": "",
+          "place": "",
+          "volume": "",
+          "issue": "",
+          "pages": "",
+          "doi": "\u0085INVALID DOI\u0085",
+          "url": "",
+          "language": "",
+          "bibtexKey": "",
+          "rawBibtex": null,
+          "creators": [],
+          "tags": [],
+          "sourceKind": "user"
+        }
+      },
+      "expect": {
+        "id": "10000000-0000-4000-8000-000000000001",
+        "doi": "INVALID DOI"
+      },
+      "capture": "nel"
+    },
+    {
+      "name": "save feff",
+      "capability": "literature.catalog-save",
+      "operation": "save_runtime_literature_item",
+      "requestId": "doi-fallback-feff",
+      "payload": {
+        "draft": {
+          "id": "10000000-0000-4000-8000-000000000002",
+          "itemType": "journalArticle",
+          "title": "DOI fallback feff",
+          "abstractText": "",
+          "issuedYear": null,
+          "containerTitle": "",
+          "conferenceName": "",
+          "proceedingsTitle": "",
+          "place": "",
+          "volume": "",
+          "issue": "",
+          "pages": "",
+          "doi": "\ufeffINVALID DOI\ufeff",
+          "url": "",
+          "language": "",
+          "bibtexKey": "",
+          "rawBibtex": null,
+          "creators": [],
+          "tags": [],
+          "sourceKind": "user"
+        }
+      },
+      "expect": {
+        "id": "10000000-0000-4000-8000-000000000002",
+        "doi": "\ufeffINVALID DOI\ufeff"
+      },
+      "capture": "feff"
+    },
+    {
+      "name": "save nel-feff",
+      "capability": "literature.catalog-save",
+      "operation": "save_runtime_literature_item",
+      "requestId": "doi-fallback-nel-feff",
+      "payload": {
+        "draft": {
+          "id": "10000000-0000-4000-8000-000000000003",
+          "itemType": "journalArticle",
+          "title": "DOI fallback nel-feff",
+          "abstractText": "",
+          "issuedYear": null,
+          "containerTitle": "",
+          "conferenceName": "",
+          "proceedingsTitle": "",
+          "place": "",
+          "volume": "",
+          "issue": "",
+          "pages": "",
+          "doi": "\u0085\ufeffINVALID DOI\ufeff\u0085",
+          "url": "",
+          "language": "",
+          "bibtexKey": "",
+          "rawBibtex": null,
+          "creators": [],
+          "tags": [],
+          "sourceKind": "user"
+        }
+      },
+      "expect": {
+        "id": "10000000-0000-4000-8000-000000000003",
+        "doi": "\ufeffINVALID DOI\ufeff"
+      },
+      "capture": "nel-feff"
+    },
+    {
+      "name": "save feff-nel",
+      "capability": "literature.catalog-save",
+      "operation": "save_runtime_literature_item",
+      "requestId": "doi-fallback-feff-nel",
+      "payload": {
+        "draft": {
+          "id": "10000000-0000-4000-8000-000000000004",
+          "itemType": "journalArticle",
+          "title": "DOI fallback feff-nel",
+          "abstractText": "",
+          "issuedYear": null,
+          "containerTitle": "",
+          "conferenceName": "",
+          "proceedingsTitle": "",
+          "place": "",
+          "volume": "",
+          "issue": "",
+          "pages": "",
+          "doi": "\ufeff\u0085INVALID DOI\u0085\ufeff",
+          "url": "",
+          "language": "",
+          "bibtexKey": "",
+          "rawBibtex": null,
+          "creators": [],
+          "tags": [],
+          "sourceKind": "user"
+        }
+      },
+      "expect": {
+        "id": "10000000-0000-4000-8000-000000000004",
+        "doi": "\ufeff\u0085INVALID DOI\u0085\ufeff"
+      },
+      "capture": "feff-nel"
+    },
+    {
+      "name": "save valid",
+      "capability": "literature.catalog-save",
+      "operation": "save_runtime_literature_item",
+      "requestId": "doi-fallback-valid",
+      "payload": {
+        "draft": {
+          "id": "10000000-0000-4000-8000-000000000005",
+          "itemType": "journalArticle",
+          "title": "DOI fallback valid",
+          "abstractText": "",
+          "issuedYear": null,
+          "containerTitle": "",
+          "conferenceName": "",
+          "proceedingsTitle": "",
+          "place": "",
+          "volume": "",
+          "issue": "",
+          "pages": "",
+          "doi": " DOI: 10.1000/abc ",
+          "url": "",
+          "language": "",
+          "bibtexKey": "",
+          "rawBibtex": null,
+          "creators": [],
+          "tags": [],
+          "sourceKind": "user"
+        }
+      },
+      "expect": {
+        "id": "10000000-0000-4000-8000-000000000005",
+        "doi": "10.1000/abc"
+      },
+      "capture": "valid"
+    },
+    {
+      "name": "create metadata source",
+      "capability": "literature.catalog-save",
+      "operation": "save_runtime_literature_item",
+      "requestId": "doi-fallback-metadata-create",
+      "payload": {
+        "draft": {
+          "id": "10000000-0000-4000-8000-000000000006",
+          "itemType": "journalArticle",
+          "title": "DOI metadata fallback",
+          "abstractText": "",
+          "issuedYear": null,
+          "containerTitle": "",
+          "conferenceName": "",
+          "proceedingsTitle": "",
+          "place": "",
+          "volume": "",
+          "issue": "",
+          "pages": "",
+          "doi": "10.1000/initial",
+          "url": "",
+          "language": "",
+          "bibtexKey": "",
+          "rawBibtex": null,
+          "creators": [],
+          "tags": [],
+          "sourceKind": "user"
+        }
+      },
+      "expect": {
+        "id": "10000000-0000-4000-8000-000000000006"
+      }
+    },
+    {
+      "name": "metadata DOI fallback",
+      "capability": "literature.metadata",
+      "operation": "apply_runtime_literature_metadata",
+      "requestId": "doi-fallback-metadata-update",
+      "payload": {
+        "request": {
+          "kind": "update",
+          "itemId": "10000000-0000-4000-8000-000000000006",
+          "patch": {
+            "fieldName": "doi",
+            "value": "\u0085\ufeffMETA DOI\ufeff\u0085"
+          }
+        }
+      },
+      "expect": {
+        "kind": "item",
+        "item": {
+          "id": "10000000-0000-4000-8000-000000000006",
+          "doi": "\ufeffMETA DOI\ufeff"
+        }
+      }
+    },
+    {
+      "name": "BibTeX DOI fallback",
+      "capability": "literature.import-jobs",
+      "operation": "apply_runtime_literature_import_jobs",
+      "requestId": "doi-fallback-bibtex",
+      "payload": {
+        "request": {
+          "kind": "bibtex",
+          "drafts": [
+            {
+              "id": "10000000-0000-4000-8000-000000000007",
+              "itemType": "journalArticle",
+              "title": "DOI BibTeX fallback",
+              "abstractText": "",
+              "issuedYear": null,
+              "containerTitle": "",
+              "conferenceName": "",
+              "proceedingsTitle": "",
+              "place": "",
+              "volume": "",
+              "issue": "",
+              "pages": "",
+              "doi": "\u0085\ufeffBIB DOI\ufeff\u0085",
+              "url": "",
+              "language": "",
+              "bibtexKey": "",
+              "rawBibtex": null,
+              "creators": [],
+              "tags": [],
+              "sourceKind": "user"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "kind": "job"
+      }
+    },
+    {
+      "name": "cold reopen",
+      "reopen": true
+    },
+    {
+      "name": "cold read nel",
+      "capability": "literature.catalog-read",
+      "operation": "get_runtime_literature_item",
+      "payload": {
+        "id": "10000000-0000-4000-8000-000000000001"
+      },
+      "expect": {
+        "id": "10000000-0000-4000-8000-000000000001",
+        "doi": "INVALID DOI"
+      },
+      "equalTo": "nel"
+    },
+    {
+      "name": "cold read nel display_value",
+      "fixtureExpect": {
+        "table": "identifiers",
+        "keyColumn": "item_id",
+        "key": "10000000-0000-4000-8000-000000000001",
+        "column": "display_value",
+        "value": "INVALID DOI"
+      }
+    },
+    {
+      "name": "cold read nel normalized_value",
+      "fixtureExpect": {
+        "table": "identifiers",
+        "keyColumn": "item_id",
+        "key": "10000000-0000-4000-8000-000000000001",
+        "column": "normalized_value",
+        "value": "invalid doi"
+      }
+    },
+    {
+      "name": "cold read feff",
+      "capability": "literature.catalog-read",
+      "operation": "get_runtime_literature_item",
+      "payload": {
+        "id": "10000000-0000-4000-8000-000000000002"
+      },
+      "expect": {
+        "id": "10000000-0000-4000-8000-000000000002",
+        "doi": "\ufeffINVALID DOI\ufeff"
+      },
+      "equalTo": "feff"
+    },
+    {
+      "name": "cold read feff display_value",
+      "fixtureExpect": {
+        "table": "identifiers",
+        "keyColumn": "item_id",
+        "key": "10000000-0000-4000-8000-000000000002",
+        "column": "display_value",
+        "value": "\ufeffINVALID DOI\ufeff"
+      }
+    },
+    {
+      "name": "cold read feff normalized_value",
+      "fixtureExpect": {
+        "table": "identifiers",
+        "keyColumn": "item_id",
+        "key": "10000000-0000-4000-8000-000000000002",
+        "column": "normalized_value",
+        "value": "\ufeffinvalid doi\ufeff"
+      }
+    },
+    {
+      "name": "cold read nel-feff",
+      "capability": "literature.catalog-read",
+      "operation": "get_runtime_literature_item",
+      "payload": {
+        "id": "10000000-0000-4000-8000-000000000003"
+      },
+      "expect": {
+        "id": "10000000-0000-4000-8000-000000000003",
+        "doi": "\ufeffINVALID DOI\ufeff"
+      },
+      "equalTo": "nel-feff"
+    },
+    {
+      "name": "cold read nel-feff display_value",
+      "fixtureExpect": {
+        "table": "identifiers",
+        "keyColumn": "item_id",
+        "key": "10000000-0000-4000-8000-000000000003",
+        "column": "display_value",
+        "value": "\ufeffINVALID DOI\ufeff"
+      }
+    },
+    {
+      "name": "cold read nel-feff normalized_value",
+      "fixtureExpect": {
+        "table": "identifiers",
+        "keyColumn": "item_id",
+        "key": "10000000-0000-4000-8000-000000000003",
+        "column": "normalized_value",
+        "value": "\ufeffinvalid doi\ufeff"
+      }
+    },
+    {
+      "name": "cold read feff-nel",
+      "capability": "literature.catalog-read",
+      "operation": "get_runtime_literature_item",
+      "payload": {
+        "id": "10000000-0000-4000-8000-000000000004"
+      },
+      "expect": {
+        "id": "10000000-0000-4000-8000-000000000004",
+        "doi": "\ufeff\u0085INVALID DOI\u0085\ufeff"
+      },
+      "equalTo": "feff-nel"
+    },
+    {
+      "name": "cold read feff-nel display_value",
+      "fixtureExpect": {
+        "table": "identifiers",
+        "keyColumn": "item_id",
+        "key": "10000000-0000-4000-8000-000000000004",
+        "column": "display_value",
+        "value": "\ufeff\u0085INVALID DOI\u0085\ufeff"
+      }
+    },
+    {
+      "name": "cold read feff-nel normalized_value",
+      "fixtureExpect": {
+        "table": "identifiers",
+        "keyColumn": "item_id",
+        "key": "10000000-0000-4000-8000-000000000004",
+        "column": "normalized_value",
+        "value": "\ufeff\u0085invalid doi\u0085\ufeff"
+      }
+    },
+    {
+      "name": "cold read valid",
+      "capability": "literature.catalog-read",
+      "operation": "get_runtime_literature_item",
+      "payload": {
+        "id": "10000000-0000-4000-8000-000000000005"
+      },
+      "expect": {
+        "id": "10000000-0000-4000-8000-000000000005",
+        "doi": "10.1000/abc"
+      },
+      "equalTo": "valid"
+    },
+    {
+      "name": "cold read valid display_value",
+      "fixtureExpect": {
+        "table": "identifiers",
+        "keyColumn": "item_id",
+        "key": "10000000-0000-4000-8000-000000000005",
+        "column": "display_value",
+        "value": "10.1000/abc"
+      }
+    },
+    {
+      "name": "cold read valid normalized_value",
+      "fixtureExpect": {
+        "table": "identifiers",
+        "keyColumn": "item_id",
+        "key": "10000000-0000-4000-8000-000000000005",
+        "column": "normalized_value",
+        "value": "10.1000/abc"
+      }
+    },
+    {
+      "name": "cold read metadata",
+      "capability": "literature.catalog-read",
+      "operation": "get_runtime_literature_item",
+      "payload": {
+        "id": "10000000-0000-4000-8000-000000000006"
+      },
+      "expect": {
+        "id": "10000000-0000-4000-8000-000000000006",
+        "doi": "\ufeffMETA DOI\ufeff"
+      }
+    },
+    {
+      "name": "cold metadata display_value",
+      "fixtureExpect": {
+        "table": "identifiers",
+        "keyColumn": "item_id",
+        "key": "10000000-0000-4000-8000-000000000006",
+        "column": "display_value",
+        "value": "\ufeffMETA DOI\ufeff"
+      }
+    },
+    {
+      "name": "cold metadata normalized_value",
+      "fixtureExpect": {
+        "table": "identifiers",
+        "keyColumn": "item_id",
+        "key": "10000000-0000-4000-8000-000000000006",
+        "column": "normalized_value",
+        "value": "\ufeffmeta doi\ufeff"
+      }
+    },
+    {
+      "name": "cold read bibtex",
+      "capability": "literature.catalog-read",
+      "operation": "get_runtime_literature_item",
+      "payload": {
+        "id": "10000000-0000-4000-8000-000000000007"
+      },
+      "expect": {
+        "id": "10000000-0000-4000-8000-000000000007",
+        "doi": "\ufeffBIB DOI\ufeff"
+      }
+    },
+    {
+      "name": "cold bibtex display_value",
+      "fixtureExpect": {
+        "table": "identifiers",
+        "keyColumn": "item_id",
+        "key": "10000000-0000-4000-8000-000000000007",
+        "column": "display_value",
+        "value": "\ufeffBIB DOI\ufeff"
+      }
+    },
+    {
+      "name": "cold bibtex normalized_value",
+      "fixtureExpect": {
+        "table": "identifiers",
+        "keyColumn": "item_id",
+        "key": "10000000-0000-4000-8000-000000000007",
+        "column": "normalized_value",
+        "value": "\ufeffbib doi\ufeff"
+      }
+    }
+  ]
+}

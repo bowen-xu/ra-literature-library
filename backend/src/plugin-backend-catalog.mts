@@ -117,8 +117,8 @@ export function cleanDoiValue(raw: string): string | null {
 }
 
 export function prepareDoiField(raw: string): PreparedDoi {
-  const display = cleanDoiValue(raw) ?? raw.trim();
-  return {display, normalized: (cleanDoiValue(display) ?? display.trim()).toLowerCase()};
+  const display = cleanDoiValue(raw) ?? rustTrim(raw);
+  return {display, normalized: (cleanDoiValue(display) ?? rustTrim(display)).toLowerCase()};
 }
 
 // --- Catalog Read ---

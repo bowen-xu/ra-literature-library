@@ -30,3 +30,17 @@ test('DOI whitespace and URL detection follow the original UTF-8 rules', () => {
   ];
   for (const [input, expected] of cases) assert.equal(cleanDoiValue(input), expected, JSON.stringify(input));
 });
+
+test('unrecognized DOI fallback follows the original Rust whitespace rule', () => {
+  const cases: readonly (readonly [string, string])[] = [
+    ['\u0085INVALID DOI\u0085', 'INVALID DOI'],
+    ['\uFEFFINVALID DOI\uFEFF', '\uFEFFINVALID DOI\uFEFF'],
+    ['\u0085\uFEFFINVALID DOI\uFEFF\u0085', '\uFEFFINVALID DOI\uFEFF'],
+    ['\uFEFF\u0085INVALID DOI\u0085\uFEFF', '\uFEFF\u0085INVALID DOI\u0085\uFEFF'],
+    ['\u00a0INVALID DOI\u00a0', 'INVALID DOI'],
+    [' \t  ', ''],
+  ];
+  for (const [input, display] of cases) {
+    assert.deepEqual(prepareDoiField(input), {display, normalized: display.toLowerCase()}, JSON.stringify(input));
+  }
+});
