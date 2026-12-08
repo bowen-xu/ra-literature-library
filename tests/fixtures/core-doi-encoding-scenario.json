@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "expectedMigration": 1,
+  "http": {
+    "expectedRequests": 1,
+    "routes": [
+      {
+        "path": "/10.1000/x%zz",
+        "status": 200,
+        "contentType": "application/json",
+        "body": "{\"type\":\"journal-article\",\"title\":\"Synthetic DOI\"}"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "name": "admit mixed valid and malformed URL escapes",
+      "capability": "literature.doi-preview",
+      "background": {"kind": "start", "name": "doi_preview"},
+      "requestId": "mixed-escapes",
+      "payload": {"doi": "https://doi.org/10.1000%2Fx%ZZ", "resolverBaseUrl": "$HTTP"},
+      "capture": "ticket"
+    },
+    {
+      "name": "return the normalized DOI",
+      "capability": "literature.doi-preview",
+      "background": {"kind": "wait", "name": "doi_preview", "ticket": "ticket"},
+      "expect": {"sourceReference": "10.1000/x%zz", "draft": {"title": "Synthetic DOI"}},
+      "capture": "preview"
+    },
+    {
+      "name": "keep the original input in the import result",
+      "capability": "literature.import-jobs",
+      "operation": "apply_runtime_literature_import_jobs",
+      "requestId": "mixed-escapes-list",
+      "payload": {"request": {"kind": "list"}},
+      "expect": {"kind": "jobs", "jobs": [{"results": [{"inputLabel": "10.1000/x%zz", "rawInput": "https://doi.org/10.1000%2Fx%ZZ"}]}]}
+    },
+    {
+      "name": "reject invalid UTF-8 without another HTTP request",
+      "capability": "literature.doi-preview",
+      "background": {"kind": "start", "name": "doi_preview"},
+      "requestId": "invalid-utf8",
+      "payload": {"doi": "https://doi.org/10.1000%2Fx%FF%ZZ", "resolverBaseUrl": "$HTTP"},
+      "errorCode": "invalid_input"
+    },
+    {"name": "cold reopen", "reopen": true},
+    {
+      "name": "replay the committed preview after reopening",
+      "capability": "literature.doi-preview",
+      "background": {"kind": "wait", "name": "doi_preview", "ticket": "ticket"},
+      "equalTo": "preview"
+    }
+  ]
+}

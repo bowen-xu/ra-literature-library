@@ -48,6 +48,15 @@ function fixture(t: TestContext) {
 const start = (workId = randomUUID(), requestId = 'request', extra: Value = {}) => ({workId, requestId, fingerprint, input: {doi: '10.1000/example'}, ...extra});
 const body = (type = 'journal-article') => ({ok: true, contentType: 'application/json', body: JSON.stringify({type, title: 'Synthetic title'}), finalHttps: true});
 
+test('DOI background admission decodes valid URL escapes beside malformed ones', async t => {
+  const f = fixture(t), raw = 'https://doi.org/10.1000%2Fx%ZZ';
+  const result = await f.invoke('start_doi_preview', start(randomUUID(), 'mixed-escapes', {input:{doi:raw}}));
+  assert.equal(result.kind, 'http');
+  assert.equal(result.request.url, 'https://doi.org/10.1000/x%zz');
+  const rows = f.query('SELECT input_label, raw_input FROM import_results');
+  assert.deepEqual({...rows[0]}, {input_label:'10.1000/x%zz',raw_input:raw});
+});
+
 test('a DOI attempt commits its header before HTTP and replays one successful preview after cold reopen', async t => {
   const f = fixture(t), input = start(), first = await f.invoke('start_doi_preview', input);
   assert.deepEqual(first, {kind: 'http', workId: input.workId, request: {url: 'https://doi.org/10.1000/example', accept: DOI_ACCEPT, maxBytes: DOI_RESPONSE_LIMIT}});

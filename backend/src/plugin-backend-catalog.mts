@@ -74,7 +74,9 @@ export function cleanDoiValue(raw: string): string | null {
   let value = raw.trim();
   const lower = value.toLowerCase();
   if (lower.startsWith('http:') || lower.startsWith('https:')) {
-    try {value = decodeURIComponent(value);} catch { /* keep raw */ }
+    // Decode valid escapes even when another percent sign is malformed.
+    // Invalid UTF-8 still leaves the complete original input untouched.
+    try {value = decodeURIComponent(value.replace(/%(?![0-9a-f]{2})/giu, '%25'));} catch { /* keep raw */ }
   } else {
     const openIdx = Math.min(...['%3C', '%3c'].map(m => {const i = value.indexOf(m); return i < 0 ? Infinity : i;}));
     const closeIdx = Math.min(...['%3E', '%3e'].map(m => {const i = value.indexOf(m); return i < 0 ? Infinity : i;}));
