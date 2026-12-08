@@ -13,6 +13,7 @@ export const READING_INSTRUCTIONS = "You are a research paper reading assistant.
  * Core reading the item and attachment tables. */
 export const LITERATURE_AGENT = {
   contextSources: [{kind: "paper", search: "search_context_papers", label: "label_context_resource", descriptor: "describe_context_paper"},
+    {kind: "paperMetadata", operation: "read_context_paper_metadata"},
     {kind: "paperGroup", search: "search_context_papers", label: "label_context_resource", inventory: "inventory_context_group",
       memberOwner: "check_context_member_owner", noteOwners: "read_context_note_owners", ownerNotes: "read_context_owner_notes"}],
   submissionKinds: [{kind: "paper", instructions: READING_INSTRUCTIONS, check: "check_reading_scope",

@@ -93,7 +93,7 @@ test('general context-session recommendation, configuration, preparation, and to
       newMemberAccess: 'readOnly' as const,
       groupAccess: 'readOnly' as const,
       parts: [
-        {resource: {kind: 'paperMetadata' as const, resourceId: itemLeftId}, label: '元数据', selected: false, access: 'readOnly' as const},
+        {resource: {kind: 'paperMetadata' as const, resourceId: itemLeftId}, label: '元数据', selected: true, access: 'readOnly' as const},
         {resource: {kind: 'paper' as const, resourceId: itemLeftId, attachmentId, pageIndex: null}, label: 'left.pdf', selected: false, access: 'readOnly' as const},
         {resource: {kind: 'paperNotes' as const, resourceId: itemLeftId, excludedNoteIds: [notePageId]}, label: '阅读笔记', selected: true, access: 'readOnly' as const},
       ],
@@ -166,17 +166,24 @@ test('general context-session recommendation, configuration, preparation, and to
     const tools = new ResourceTools(store, record, null);
     const listed = await tools.authorizeAndExecute({callId: 'call-1', name: 'research_list_sources', namespace: null, arguments: {}} as never);
     assert.equal(listed.is_error, false);
-    const listedSources = (JSON.parse(listed.content) as {sources: {sourceId: string; ownerResourceId?: string; attachmentId?: string; pageIndex?: number; name?: string; path?: string}[]}).sources;
+    const listedSources = (JSON.parse(listed.content) as {sources: {sourceId: string; resourceType?: string; ownerResourceId?: string; attachmentId?: string; pageIndex?: number; name?: string; path?: string}[]}).sources;
     const dynamicMainTex = listedSources.find(item => item.ownerResourceId === manuscriptId && item.path === 'main.tex');
     const fixedMainTex = listedSources.find(item => item.ownerResourceId === fixedManuscriptId && item.path === 'main.tex');
+    const leftMetadata = listedSources.find(item => item.ownerResourceId === itemLeftId && item.resourceType === 'paperMetadata');
     const dynamicParsedPdf = listedSources.find(item => item.ownerResourceId === itemLeftId && item.attachmentId === parsedAttachmentId);
     const directRightPdf = listedSources.find(item => item.ownerResourceId === itemRightId && item.pageIndex === 0);
     assert.ok(dynamicMainTex, `expected dynamic main.tex in listed sources: ${listed.content}`);
     assert.ok(fixedMainTex, `expected fixed main.tex in listed sources: ${listed.content}`);
+    assert.ok(leftMetadata, `expected Left Paper paperMetadata in listed sources: ${listed.content}`);
     assert.ok(dynamicParsedPdf, `expected dynamic parsed.pdf in listed sources: ${listed.content}`);
     assert.ok(directRightPdf, `expected direct right.pdf page 0 in listed sources: ${listed.content}`);
     assert.equal(listedSources.some(item => item.attachmentId === attachmentId), false, 'deselected original.pdf override must stay excluded');
     assert.equal(listedSources.some(item => item.path === 'chapter.tex'), false, 'deselected chapter.tex override must stay excluded');
+
+    assert.equal(store.paperMetadataSource(), null);
+    const readMeta = await tools.authorizeAndExecute({callId: 'call-2a', name: 'research_read_source', namespace: null, arguments: {sourceId: leftMetadata.sourceId}} as never);
+    assert.equal(readMeta.is_error, false, readMeta.content);
+    assert.equal((JSON.parse(readMeta.content) as {text: string}).text.includes('"title":"Left Paper"'), true, readMeta.content);
 
     const readTex = await tools.authorizeAndExecute({callId: 'call-2', name: 'research_read_source', namespace: null, arguments: {sourceId: dynamicMainTex.sourceId}} as never);
     assert.equal(readTex.is_error, false, readTex.content);
@@ -197,6 +204,10 @@ test('general context-session recommendation, configuration, preparation, and to
     const searchedMixed = await tools.authorizeAndExecute({callId: 'call-3', name: 'research_search_sources', namespace: null, arguments: {query: 'Helios'}} as never);
     assert.equal(searchedMixed.is_error, false, searchedMixed.content);
     assert.equal((JSON.parse(searchedMixed.content) as {total: number}).total, 4);
+
+    const searchedMeta = await tools.authorizeAndExecute({callId: 'call-3b', name: 'research_search_sources', namespace: null, arguments: {query: 'Left Paper'}} as never);
+    assert.equal(searchedMeta.is_error, false, searchedMeta.content);
+    assert.equal((JSON.parse(searchedMeta.content) as {total: number}).total, 1);
 
     // 5. Catalog search (`agentSearchContextCatalog`) operates on pure `attachPluginData` (`nativeNoteTrace === null`, `nativeWritingContext === null`) without Core domain SQL.
     assert.equal(store.nativeNoteTrace(), null);
@@ -319,9 +330,12 @@ test('general context-session recommendation, configuration, preparation, and to
     assert.equal(dispatchedOps.includes('read_context_owner_notes'), true);
     assert.equal(dispatchedOps.includes('inventory_context_group'), true);
     assert.equal(dispatchedOps.includes('read_context_source'), true);
+    assert.equal(dispatchedOps.includes('read_context_paper_metadata'), true);
     assert.equal(dispatchedOps.includes('describe_context_paper'), true);
     assert.equal(coreSql.some(sql => sql.includes('reading_note_sources')), false, `unexpected Core reading_note_sources SQL: ${JSON.stringify(coreSql.filter(s => s.includes('reading_note_sources')))}`);
     assert.equal(coreSql.some(sql => sql.includes('bibliographic_items')), false, `unexpected Core bibliographic_items SQL: ${JSON.stringify(coreSql.filter(s => s.includes('bibliographic_items')))}`);
+    assert.equal(coreSql.some(sql => sql.includes('item_creators')), false, `unexpected Core item_creators SQL: ${JSON.stringify(coreSql.filter(s => s.includes('item_creators')))}`);
+    assert.equal(coreSql.some(sql => sql.includes('from identifiers')), false, `unexpected Core identifiers SQL: ${JSON.stringify(coreSql.filter(s => s.includes('identifiers')))}`);
     assert.equal(coreSql.some(sql => sql.includes('from attachments')), false, `unexpected Core attachments SQL: ${JSON.stringify(coreSql.filter(s => s.includes('attachments')))}`);
     assert.equal(coreSql.some(sql => sql.includes('from manuscripts')), false, `unexpected Core manuscripts SQL: ${JSON.stringify(coreSql.filter(s => s.includes('manuscripts')))}`);
     assert.equal(coreSql.some(sql => sql.includes('from manuscript_files')), false, `unexpected Core manuscript_files SQL: ${JSON.stringify(coreSql.filter(s => s.includes('manuscript_files')))}`);

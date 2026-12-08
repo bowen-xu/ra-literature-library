@@ -37,6 +37,7 @@ async function refused(read: Promise<unknown>, code: string): Promise<void> {
 test('the search is declared as the paper kind\'s question: one read operation over one statement, the search the Workbench ran over the same tables', () => {
   assert.deepEqual(LITERATURE_AGENT.contextSources, [
     {kind: 'paper', search: 'search_context_papers', label: 'label_context_resource', descriptor: 'describe_context_paper'},
+    {kind: 'paperMetadata', operation: 'read_context_paper_metadata'},
     {kind: 'paperGroup', search: 'search_context_papers', label: 'label_context_resource', inventory: 'inventory_context_group', memberOwner: 'check_context_member_owner', noteOwners: 'read_context_note_owners', ownerNotes: 'read_context_owner_notes'},
   ]);
   assert.deepEqual(LITERATURE_BACKEND_OPERATIONS.filter(operation => operation.name === 'search_context_papers'),
@@ -267,4 +268,38 @@ test('the search refuses another question or kind, a query it cannot read, and o
     assert.deepEqual(asked, []);
   }
   await refused(search(REQUEST, [[text(ITEM)]]).read(), 'storage_error');
+});
+
+test('paperMetadata content read projects sorted JSON from the three fixed statements and refuses missing items', async () => {
+  const asked: string[] = [];
+  const handler = createLiteratureContextSourceHandlers().read_context_paper_metadata!;
+  const context: OperationContext = {
+    operation: 'read_context_paper_metadata',
+    access: 'read',
+    payload: {request: {kind: 'paperMetadata', resourceId: ITEM}},
+    async read(statement, args = []) {
+      asked.push(`${statement} ${JSON.stringify(args)}`);
+      if (statement === 'context-metadata-header') return [[text('{"title":"Helios Paper","year":2026}')]];
+      if (statement === 'context-metadata-creators') return [[text('Ada Lovelace '), text('author')]];
+      if (statement === 'context-metadata-identifiers') return [[text('doi'), text('10.1000/helios')]];
+      return [];
+    },
+    async write() {throw new Error('read must not write');},
+    async notifyDelete() {throw new Error('read must not delete');},
+    async callParticipant() {throw new Error('read needs no participant');},
+  };
+  const result = await handler(context) as {sourceId: string; kind: string; resourceId: string; revision: string; anchor: string; text: string};
+  assert.equal(result.sourceId, `paper:${ITEM}:metadata`);
+  assert.equal(result.kind, 'paper');
+  assert.equal(result.resourceId, ITEM);
+  assert.equal(result.anchor, '{"content":"metadata"}');
+  assert.equal(result.text, '{"creators":[["Ada Lovelace ","author"]],"identifiers":[["doi","10.1000/helios"]],"title":"Helios Paper","year":2026}');
+  assert.ok(result.revision.startsWith('sha256:'));
+  assert.deepEqual(asked, [
+    `context-metadata-header ${JSON.stringify([text(ITEM)])}`,
+    `context-metadata-creators ${JSON.stringify([text(ITEM)])}`,
+    `context-metadata-identifiers ${JSON.stringify([text(ITEM)])}`,
+  ]);
+  await refused(handler({...context, async read() {return [];}}), 'not_found');
+  await refused(handler({...context, payload: {request: {kind: 'paper', resourceId: ITEM}}}), 'unavailable');
 });

@@ -6,12 +6,16 @@
  * among its equals — the candidates the search always listed, at most sixty. Which items and
  * attachments exist and which are searchable is decided here; the content of a paper is still
  * read by Core. */
+import {createHash} from 'node:crypto';
+import type {ContextMetadataInputV1} from '@research-assistant/workbench-backend-sdk/context-metadata';
+import {decodeJsonValue} from '@research-assistant/workbench-backend-sdk/json-wire';
 import {
   BackendFailure,
   type DataValue,
   type JsonValue,
   type OperationHandler,
 } from '@research-assistant/workbench-backend-sdk/plugin-backend';
+import {projectContextMetadata} from './context-metadata.mts';
 
 function isRecord(value: JsonValue | undefined): value is {readonly [key: string]: JsonValue} {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -34,6 +38,37 @@ function rowText(row: readonly DataValue[], index: number): string {
 
 export function createLiteratureContextSourceHandlers(): Readonly<Record<string, OperationHandler>> {
   return {
+    async read_context_paper_metadata({payload, read}) {
+      const request = requireObject(requireObject(payload, '元数据来源读取请求无效。').request, '元数据来源无效。');
+      if (request.kind !== 'paperMetadata') throw new BackendFailure('unavailable', '这个包不提供这类上下文来源。');
+      const resourceId = requireString(request, 'resourceId', '条目标识无效。');
+      const headerRows = await read('context-metadata-header', [{kind: 'text', value: resourceId}]);
+      if (headerRows.length === 0) throw new BackendFailure('not_found', '文献条目不存在或已移入回收站。');
+      if (headerRows.length > 1) throw new BackendFailure('storage_error', '文献元数据记录重复。');
+      let base: ContextMetadataInputV1['base'];
+      try {
+        base = decodeJsonValue(new TextEncoder().encode(rowText(headerRows[0]!, 0)));
+      } catch {
+        throw new BackendFailure('storage_error', '文献元数据基础记录不是有效 JSON。');
+      }
+      const creatorRows = await read('context-metadata-creators', [{kind: 'text', value: resourceId}]);
+      const identifierRows = await read('context-metadata-identifiers', [{kind: 'text', value: resourceId}]);
+      const decision = projectContextMetadata({
+        paperId: resourceId,
+        base,
+        creators: creatorRows.map(row => [rowText(row, 0), rowText(row, 1)] as const),
+        identifiers: identifierRows.map(row => [rowText(row, 0), rowText(row, 1)] as const),
+      });
+      if (decision.status !== 'projected') throw new BackendFailure('storage_error', '文献元数据投影无效。');
+      return {
+        sourceId: `paper:${resourceId}:metadata`,
+        kind: 'paper',
+        resourceId,
+        revision: `sha256:${createHash('sha256').update(decision.bodyJson).digest('hex')}`,
+        anchor: '{"content":"metadata"}',
+        text: decision.bodyJson,
+      };
+    },
     async inventory_context_group({payload, read}) {
       const request = requireObject(requireObject(payload, '清单问询无效。').request, '清单问询无效。');
       if (request.question !== 'inventory' || request.kind !== 'paperGroup') throw new BackendFailure('invalid_input', '清单种类无效。');

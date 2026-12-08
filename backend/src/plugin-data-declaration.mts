@@ -406,6 +406,7 @@ export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
   {name: 'check_context_member_owner', capability: LITERATURE_CATALOG_READ_CAPABILITY, access: 'read'},
   {name: 'read_context_note_owners', capability: LITERATURE_CATALOG_READ_CAPABILITY, access: 'read'},
   {name: 'read_context_owner_notes', capability: LITERATURE_CATALOG_READ_CAPABILITY, access: 'read'},
+  {name: 'read_context_paper_metadata', capability: LITERATURE_CATALOG_READ_CAPABILITY, access: 'read'},
   {name: 'search_context_papers', capability: LITERATURE_CATALOG_READ_CAPABILITY, access: 'read'},
   {name: 'save_runtime_literature_item', capability: LITERATURE_CATALOG_SAVE_CAPABILITY, access: 'write'},
   {name: 'apply_runtime_literature_lifecycle', capability: LITERATURE_LIFECYCLE_CAPABILITY, access: 'write'},
