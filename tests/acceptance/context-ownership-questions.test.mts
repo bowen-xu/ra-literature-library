@@ -3,9 +3,18 @@ import {randomUUID} from 'node:crypto';
 import {rm} from 'node:fs/promises';
 import {test} from 'node:test';
 import type {AgentModelResolver} from '../../../../ra-workbench/services/core/src/ai/agent-configuration.mts';
-import {agentRecommendContext, prepareContext} from '../../../../ra-workbench/services/core/src/agent/context-session/index.mts';
+import {agentRecommendContext, agentSearchContextCatalog, prepareContext} from '../../../../ra-workbench/services/core/src/agent/context-session/index.mts';
 import {prepare as prepareProven} from '../../../../ra-workbench/services/core/src/agent/context-session/prepare-status.mts';
-import {readConfigurationEnvironment, saveConfiguration, saveConfigurationProven} from '../../../../ra-workbench/services/core/src/agent/context-session/configuration.mts';
+import {addCreatedIn, observeStoredConfiguration, readConfigurationEnvironment, readIn as readConfigurationIn, saveConfiguration, saveConfigurationProven} from '../../../../ra-workbench/services/core/src/agent/context-session/configuration.mts';
+import {TEMPLATE_CATALOG_ID} from '../../../../ra-workbench/services/core/src/agent/context-session/structured.mts';
+import {NoteBackend} from '../../../../ra-workbench/services/core/src/agent/text-tools/note.mts';
+import {agentDecideTextPatch} from '../../../../ra-workbench/services/core/src/agent/text-tools/decisions.mts';
+import {agentResolveNoteTextPatch} from '../../../../ra-workbench/services/core/src/agent/text-tools/note-review/index.mts';
+import {LiteratureTraceService} from '../../../../ra-workbench/services/core/src/runtime-plugins/literature-trace/service.mts';
+import {RuntimePluginCatalog} from '../../../../ra-workbench/services/core/src/runtime-plugins/index.mts';
+import {structuredCreateTemplate, structuredResourceImportStartup} from '../../../../ra-workbench/services/core/src/structured-resources/commands.mts';
+import {importNoteAssetFrom, NoteAssetManager} from '../../../../ra-workbench/services/core/src/notes/assets.mts';
+import {mkdir} from 'node:fs/promises';
 import {ContextConfigurationIntent} from '../../../../ra-workbench/services/core/src/data-interface/sql-immediate/context-configuration.mts';
 import {Error as ContextError} from '../../../../ra-workbench/services/core/src/agent/context-session/error.mts';
 import {ResourceTools} from '../../../../ra-workbench/services/core/src/agent/context-session/resource-tools.mts';
@@ -188,6 +197,120 @@ test('general context-session recommendation, configuration, preparation, and to
     const searchedMixed = await tools.authorizeAndExecute({callId: 'call-3', name: 'research_search_sources', namespace: null, arguments: {query: 'Helios'}} as never);
     assert.equal(searchedMixed.is_error, false, searchedMixed.content);
     assert.equal((JSON.parse(searchedMixed.content) as {total: number}).total, 4);
+
+    // 5. Catalog search (`agentSearchContextCatalog`) operates on pure `attachPluginData` (`nativeNoteTrace === null`, `nativeWritingContext === null`) without Core domain SQL.
+    assert.equal(store.nativeNoteTrace(), null);
+    assert.equal(store.nativeWritingContext(), null);
+    const catalogAll = await agentSearchContextCatalog(store, '');
+    const leftGroupHit = catalogAll.find(item => item.resource.kind === 'paperGroup' && item.resource.resourceId === itemLeftId);
+    assert.ok(leftGroupHit && leftGroupHit.resource.kind === 'paperGroup', 'expected Left Paper group in catalog search');
+    assert.equal(leftGroupHit.resource.parts.some(part => part.resource.kind === 'paper' && part.resource.attachmentId === parsedAttachmentId), true);
+    assert.equal(leftGroupHit.resource.parts.some(part => part.resource.kind === 'note' && part.resource.resourceId === readingNote && part.selected === false), true);
+    assert.equal(catalogAll.some(item => item.resource.kind === 'noteGroup' && item.resource.resourceId === standaloneNote), true, 'expected standalone noteGroup in catalog search');
+    assert.equal(catalogAll.some(item => item.resource.kind === 'noteGroup' && item.resource.resourceId === readingNote), false, 'sourced reading note must not appear as independent noteGroup');
+    const msGroupHit = catalogAll.find(item => item.resource.kind === 'manuscript' && item.resource.resourceId === manuscriptId);
+    assert.ok(msGroupHit && msGroupHit.resource.kind === 'manuscript', 'expected Context Manuscript group in catalog search');
+    assert.deepEqual(msGroupHit.resource.parts.map(part => part.label), ['chapter.tex', 'main.tex']);
+    assert.equal(catalogAll.some(item => item.resource.kind === 'templateCatalog' && item.resource.resourceId === TEMPLATE_CATALOG_ID), true);
+
+    // 6. Stored configuration observation (`addCreatedIn`) and startup legacy context migration (`structuredResourceImportStartup`) with manuscript + literature groups and `writingResourceSource() === null`.
+    const createdTemplate = await structuredCreateTemplate(store, 'Draft Reading Template', randomUUID(), convA);
+    const observedConvA = await observeStoredConfiguration(store, convA, true);
+    const addGuard = await store.connection();
+    try {
+      await addCreatedIn(addGuard.raw, convA, {kind: 'structuredObject', resourceId: createdTemplate.id, access: 'readWrite'}, store.writingResourceSource(), observedConvA);
+    } finally {await addGuard.close();}
+
+    const convLegacy = randomUUID();
+    const setupLegacyGuard = await store.connection();
+    try {
+      await setupLegacyGuard.raw.run("insert into agent_conversations(id,title) values(?1,'Legacy Startup Context')", [convLegacy]);
+    } finally {await setupLegacyGuard.close();}
+    const traceService = new LiteratureTraceService(new RuntimePluginCatalog(null));
+    try {
+      const startupRes = await structuredResourceImportStartup(store, traceService, {
+        catalog: null,
+        presentations: [],
+        contexts: [{conversationId: convLegacy, state: cfgState}],
+      });
+      assert.equal(startupRes.importedContextCount, 1n);
+      assert.deepEqual(startupRes.deferredContextIds, []);
+      const checkLegacyGuard = await store.connection();
+      try {
+        assert.equal((await readConfigurationIn(checkLegacyGuard.raw, convLegacy))?.revision, 1n);
+      } finally {await checkLegacyGuard.close();}
+    } finally {
+      await traceService.shutdown();
+    }
+
+    // 7. `text-tools` NoteBackend read via reading-note `block_id`, patch commit with `import://<attachmentId>`, partial review (`keep`), and whole-group `undo` without Core domain SQL.
+    await mkdir(store.contentDirectory(), {recursive: true});
+    const importedAsset = await importNoteAssetFrom(store, new NoteAssetManager(), {
+      bytes: Buffer.from('synthetic pdf bytes for import handle'),
+      displayName: 'imported.txt',
+      mimeType: 'text/plain',
+    });
+    const importAttachmentId = randomUUID(), convNote = randomUUID(), noteSubmissionReqId = randomUUID();
+    const writablePaperGroup = {...paperGroup, newMemberAccess: 'readWrite' as const, groupAccess: 'readWrite' as const, parts: []};
+    const seedAssetGuard = await store.connection();
+    try {
+      await seedAssetGuard.raw.run("insert into attachments(id,item_id,attachment_kind,content_sha256,display_name,source_path,created_at) values(?1,?2,'pdf',?3,'imported.pdf','/tmp/imported.pdf',?4)", [importAttachmentId, itemLeftId, importedAsset.id, at]);
+      await seedAssetGuard.raw.run("insert into agent_conversations(id,title) values(?1,'Note Tools Session')", [convNote]);
+    } finally {await seedAssetGuard.close();}
+    await prepareContext(store, models, {
+      conversationId: convNote,
+      requestId: noteSubmissionReqId,
+      text: 'Edit reading note',
+      userInput: [],
+      resources: [writablePaperGroup, manuscriptGroup],
+      retrieval: null,
+      model: null,
+      queue: null,
+    });
+    const noteRecGuard = await store.connection();
+    let noteRecord;
+    try {
+      await noteRecGuard.raw.run('insert into agent_text_tool_contracts(conversation_id,request_id,version) values(?1,?2,2)', [convNote, noteSubmissionReqId]);
+      noteRecord = await readSubmission(noteRecGuard.raw, convNote, noteSubmissionReqId);
+    } finally {await noteRecGuard.close();}
+    assert.ok(noteRecord);
+    const noteBackend = new NoteBackend(store, noteRecord);
+    const blockSourcePath = `source://notes/${readingBlock}`;
+    const snapBefore = await noteBackend.read(blockSourcePath, false, true);
+    assert.equal(snapBefore.text.includes('Sourced reading note'), true);
+    const appendedLine = `\n<file src="import://${importAttachmentId}" name="imported.txt" mime="text/plain" caption="Imported evidence"/>\n`;
+    const endByte = BigInt(Buffer.byteLength(snapBefore.text));
+    const committedNotes = await noteBackend.commit('patch-import-req', [{
+      path: blockSourcePath,
+      destination: null,
+      before: snapBefore,
+      after: snapBefore.text + appendedLine,
+      edits: [{start: endByte, end: endByte, replacement: appendedLine}],
+    }]);
+    assert.equal(committedNotes[0]?.status, 'applied');
+    const proposalId = committedNotes[0]!.changeId!, proposalGen = committedNotes[0]!.generation!;
+    const keptReview = await agentResolveNoteTextPatch(store, {
+      conversationId: convNote,
+      proposalId,
+      generation: proposalGen,
+      requestId: randomUUID(),
+      pageId: readingNote,
+      action: 'keep',
+      chunkId: null,
+      document: null,
+      historyRequestId: null,
+      direction: null,
+      expectedRevision: null,
+    });
+    assert.equal(keptReview.review?.state, 'accept');
+    const undoneNote = await agentDecideTextPatch(store, {
+      conversationId: convNote,
+      proposalId,
+      generation: keptReview.generation,
+      requestId: randomUUID(),
+      action: 'undo',
+    });
+    assert.equal(undoneNote.action, 'undo');
 
     db.get = origGet;
     db.all = origAll;
