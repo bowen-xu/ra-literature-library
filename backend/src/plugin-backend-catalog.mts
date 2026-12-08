@@ -6,6 +6,7 @@ import {
   type OperationContext,
   type OperationHandler,
 } from '@research-assistant/workbench-backend-sdk/plugin-backend';
+import {rustTrim} from '@research-assistant/workbench-backend-sdk/rust-values';
 import {planCatalogQuery} from './catalog.mts';
 import {
   prepareCatalogSave,
@@ -70,10 +71,15 @@ const safeNum = (v: bigint, g: string): number => {
 const DOI_RE = /10(?:\.[0-9]{4,})?\/[^\p{White_Space}]*[^\p{White_Space}.,]/u;
 const DOI_PREFIXES = ['https://dx.doi.org/', 'http://dx.doi.org/', 'https://doi.org/', 'http://doi.org/', 'dx.doi.org/', 'doi.org/', 'info:doi/', 'info:doi:', 'doi:'] as const;
 
+function urlPrefix(value: string, byteLength: number): string {
+  const bytes = Buffer.from(value);
+  try {return new TextDecoder('utf-8', {fatal: true, ignoreBOM: true}).decode(bytes.subarray(0, byteLength));}
+  catch {return '';}
+}
+
 export function cleanDoiValue(raw: string): string | null {
-  let value = raw.trim();
-  const lower = value.toLowerCase();
-  if (lower.startsWith('http:') || lower.startsWith('https:')) {
+  let value = rustTrim(raw);
+  if (urlPrefix(value, 8).toLowerCase().startsWith('http:') || urlPrefix(value, 9).toLowerCase().startsWith('https:')) {
     // Decode valid escapes even when another percent sign is malformed.
     // Invalid UTF-8 still leaves the complete original input untouched.
     try {value = decodeURIComponent(value.replace(/%(?![0-9a-f]{2})/giu, '%25'));} catch { /* keep raw */ }
@@ -84,10 +90,10 @@ export function cleanDoiValue(raw: string): string | null {
       value = value.replaceAll('%3C', '<').replaceAll('%3c', '<').replaceAll('%3E', '>').replaceAll('%3e', '>');
     }
   }
-  let candidate = value;
+  let candidate = rustTrim(value);
   for (const prefix of DOI_PREFIXES) {
     if (candidate.slice(0, prefix.length).toLowerCase() === prefix) {
-      candidate = candidate.slice(prefix.length).trim();
+      candidate = rustTrim(candidate.slice(prefix.length));
       break;
     }
   }

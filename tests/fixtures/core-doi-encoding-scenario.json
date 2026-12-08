@@ -2,10 +2,16 @@
   "schemaVersion": 1,
   "expectedMigration": 1,
   "http": {
-    "expectedRequests": 1,
+    "expectedRequests": 2,
     "routes": [
       {
         "path": "/10.1000/x%zz",
+        "status": 200,
+        "contentType": "application/json",
+        "body": "{\"type\":\"journal-article\",\"title\":\"Synthetic DOI\"}"
+      },
+      {
+        "path": "/10.1000/abc",
         "status": 200,
         "contentType": "application/json",
         "body": "{\"type\":\"journal-article\",\"title\":\"Synthetic DOI\"}"
@@ -42,6 +48,36 @@
       "background": {"kind": "start", "name": "doi_preview"},
       "requestId": "invalid-utf8",
       "payload": {"doi": "https://doi.org/10.1000%2Fx%FF%ZZ", "resolverBaseUrl": "$HTTP"},
+      "errorCode": "invalid_input"
+    },
+    {
+      "name": "accept original Rust whitespace around a URL",
+      "capability": "literature.doi-preview",
+      "background": {"kind": "start", "name": "doi_preview"},
+      "requestId": "nel-space",
+      "payload": {"doi": "\u0085https://doi.org/10.1000%2Fabc\u0085", "resolverBaseUrl": "$HTTP"},
+      "capture": "nel-ticket"
+    },
+    {
+      "name": "resolve the whitespace-normalized DOI",
+      "capability": "literature.doi-preview",
+      "background": {"kind": "wait", "name": "doi_preview", "ticket": "nel-ticket"},
+      "expect": {"sourceReference": "10.1000/abc"}
+    },
+    {
+      "name": "reject FEFF as in the original DOI parser",
+      "capability": "literature.doi-preview",
+      "background": {"kind": "start", "name": "doi_preview"},
+      "requestId": "feff-prefix",
+      "payload": {"doi": "\uFEFFhttps://doi.org/10.1000%2Fabc", "resolverBaseUrl": "$HTTP"},
+      "errorCode": "invalid_input"
+    },
+    {
+      "name": "reject a URL whose prefix cuts a UTF-8 sequence",
+      "capability": "literature.doi-preview",
+      "background": {"kind": "start", "name": "doi_preview"},
+      "requestId": "utf8-prefix",
+      "payload": {"doi": "https://é.example/10.1000%2Fabc", "resolverBaseUrl": "$HTTP"},
       "errorCode": "invalid_input"
     },
     {"name": "cold reopen", "reopen": true},

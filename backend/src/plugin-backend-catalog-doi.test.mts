@@ -15,3 +15,18 @@ test('URL DOI decoding preserves malformed escapes while decoding valid ones', (
   for (const [input, expected] of cases) assert.equal(cleanDoiValue(input), expected, input);
   assert.deepEqual(prepareDoiField('https://doi.org/10.1000%2Fx%ZZ'), {display:'10.1000/x%ZZ',normalized:'10.1000/x%zz'});
 });
+
+test('DOI whitespace and URL detection follow the original UTF-8 rules', () => {
+  const cases: readonly (readonly [string, string | null])[] = [
+    ['10.1000/abc', '10.1000/abc'],
+    [' DOI: 10.1000/abc ', '10.1000/abc'],
+    ['HTTPS://doi.org/10.1000%2Fabc', '10.1000/abc'],
+    ['\u0085https://doi.org/10.1000%2Fabc\u0085', '10.1000/abc'],
+    ['\uFEFFhttps://doi.org/10.1000%2Fabc', null],
+    ['https://é.example/10.1000%2Fabc', null],
+    ['http://é.example/10.1000%2Fabc', null],
+    ['https://aé.example/10.1000%2Fabc', '10.1000/abc'],
+    ['https://doi.org/10.1000%2Fx%ZZ', '10.1000/x%ZZ'],
+  ];
+  for (const [input, expected] of cases) assert.equal(cleanDoiValue(input), expected, JSON.stringify(input));
+});
