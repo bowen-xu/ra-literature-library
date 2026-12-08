@@ -210,6 +210,31 @@ test('descriptor question resolves the active PDF attachment digest and item tit
     descriptor: null,
   });
   assert.deepEqual(asked, [`catalog-context-pdf-descriptor ${JSON.stringify([text(ITEM), {kind: 'null', value: null}])}`]);
+  assert.deepEqual(await handler({
+    ...context,
+    payload: {request: {question: 'descriptor', kind: 'paper', resourceId: null, memberId: ATTACHMENT}},
+    async read(statement, args = []) {
+      assert.equal(statement, 'catalog-context-attachment-descriptor');
+      assert.deepEqual(args, [text(ATTACHMENT)]);
+      return [[text(ATTACHMENT), text('b'.repeat(64)), text(ITEM)]];
+    },
+  }), {
+    kind: 'paper',
+    resourceId: null,
+    memberId: ATTACHMENT,
+    descriptor: {memberId: ATTACHMENT, contentSha256: 'b'.repeat(64), ownerId: ITEM},
+  });
+  const noteHandler = createLiteratureContextSourceHandlers().read_context_note_owners!;
+  assert.deepEqual(await noteHandler({
+    ...context,
+    operation: 'read_context_note_owners',
+    payload: {request: {question: 'noteOwners', kind: 'paperGroup', blockId: SECOND}},
+    async read(statement, args = []) {
+      assert.equal(statement, 'catalog-context-block-page');
+      assert.deepEqual(args, [text(SECOND)]);
+      return [[text(ATTACHMENT)]];
+    },
+  }), {kind: 'paperGroup', blockId: SECOND, pageId: ATTACHMENT});
   await refused(handler({...context, payload: {request: {question: 'descriptor', kind: 'paperGroup', resourceId: ITEM, memberId: null}}}), 'invalid_input');
   await refused(handler({...context, payload: {request: {question: 'descriptor', kind: 'paper', resourceId: ITEM, memberId: 7}}}), 'invalid_input');
 });

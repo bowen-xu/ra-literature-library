@@ -54,6 +54,12 @@ export function createLiteratureContextSourceHandlers(): Readonly<Record<string,
     async read_context_note_owners({payload, read}) {
       const request = requireObject(requireObject(payload, '笔记归属问询无效。').request, '笔记归属问询无效。');
       if (request.question !== 'noteOwners' || request.kind !== 'paperGroup') throw new BackendFailure('invalid_input', '笔记归属种类无效。');
+      if (request.blockId !== undefined) {
+        const blockId = requireString(request, 'blockId', '块标识无效。');
+        const rows = await read('catalog-context-block-page', [{kind: 'text', value: blockId}]);
+        if (rows.length > 1) throw new BackendFailure('storage_error', '阅读笔记块记录重复。');
+        return {kind: request.kind, blockId, pageId: rows.length === 0 ? null : rowText(rows[0]!, 0)};
+      }
       if (request.noteIds !== undefined) {
         if (!Array.isArray(request.noteIds) || request.noteIds.length > 256 || !request.noteIds.every(id => typeof id === 'string')) {
           throw new BackendFailure('invalid_input', '笔记标识列表无效。');
@@ -93,6 +99,15 @@ export function createLiteratureContextSourceHandlers(): Readonly<Record<string,
     async describe_context_paper({payload, read}) {
       const request = requireObject(requireObject(payload, '描述符问询无效。').request, '描述符问询无效。');
       if (request.question !== 'descriptor' || request.kind !== 'paper') throw new BackendFailure('invalid_input', '描述符种类无效。');
+      if (request.resourceId === null) {
+        const memberId = requireString(request, 'memberId', '附件标识无效。');
+        const rows = await read('catalog-context-attachment-descriptor', [{kind: 'text', value: memberId}]);
+        if (rows.length > 1) throw new BackendFailure('storage_error', '描述符记录重复。');
+        const descriptor = rows.length === 0
+          ? null
+          : {memberId: rowText(rows[0]!, 0), contentSha256: rowText(rows[0]!, 1), ownerId: rowText(rows[0]!, 2)};
+        return {kind: request.kind, resourceId: null, memberId, descriptor};
+      }
       const resourceId = requireString(request, 'resourceId', '条目标识无效。');
       const memberId = request.memberId ?? null;
       if (memberId !== null && typeof memberId !== 'string') throw new BackendFailure('invalid_input', '附件标识无效。');
