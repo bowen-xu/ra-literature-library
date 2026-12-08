@@ -36,7 +36,7 @@ async function refused(read: Promise<unknown>, code: string): Promise<void> {
 
 test('the search is declared as the paper kind\'s question: one read operation over one statement, the search the Workbench ran over the same tables', () => {
   assert.deepEqual(LITERATURE_AGENT.contextSources, [
-    {kind: 'paper', search: 'search_context_papers', label: 'label_context_resource'},
+    {kind: 'paper', search: 'search_context_papers', label: 'label_context_resource', descriptor: 'describe_context_paper'},
     {kind: 'paperGroup', label: 'label_context_resource', inventory: 'inventory_context_group', memberOwner: 'check_context_member_owner', noteOwners: 'read_context_note_owners'},
   ]);
   assert.deepEqual(LITERATURE_BACKEND_OPERATIONS.filter(operation => operation.name === 'search_context_papers'),
@@ -107,6 +107,36 @@ test('memberOwner and noteOwners questions read the package statements and prese
     `catalog-context-attachment-owner ${JSON.stringify([text(ATTACHMENT)])}`,
     `catalog-context-note-owners ${JSON.stringify([text(ATTACHMENT)])}`,
   ]);
+});
+
+test('descriptor question resolves the active PDF attachment digest and item title', async () => {
+  const asked: string[] = [];
+  const handler = createLiteratureContextSourceHandlers().describe_context_paper!;
+  const context: OperationContext = {
+    operation: 'describe_context_paper', access: 'read',
+    payload: {request: {question: 'descriptor', kind: 'paper', resourceId: ITEM, memberId: null}},
+    async read(statement, args = []) {
+      asked.push(`${statement} ${JSON.stringify(args)}`);
+      return [[text(ATTACHMENT), text('a'.repeat(64)), text('Left Paper')]];
+    },
+    async write() {throw new Error('read must not write');}, async notifyDelete() {throw new Error('read must not delete');},
+    async callParticipant() {throw new Error('read needs no participant');},
+  };
+  assert.deepEqual(await handler(context), {
+    kind: 'paper',
+    resourceId: ITEM,
+    memberId: null,
+    descriptor: {memberId: ATTACHMENT, contentSha256: 'a'.repeat(64), title: 'Left Paper'},
+  });
+  assert.deepEqual(await handler({...context, payload: {request: {question: 'descriptor', kind: 'paper', resourceId: ITEM, memberId: ATTACHMENT}}, async read() {return [];}}), {
+    kind: 'paper',
+    resourceId: ITEM,
+    memberId: ATTACHMENT,
+    descriptor: null,
+  });
+  assert.deepEqual(asked, [`catalog-context-pdf-descriptor ${JSON.stringify([text(ITEM), {kind: 'null', value: null}])}`]);
+  await refused(handler({...context, payload: {request: {question: 'descriptor', kind: 'paperGroup', resourceId: ITEM, memberId: null}}}), 'invalid_input');
+  await refused(handler({...context, payload: {request: {question: 'descriptor', kind: 'paper', resourceId: ITEM, memberId: 7}}}), 'invalid_input');
 });
 
 test('the search answers with each PDF attachment as the context names it, in the statement\'s order, with the label the search always gave', async () => {

@@ -10,7 +10,7 @@ import {ContextConfigurationIntent} from '../../../../ra-workbench/services/core
 import {Error as ContextError} from '../../../../ra-workbench/services/core/src/agent/context-session/error.mts';
 import {ResourceTools} from '../../../../ra-workbench/services/core/src/agent/context-session/resource-tools.mts';
 import {read as readSubmission} from '../../../../ra-workbench/services/core/src/agent/repository/submissions.mts';
-import {at, attachmentId, callOp, contentSha, createProfile, itemLeftId, openRuntime, seedFixtureData} from './literature-backend-harness.mts';
+import {at, attachmentId, callOp, contentSha, createProfile, itemLeftId, itemRightId, notePageId, openRuntime, seedFixtureData} from './literature-backend-harness.mts';
 
 const models = {
   prepare: async () => ({
@@ -48,11 +48,18 @@ test('general context-session recommendation, configuration, preparation, and to
       return origRun(request);
     };
 
-    const readingNote = randomUUID(), standaloneNote = randomUUID(), convA = randomUUID(), convB = randomUUID();
+    const readingNote = randomUUID(), readingBlock = randomUUID(), standaloneNote = randomUUID(), convA = randomUUID(), convB = randomUUID();
+    const parsedAttachmentId = randomUUID(), rightAttachmentId = randomUUID();
+    const leftDoclingJson = JSON.stringify({texts: [{self_ref: '#/texts/0', text: 'Helios illuminates the parsed PDF.', prov: [{page_no: 1}]}], tables: [], pictures: []});
+    const rightDoclingJson = JSON.stringify({texts: [{self_ref: '#/texts/0', text: 'Helios illuminates page one.', prov: [{page_no: 1}]}], tables: [], pictures: []});
+    const noteInlineJson = JSON.stringify({kind: 'inline', items: [{type: 'text', text: 'Helios illuminates the reading note.', styles: []}]});
     const guard = await store.connection();
     try {
+      await guard.raw.run("insert into attachments(id,item_id,content_sha256,display_name,source_path,created_at) values(?1,?2,?3,'parsed.pdf','/tmp/parsed.pdf',?4),(?5,?6,?3,'right.pdf','/tmp/right.pdf',?4)", [parsedAttachmentId, itemLeftId, contentSha, at, rightAttachmentId, itemRightId]);
+      await guard.raw.run("insert into docling_parse_runs(id,item_id,attachment_id,content_sha256,service_base_url,docling_status,parse_status,json_content,raw_response,created_at,finished_at) values('parse-left',?1,?2,?3,'fixture','success','success',?4,'{}',?5,?5),('parse-right',?6,?7,?3,'fixture','success','success',?8,'{}',?5,?5)", [itemLeftId, parsedAttachmentId, contentSha, leftDoclingJson, at, itemRightId, rightAttachmentId, rightDoclingJson]);
       await guard.raw.run("insert into note_pages(id,title,created_at,updated_at) values(?1,'Sourced reading note',?2,?2),(?3,'Standalone note',?2,?2)", [readingNote, at, standaloneNote]);
-      await guard.raw.run("insert into reading_note_sources(block_id,page_id,note_type,color,paper_id_snapshot,paper_title_snapshot,attachment_id_snapshot,attachment_name_snapshot,content_sha256,page_index,rects_json,quote_exact,quote_prefix,quote_suffix,locator_version,created_at,updated_at) values(?1,?2,'highlight','#f4cf65',?3,'Left Paper',?4,'left.pdf',?5,0,'[]','','','',1,?6,?6)", [randomUUID(), readingNote, itemLeftId, attachmentId, contentSha, at]);
+      await guard.raw.run("insert into note_blocks(id,scope_kind,page_id,position,block_type,props_json,content_json,plain_text,revision,status,is_favorite,created_at,updated_at) values(?1,'page',?2,0,'paragraph','{}',?3,'Helios illuminates the reading note.',1,'active',0,?4,?4)", [readingBlock, readingNote, noteInlineJson, at]);
+      await guard.raw.run("insert into reading_note_sources(block_id,page_id,note_type,color,paper_id_snapshot,paper_title_snapshot,attachment_id_snapshot,attachment_name_snapshot,content_sha256,page_index,rects_json,quote_exact,quote_prefix,quote_suffix,locator_version,created_at,updated_at) values(?1,?2,'highlight','#f4cf65',?3,'Left Paper',?4,'left.pdf',?5,0,'[]','','','',1,?6,?6)", [readingBlock, readingNote, itemLeftId, attachmentId, contentSha, at]);
       await guard.raw.run("insert into agent_conversations(id,title) values(?1,'Context A'),(?2,'Context B')", [convA, convB]);
     } finally {await guard.close();}
 
@@ -76,8 +83,13 @@ test('general context-session recommendation, configuration, preparation, and to
       resourceId: itemLeftId,
       newMemberAccess: 'readOnly' as const,
       groupAccess: 'readOnly' as const,
-      parts: [{resource: {kind: 'paper' as const, resourceId: itemLeftId, attachmentId, pageIndex: null}, label: 'left.pdf', selected: false, access: 'readOnly' as const}],
+      parts: [
+        {resource: {kind: 'paperMetadata' as const, resourceId: itemLeftId}, label: '元数据', selected: false, access: 'readOnly' as const},
+        {resource: {kind: 'paper' as const, resourceId: itemLeftId, attachmentId, pageIndex: null}, label: 'left.pdf', selected: false, access: 'readOnly' as const},
+        {resource: {kind: 'paperNotes' as const, resourceId: itemLeftId, excludedNoteIds: [notePageId]}, label: '阅读笔记', selected: true, access: 'readOnly' as const},
+      ],
     };
+    const directPaper = {kind: 'paper' as const, resourceId: itemRightId, attachmentId: null, pageIndex: 0};
     const manuscriptGroup = {
       kind: 'manuscript' as const,
       resourceId: manuscriptId,
@@ -105,6 +117,7 @@ test('general context-session recommendation, configuration, preparation, and to
       schemaVersion: 1,
       persistent: [
         {label: 'Left Paper', resource: paperGroup},
+        {label: 'Right Paper p1', resource: {...directPaper, pageIndex: 0n}},
         {label: 'Context Manuscript', resource: manuscriptGroup},
         {label: 'Fixed Manuscript', resource: fixedManuscript},
         {label: 'Sourced reading note', resource: noteRes},
@@ -121,7 +134,7 @@ test('general context-session recommendation, configuration, preparation, and to
       {type: 'text' as const, text: 'Summarize note', textElements: []},
       {type: 'mention' as const, name: 'Sourced reading note', target: {kind: 'file' as const, sourceId: `context:${JSON.stringify(noteRes)}`, resourceId: readingNote, sourceUrl: null, revision: ''}},
     ];
-    const resources = [paperGroup, manuscriptGroup, fixedManuscript, noteRes];
+    const resources = [paperGroup, directPaper, manuscriptGroup, fixedManuscript, noteRes];
     const unmanaged = await prepareContext(store, models, {
       conversationId: convA, requestId: randomUUID(), text: 'Summarize note', userInput, resources, retrieval: null, model: null, queue: null,
     });
@@ -144,11 +157,16 @@ test('general context-session recommendation, configuration, preparation, and to
     const tools = new ResourceTools(store, record, null);
     const listed = await tools.authorizeAndExecute({callId: 'call-1', name: 'research_list_sources', namespace: null, arguments: {}} as never);
     assert.equal(listed.is_error, false);
-    const listedSources = (JSON.parse(listed.content) as {sources: {sourceId: string; ownerResourceId?: string; name?: string; path?: string}[]}).sources;
+    const listedSources = (JSON.parse(listed.content) as {sources: {sourceId: string; ownerResourceId?: string; attachmentId?: string; pageIndex?: number; name?: string; path?: string}[]}).sources;
     const dynamicMainTex = listedSources.find(item => item.ownerResourceId === manuscriptId && item.path === 'main.tex');
     const fixedMainTex = listedSources.find(item => item.ownerResourceId === fixedManuscriptId && item.path === 'main.tex');
+    const dynamicParsedPdf = listedSources.find(item => item.ownerResourceId === itemLeftId && item.attachmentId === parsedAttachmentId);
+    const directRightPdf = listedSources.find(item => item.ownerResourceId === itemRightId && item.pageIndex === 0);
     assert.ok(dynamicMainTex, `expected dynamic main.tex in listed sources: ${listed.content}`);
     assert.ok(fixedMainTex, `expected fixed main.tex in listed sources: ${listed.content}`);
+    assert.ok(dynamicParsedPdf, `expected dynamic parsed.pdf in listed sources: ${listed.content}`);
+    assert.ok(directRightPdf, `expected direct right.pdf page 0 in listed sources: ${listed.content}`);
+    assert.equal(listedSources.some(item => item.attachmentId === attachmentId), false, 'deselected original.pdf override must stay excluded');
     assert.equal(listedSources.some(item => item.path === 'chapter.tex'), false, 'deselected chapter.tex override must stay excluded');
 
     const readTex = await tools.authorizeAndExecute({callId: 'call-2', name: 'research_read_source', namespace: null, arguments: {sourceId: dynamicMainTex.sourceId}} as never);
@@ -159,16 +177,25 @@ test('general context-session recommendation, configuration, preparation, and to
     assert.equal(readFixedTex.is_error, false, readFixedTex.content);
     assert.equal((JSON.parse(readFixedTex.content) as {text: string}).text.includes('Fixed section text.'), true);
 
-    const searchedTex = await tools.authorizeAndExecute({callId: 'call-3', name: 'research_search_sources', namespace: null, arguments: {query: 'Helios', sourceId: dynamicMainTex.sourceId}} as never);
-    assert.equal(searchedTex.is_error, false, searchedTex.content);
-    assert.equal((JSON.parse(searchedTex.content) as {total: number}).total, 1);
+    const readDynamicPdf = await tools.authorizeAndExecute({callId: 'call-2c', name: 'research_read_source', namespace: null, arguments: {sourceId: dynamicParsedPdf.sourceId}} as never);
+    assert.equal(readDynamicPdf.is_error, false, readDynamicPdf.content);
+    assert.equal((JSON.parse(readDynamicPdf.content) as {text: string}).text.includes('Helios illuminates the parsed PDF.'), true);
+
+    const readDirectPdf = await tools.authorizeAndExecute({callId: 'call-2d', name: 'research_read_source', namespace: null, arguments: {sourceId: directRightPdf.sourceId}} as never);
+    assert.equal(readDirectPdf.is_error, false, readDirectPdf.content);
+    assert.equal((JSON.parse(readDirectPdf.content) as {text: string}).text.includes('Helios illuminates page one.'), true);
+
+    const searchedMixed = await tools.authorizeAndExecute({callId: 'call-3', name: 'research_search_sources', namespace: null, arguments: {query: 'Helios'}} as never);
+    assert.equal(searchedMixed.is_error, false, searchedMixed.content);
+    assert.equal((JSON.parse(searchedMixed.content) as {total: number}).total, 4);
 
     db.get = origGet;
     db.all = origAll;
     assert.equal(dispatchedOps.includes('check_context_member_owner'), true);
     assert.equal(dispatchedOps.includes('inventory_context_group'), true);
     assert.equal(dispatchedOps.includes('read_context_source'), true);
-    assert.equal(coreSql.some(sql => sql.includes('select title as label from bibliographic_items')), false, `unexpected Core bibliographic_items SQL: ${JSON.stringify(coreSql.filter(s => s.includes('bibliographic_items')))}`);
+    assert.equal(dispatchedOps.includes('describe_context_paper'), true);
+    assert.equal(coreSql.some(sql => sql.includes('bibliographic_items')), false, `unexpected Core bibliographic_items SQL: ${JSON.stringify(coreSql.filter(s => s.includes('bibliographic_items')))}`);
     assert.equal(coreSql.some(sql => sql.includes('from attachments')), false, `unexpected Core attachments SQL: ${JSON.stringify(coreSql.filter(s => s.includes('attachments')))}`);
     assert.equal(coreSql.some(sql => sql.includes('from manuscripts')), false, `unexpected Core manuscripts SQL: ${JSON.stringify(coreSql.filter(s => s.includes('manuscripts')))}`);
     assert.equal(coreSql.some(sql => sql.includes('from manuscript_files')), false, `unexpected Core manuscript_files SQL: ${JSON.stringify(coreSql.filter(s => s.includes('manuscript_files')))}`);

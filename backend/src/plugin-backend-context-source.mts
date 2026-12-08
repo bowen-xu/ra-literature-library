@@ -58,6 +58,22 @@ export function createLiteratureContextSourceHandlers(): Readonly<Record<string,
       const rows = await read('catalog-context-note-owners', [{kind: 'text', value: noteId}]);
       return {kind: request.kind, noteId, ownerIds: rows.map(row => rowText(row, 0))};
     },
+    async describe_context_paper({payload, read}) {
+      const request = requireObject(requireObject(payload, '描述符问询无效。').request, '描述符问询无效。');
+      if (request.question !== 'descriptor' || request.kind !== 'paper') throw new BackendFailure('invalid_input', '描述符种类无效。');
+      const resourceId = requireString(request, 'resourceId', '条目标识无效。');
+      const memberId = request.memberId ?? null;
+      if (memberId !== null && typeof memberId !== 'string') throw new BackendFailure('invalid_input', '附件标识无效。');
+      const rows = await read('catalog-context-pdf-descriptor', [
+        {kind: 'text', value: resourceId},
+        memberId === null ? {kind: 'null', value: null} : {kind: 'text', value: memberId},
+      ]);
+      if (rows.length > 1) throw new BackendFailure('storage_error', '描述符记录重复。');
+      const descriptor = rows.length === 0
+        ? null
+        : {memberId: rowText(rows[0]!, 0), contentSha256: rowText(rows[0]!, 1), title: rowText(rows[0]!, 2)};
+      return {kind: request.kind, resourceId, memberId, descriptor};
+    },
     async label_context_resource({payload, read}) {
       const request = requireObject(requireObject(payload, '标签问询无效。').request, '标签问询无效。');
       const resource = requireObject(request.resource, '资源无效。');

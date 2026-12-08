@@ -401,6 +401,7 @@ export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
   {name: 'get_runtime_literature_item', capability: LITERATURE_CATALOG_READ_CAPABILITY, access: 'read'},
   // Read answering the Agent context resource search over the library; Core asks it instead of the item and attachment tables.
   {name: 'label_context_resource', capability: LITERATURE_CATALOG_READ_CAPABILITY, access: 'read'},
+  {name: 'describe_context_paper', capability: LITERATURE_CATALOG_READ_CAPABILITY, access: 'read'},
   {name: 'inventory_context_group', capability: LITERATURE_CATALOG_READ_CAPABILITY, access: 'read'},
   {name: 'check_context_member_owner', capability: LITERATURE_CATALOG_READ_CAPABILITY, access: 'read'},
   {name: 'read_context_note_owners', capability: LITERATURE_CATALOG_READ_CAPABILITY, access: 'read'},
