@@ -238,6 +238,24 @@ test('descriptor question resolves the active PDF attachment digest and item tit
   }), {kind: 'paperGroup', blockId: SECOND, pageId: ATTACHMENT});
   await refused(handler({...context, payload: {request: {question: 'descriptor', kind: 'paperGroup', resourceId: ITEM, memberId: null}}}), 'invalid_input');
   await refused(handler({...context, payload: {request: {question: 'descriptor', kind: 'paper', resourceId: ITEM, memberId: 7}}}), 'invalid_input');
+  assert.deepEqual(await handler({
+    ...context,
+    payload: {request: {question: 'descriptor', kind: 'paper', claimId: SECOND}},
+    async read(statement, args = []) {
+      assert.equal(statement, 'evidence-write-revision');
+      assert.deepEqual(args, [text(SECOND)]);
+      return [[{kind: 'integer', value: 1n}]];
+    },
+  }), {kind: 'paper', claimId: SECOND, exists: true});
+  assert.deepEqual(await handler({
+    ...context,
+    payload: {request: {question: 'descriptor', kind: 'paper', resourceId: ITEM, hostResources: true}},
+    async read(statement, args = []) {
+      assert.equal(statement, 'reading-evidence-validation-latest');
+      assert.deepEqual(args, [text(ITEM)]);
+      return [];
+    },
+  }), {kind: 'paper', resourceId: ITEM, contexts: []});
 });
 
 test('the search answers with each PDF attachment as the context names it, in the statement\'s order, with the label the search always gave', async () => {

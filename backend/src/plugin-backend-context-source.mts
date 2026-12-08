@@ -16,6 +16,7 @@ import {
   type OperationHandler,
 } from '@research-assistant/workbench-backend-sdk/plugin-backend';
 import {projectContextMetadata} from './context-metadata.mts';
+import {contextFromPreview, previewIn} from './reading-submission.mts';
 
 function isRecord(value: JsonValue | undefined): value is {readonly [key: string]: JsonValue} {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -134,6 +135,23 @@ export function createLiteratureContextSourceHandlers(): Readonly<Record<string,
     async describe_context_paper({payload, read}) {
       const request = requireObject(requireObject(payload, '描述符问询无效。').request, '描述符问询无效。');
       if (request.question !== 'descriptor' || request.kind !== 'paper') throw new BackendFailure('invalid_input', '描述符种类无效。');
+      if (request.claimId !== undefined) {
+        const claimId = requireString(request, 'claimId', '命题标识无效。');
+        const rows = await read('evidence-write-revision', [{kind: 'text', value: claimId}]);
+        return {kind: request.kind, claimId, exists: rows.length > 0};
+      }
+      if (request.hostResources === true) {
+        const resourceId = requireString(request, 'resourceId', '条目标识无效。');
+        const latestRows = await read('reading-evidence-validation-latest', [{kind: 'text', value: resourceId}]);
+        if (latestRows.length === 0) return {kind: request.kind, resourceId, contexts: []};
+        if (latestRows.length > 1) throw new BackendFailure('storage_error', '最新文献快照记录重复。');
+        const snapshotId = rowText(latestRows[0]!, 0);
+        const headerRows = await read('paper-context-snapshot-load-header', [{kind: 'text', value: snapshotId}]);
+        if (headerRows.length !== 1) throw new BackendFailure('storage_error', '文献上下文快照标题缺失。');
+        const contextHash = rowText(headerRows[0]!, 2);
+        const preview = await previewIn(read, {paperId: resourceId, snapshotId, expectedContextHash: contextHash}, 'paper-host-resources', null);
+        return {kind: request.kind, resourceId, contexts: contextFromPreview(preview)};
+      }
       if (request.resourceId === null) {
         const memberId = requireString(request, 'memberId', '附件标识无效。');
         const rows = await read('catalog-context-attachment-descriptor', [{kind: 'text', value: memberId}]);

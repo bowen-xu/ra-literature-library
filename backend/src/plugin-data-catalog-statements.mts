@@ -32,6 +32,7 @@ export const LITERATURE_CATALOG_STATEMENTS: readonly StatementSpec[] = [
   {id: 'context-metadata-header', path: 'data/context-metadata-header.v1.sql', access: 'read', parameters: [text], columns: [text]},
   {id: 'context-metadata-creators', path: 'data/context-metadata-creators.v1.sql', access: 'read', parameters: [text], columns: [text, text]},
   {id: 'context-metadata-identifiers', path: 'data/context-metadata-identifiers.v1.sql', access: 'read', parameters: [text], columns: [text, text]},
+  {id: 'reading-evidence-validation-latest', path: 'data/reading-evidence-validation-latest.v1.sql', access: 'read', parameters: [text], columns: [text]},
   // The Agent context resource search's candidates (`plugin-backend-context-source.mts`): the PDF
   // attachments of the items that are not in the trash whose title or attachment name contains a query.
   {id: 'catalog-context-search', path: 'data/catalog-context-search.v1.sql', access: 'read', parameters: [text], columns: [text, text, text, text]},

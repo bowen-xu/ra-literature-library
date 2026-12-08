@@ -8,6 +8,12 @@ import {prepare as prepareProven} from '../../../../ra-workbench/services/core/s
 import {addCreatedIn, observeStoredConfiguration, readConfigurationEnvironment, readIn as readConfigurationIn, saveConfiguration, saveConfigurationProven} from '../../../../ra-workbench/services/core/src/agent/context-session/configuration.mts';
 import {TEMPLATE_CATALOG_ID} from '../../../../ra-workbench/services/core/src/agent/context-session/structured.mts';
 import {NoteBackend} from '../../../../ra-workbench/services/core/src/agent/text-tools/note.mts';
+import {resolve as resolveTextAddress} from '../../../../ra-workbench/services/core/src/agent/text-tools/addresses.mts';
+import {observeAddressRoots} from '../../../../ra-workbench/services/core/src/agent/context-session/note-target-questions.mts';
+import {agentListHostResources} from '../../../../ra-workbench/services/core/src/agent/resource-catalog.mts';
+import {createLiteratureNote, listNoteBacklinks, listNoteLinks, upsertNoteLink} from '../../../../ra-workbench/services/core/src/notes/commands.mts';
+import {NotesCommandError, NotesError} from '../../../../ra-workbench/services/core/src/notes/error.mts';
+import {digestSnapshot} from '../../backend/src/paper-context-preview.mts';
 import {agentDecideTextPatch} from '../../../../ra-workbench/services/core/src/agent/text-tools/decisions.mts';
 import {agentResolveNoteTextPatch} from '../../../../ra-workbench/services/core/src/agent/text-tools/note-review/index.mts';
 import {LiteratureTraceService} from '../../../../ra-workbench/services/core/src/runtime-plugins/literature-trace/service.mts';
@@ -71,6 +77,43 @@ test('general context-session recommendation, configuration, preparation, and to
       await guard.raw.run("insert into reading_note_sources(block_id,page_id,note_type,color,paper_id_snapshot,paper_title_snapshot,attachment_id_snapshot,attachment_name_snapshot,content_sha256,page_index,rects_json,quote_exact,quote_prefix,quote_suffix,locator_version,created_at,updated_at) values(?1,?2,'highlight','#f4cf65',?3,'Left Paper',?4,'left.pdf',?5,0,'[]','','','',1,?6,?6)", [readingBlock, readingNote, itemLeftId, attachmentId, contentSha, at]);
       await guard.raw.run("insert into agent_conversations(id,title) values(?1,'Context A'),(?2,'Context B')", [convA, convB]);
     } finally {await guard.close();}
+
+    const claimId = randomUUID(), hostMsConv = randomUUID(), hostPaperConv = randomUUID(), hostNoteConv = randomUUID();
+    const snapshotHash = digestSnapshot({
+      contextSchemaVersion: 1n,
+      paperId: itemLeftId,
+      attachments: [{attachmentId: parsedAttachmentId, contentSha256: contentSha, parseRunId: 'parse-left', ordinal: 0n}],
+      items: [{
+        id: 'text-0',
+        attachmentId: parsedAttachmentId,
+        contentSha256: contentSha,
+        parseRunId: 'parse-left',
+        rawRef: '#/texts/0',
+        kind: 'text',
+        label: null,
+        pageIndex: 0,
+        regions: [],
+        charspan: null,
+        sourceTextHash: null,
+        text: 'Helios illuminates the frozen snapshot.',
+        tableJson: null,
+        imageContentSha256: null,
+      }],
+    });
+    const snapshotId = `paper-context-${snapshotHash}`;
+    const seedExtraGuard = await store.connection();
+    try {
+      await seedExtraGuard.raw.run("insert into claims(id,project_id,statement,origin,provenance_kind,epistemic_role,revision,created_at,updated_at) values(?1,?2,'Helios claim','user','human_original','assertion',1,?3,?3)", [claimId, null, at]);
+      await seedExtraGuard.raw.run('insert into paper_context_snapshots(id,paper_id,context_hash,context_schema_version,created_at) values(?1,?2,?3,1,?4)', [snapshotId, itemLeftId, snapshotHash, at]);
+      await seedExtraGuard.raw.run('insert into paper_context_attachments(snapshot_id,attachment_id,content_sha256,parse_run_id,ordinal) values(?1,?2,?3,?4,0)', [snapshotId, parsedAttachmentId, contentSha, 'parse-left']);
+      await seedExtraGuard.raw.run("insert into paper_context_items(snapshot_id,context_item_id,attachment_id,content_sha256,parse_run_id,raw_ref,item_kind,label,page_index,regions_json,charspan_json,source_text_hash,text_content,table_json,image_content_sha256,created_at) values(?1,'text-0',?2,?3,'parse-left','#/texts/0','text',null,0,'[]',null,null,'Helios illuminates the frozen snapshot.',null,null,?4)", [snapshotId, parsedAttachmentId, contentSha, at]);
+      await seedExtraGuard.raw.run("insert into agent_conversations(id,title) values(?1,'Host Manuscript'),(?2,'Host Paper'),(?3,'Host Note')", [hostMsConv, hostPaperConv, hostNoteConv]);
+      await seedExtraGuard.raw.run('insert into agent_conversation_bindings(conversation_id,resource_kind,resource_id) values(?1,?2,?3),(?4,?5,?6),(?7,?8,?9)', [
+        hostMsConv, 'manuscript', manuscriptId,
+        hostPaperConv, 'paper', itemLeftId,
+        hostNoteConv, 'note', standaloneNote,
+      ]);
+    } finally {await seedExtraGuard.close();}
 
     const coreSql: string[] = [];
     const hookGuard = await store.connection(), db = hookGuard.raw;
@@ -323,6 +366,72 @@ test('general context-session recommendation, configuration, preparation, and to
     });
     assert.equal(undoneNote.action, 'undo');
 
+    // 8. `addresses.resolve` + `observeAddressRoots` resolve `writings:` and `library:` roots without Core `manuscripts` or `bibliographic_items` SQL.
+    const missingMsId = randomUUID(), missingPaperId = randomUUID();
+    const addrPaths = [
+      `source://writings/${manuscriptId}/main.tex`,
+      `source://writings/${missingMsId}/main.tex`,
+      `source://library/${itemLeftId}`,
+      `source://library/${missingPaperId}`,
+    ];
+    const observedRoots = await observeAddressRoots(store, addrPaths);
+    const addrGuard = await store.connection();
+    try {
+      const resolvedWriting = await resolveTextAddress(addrGuard.raw, noteRecord, addrPaths[0]!, undefined, undefined, observedRoots);
+      assert.deepEqual(resolvedWriting, {kind: 'File', project: manuscriptId, path: 'main.tex'});
+      await assert.rejects(resolveTextAddress(addrGuard.raw, noteRecord, addrPaths[1]!, undefined, undefined, observedRoots));
+      const resolvedLibrary = await resolveTextAddress(addrGuard.raw, noteRecord, addrPaths[2]!, undefined, undefined, observedRoots);
+      assert.deepEqual(resolvedLibrary, {kind: 'Paper', id: itemLeftId});
+      await assert.rejects(resolveTextAddress(addrGuard.raw, noteRecord, addrPaths[3]!, undefined, undefined, observedRoots));
+    } finally {await addrGuard.close();}
+
+    // 9. `agentListHostResources` lists `note`, `manuscript` (`nativeWritingContext === null`, `writingResourceSource === null`), and `paper` (`paperReadingSource === null`) host resources without Core domain SQL.
+    assert.throws(() => store.requirePaperReadingSource());
+    const listedHostNote = await agentListHostResources(store, {conversationId: hostNoteConv, kind: 'note', resourceId: standaloneNote});
+    assert.equal(listedHostNote.length, 1);
+    const listedHostMs = await agentListHostResources(store, {conversationId: hostMsConv, kind: 'manuscript', resourceId: manuscriptId});
+    assert.deepEqual(listedHostMs.map(item => item.label), ['chapter.tex', 'main.tex']);
+    const listedHostPaper = await agentListHostResources(store, {conversationId: hostPaperConv, kind: 'paper', resourceId: itemLeftId});
+    assert.equal(listedHostPaper.length, 1);
+    assert.equal(listedHostPaper[0]?.input.type, 'mention');
+    if (listedHostPaper[0]?.input.type === 'mention' && listedHostPaper[0].input.target.kind === 'file') {
+      assert.equal(listedHostPaper[0].input.target.sourceUrl, `source://library/${itemLeftId}/${parsedAttachmentId}`);
+      assert.equal(listedHostPaper[0].input.target.revision, snapshotHash);
+    }
+
+    // 10. `createLiteratureNote`, `upsertNoteLink`, `listNoteLinks`, and `listNoteBacklinks` check `manuscript`, `paper`, `reading_note`, and `claim` targets without Core domain SQL.
+    const litNoteSnap = await createLiteratureNote(store, itemLeftId);
+    assert.equal(litNoteSnap.page.literaturePaperId, itemLeftId);
+    await assert.rejects(createLiteratureNote(store, randomUUID()), cause => cause instanceof NotesCommandError && cause.cause instanceof NotesError && cause.cause.kind === 'NotFound');
+    for (const [kind, targetId] of [
+      ['manuscript', manuscriptId],
+      ['paper', itemLeftId],
+      ['reading_note', readingBlock],
+      ['claim', claimId],
+    ] as const) {
+      const link = await upsertNoteLink(store, {
+        sourcePageId: standaloneNote,
+        sourceBlockId: null,
+        target: {kind, id: targetId, labelSnapshot: `Label ${kind}`, quoteSnapshot: null},
+        relation: 'reference',
+      });
+      assert.equal(link.isBroken, false);
+      const backlinks = await listNoteBacklinks(store, kind, targetId);
+      assert.equal(backlinks.some(item => item.sourcePageId === standaloneNote && item.isBroken === false), true);
+      await assert.rejects(
+        upsertNoteLink(store, {
+          sourcePageId: standaloneNote,
+          sourceBlockId: null,
+          target: {kind, id: randomUUID(), labelSnapshot: 'Missing', quoteSnapshot: null},
+          relation: 'reference',
+        }),
+        cause => cause instanceof NotesCommandError && cause.cause instanceof NotesError && cause.cause.kind === 'NotFound',
+      );
+    }
+    const outgoing = await listNoteLinks(store, standaloneNote);
+    assert.equal(outgoing.length, 4);
+    assert.equal(outgoing.every(item => item.isBroken === false), true);
+
     db.get = origGet;
     db.all = origAll;
     assert.equal(dispatchedOps.includes('check_context_member_owner'), true);
@@ -339,6 +448,8 @@ test('general context-session recommendation, configuration, preparation, and to
     assert.equal(coreSql.some(sql => sql.includes('from attachments')), false, `unexpected Core attachments SQL: ${JSON.stringify(coreSql.filter(s => s.includes('attachments')))}`);
     assert.equal(coreSql.some(sql => sql.includes('from manuscripts')), false, `unexpected Core manuscripts SQL: ${JSON.stringify(coreSql.filter(s => s.includes('manuscripts')))}`);
     assert.equal(coreSql.some(sql => sql.includes('from manuscript_files')), false, `unexpected Core manuscript_files SQL: ${JSON.stringify(coreSql.filter(s => s.includes('manuscript_files')))}`);
+    assert.equal(coreSql.some(sql => sql.includes('from claims')), false, `unexpected Core claims SQL: ${JSON.stringify(coreSql.filter(s => s.includes('claims')))}`);
+    assert.equal(coreSql.some(sql => sql.includes('paper_context_snapshots')), false, `unexpected Core paper_context_snapshots SQL: ${JSON.stringify(coreSql.filter(s => s.includes('paper_context_snapshots')))}`);
   } finally {
     await runtime.close();
     await rm(profile.root, {recursive: true, force: true});
