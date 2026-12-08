@@ -291,6 +291,19 @@ test('descriptor question resolves the active PDF attachment digest and item tit
       return [];
     },
   }), {kind: 'paper', resourceId: ITEM, contexts: []});
+  assert.deepEqual(await handler({
+    ...context,
+    payload: {request: {question: 'descriptor', kind: 'paper', attachmentRecord: true, memberId: ATTACHMENT}},
+    async read(statement, args = []) {
+      assert.equal(statement, 'catalog-context-attachment-record');
+      assert.deepEqual(args, [text(ATTACHMENT)]);
+      return [[text(ATTACHMENT), text(ITEM), text('中文 α.pdf'), text('c'.repeat(64))]];
+    },
+  }), {
+    kind: 'paper',
+    memberId: ATTACHMENT,
+    record: {memberId: ATTACHMENT, ownerId: ITEM, displayName: '中文 α.pdf', contentSha256: 'c'.repeat(64)},
+  });
 });
 
 test('the search answers with each PDF attachment as the context names it, in the statement\'s order, with the label the search always gave', async () => {

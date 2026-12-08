@@ -192,6 +192,20 @@ export function createLiteratureContextSourceHandlers(): Readonly<Record<string,
         const preview = await previewIn(read, {paperId: resourceId, snapshotId, expectedContextHash: contextHash}, 'paper-host-resources', null);
         return {kind: request.kind, resourceId, contexts: contextFromPreview(preview)};
       }
+      if (request.attachmentRecord === true) {
+        const memberId = requireString(request, 'memberId', '附件标识无效。');
+        const rows = await read('catalog-context-attachment-record', [{kind: 'text', value: memberId}]);
+        if (rows.length > 1) throw new BackendFailure('storage_error', '附件记录重复。');
+        const record = rows.length === 0
+          ? null
+          : {
+            memberId: rowText(rows[0]!, 0),
+            ownerId: rowText(rows[0]!, 1),
+            displayName: rowText(rows[0]!, 2),
+            contentSha256: rowText(rows[0]!, 3),
+          };
+        return {kind: request.kind, memberId, record};
+      }
       if (request.resourceId === null) {
         const memberId = requireString(request, 'memberId', '附件标识无效。');
         const rows = await read('catalog-context-attachment-descriptor', [{kind: 'text', value: memberId}]);

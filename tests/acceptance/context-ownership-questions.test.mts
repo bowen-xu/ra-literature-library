@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {rm} from 'node:fs/promises';
+import {realpath, rm} from 'node:fs/promises';
+import path from 'node:path';
 import {test} from 'node:test';
+import {DoclingError} from '../../../../ra-workbench/services/core/src/docling/error.mts';
+import {prepare as prepareDoclingInput} from '../../../../ra-workbench/services/core/src/docling/parse/input.mts';
+import {DoclingPreparation} from '../../../../ra-workbench/services/core/src/docling/preparation.mts';
+import {saveParseResponse} from '../../../../ra-workbench/services/core/src/docling/repository.mts';
 import type {AgentModelResolver} from '../../../../ra-workbench/services/core/src/ai/agent-configuration.mts';
 import {agentRecommendContext, agentSearchContextCatalog, prepareContext} from '../../../../ra-workbench/services/core/src/agent/context-session/index.mts';
 import {prepare as prepareProven} from '../../../../ra-workbench/services/core/src/agent/context-session/prepare-status.mts';
@@ -537,6 +542,61 @@ test('general context-session recommendation, configuration, preparation, and to
     assert.equal(dispatchedOps.includes('inventory_context_group'), true);
     assert.equal(dispatchedOps.includes('read_context_source'), true);
     assert.equal(dispatchedOps.includes('read_context_paper_metadata'), true);
+    // 14. Docling parse input capture and DoclingPreparation in pure PluginDataService mode (zero Core attachments/bibliographic_items SQL).
+    assert.equal(store.paperReadingSource(), null);
+    assert.equal(store.nativeNoteTrace(), null);
+    const expectedPdfPath = await realpath(path.join(store.contentDirectory(), 'aa', contentSha));
+    const [doclingSettings, resolvedPdfPath, resolvedPdfName, resolvedPdfHash] = await prepareDoclingInput(store, itemLeftId, parsedAttachmentId);
+    assert.equal(typeof doclingSettings.defaultPort, 'number');
+    assert.equal(resolvedPdfPath, expectedPdfPath);
+    assert.equal(resolvedPdfName, 'parsed.pdf');
+    assert.equal(resolvedPdfHash, contentSha);
+    await assert.rejects(
+      prepareDoclingInput(store, itemRightId, parsedAttachmentId),
+      err => err instanceof DoclingError && err.kind === 'Attachment' && err.message.includes('附件不属于当前文献'),
+    );
+    await assert.rejects(
+      prepareDoclingInput(store, itemLeftId, randomUUID()),
+      err => err instanceof DoclingError && err.kind === 'Attachment' && err.message.includes('找不到文献或附件'),
+    );
+    let syntheticParses = 0;
+    const doclingPrep = DoclingPreparation.withParser({
+      async parse(targetStore, targetItem, targetAttachment) {
+        syntheticParses += 1;
+        const [, inputPath, inputName, inputHash] = await prepareDoclingInput(targetStore, targetItem, targetAttachment);
+        assert.equal(inputPath, expectedPdfPath);
+        assert.equal(inputName, 'parsed.pdf');
+        const saveGuard = await targetStore.connection();
+        try {
+          return await saveParseResponse(saveGuard.raw, {
+            itemId: targetItem,
+            attachmentId: targetAttachment,
+            contentSha256: inputHash,
+            serviceBaseUrl: 'http://127.0.0.1:0',
+            doclingStatus: 'success',
+            parseStatus: 'success',
+            jsonContent: {texts: [{self_ref: '#/texts/0', text: 'Reparsed via neutral descriptor.', prov: [{page_no: 1}]}], tables: [], pictures: []},
+            rawResponse: {status: 'success'},
+            errorMessage: null,
+            processingTimeSeconds: 0.01,
+          });
+        } finally {
+          await saveGuard.close();
+        }
+      },
+    });
+    const cachedRun = await doclingPrep.ensure(store, itemLeftId, parsedAttachmentId);
+    assert.equal(cachedRun.id, 'parse-left');
+    assert.equal(syntheticParses, 0);
+    await assert.rejects(
+      doclingPrep.ensure(store, itemRightId, parsedAttachmentId),
+      err => err instanceof DoclingError && err.kind === 'Attachment',
+    );
+    const forcedRun = await doclingPrep.prepare(store, itemLeftId, parsedAttachmentId, true);
+    assert.notEqual(forcedRun.id, 'parse-left');
+    assert.equal(forcedRun.contentSha256, contentSha);
+    assert.equal(syntheticParses, 1);
+
     assert.equal(dispatchedOps.includes('describe_context_paper'), true);
     assert.equal(coreSql.some(sql => sql.includes('reading_note_sources')), false, `unexpected Core reading_note_sources SQL: ${JSON.stringify(coreSql.filter(s => s.includes('reading_note_sources')))}`);
     assert.equal(coreSql.some(sql => sql.includes('bibliographic_items')), false, `unexpected Core bibliographic_items SQL: ${JSON.stringify(coreSql.filter(s => s.includes('bibliographic_items')))}`);

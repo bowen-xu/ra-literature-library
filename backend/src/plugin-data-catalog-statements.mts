@@ -21,6 +21,7 @@ export const LITERATURE_CATALOG_STATEMENTS: readonly StatementSpec[] = [
   {id: 'catalog-context-pdf-label', path: 'data/catalog-context-pdf-label.v1.sql', access: 'read', parameters: [text, nullableText], columns: [text]},
   {id: 'catalog-context-pdf-descriptor', path: 'data/catalog-context-pdf-descriptor.v1.sql', access: 'read', parameters: [text, nullableText], columns: [text, text, text]},
   {id: 'catalog-context-attachment-descriptor', path: 'data/catalog-context-attachment-descriptor.v1.sql', access: 'read', parameters: [text], columns: [text, text, text]},
+  {id: 'catalog-context-attachment-record', path: 'data/catalog-context-attachment-record.v1.sql', access: 'read', parameters: [text], columns: [text, text, text, text]},
   {id: 'catalog-context-pdf-inventory', path: 'data/catalog-context-pdf-inventory.v1.sql', access: 'read', parameters: [text], columns: [text, text]},
   {id: 'catalog-context-attachment-owner', path: 'data/catalog-context-attachment-owner.v1.sql', access: 'read', parameters: [text], columns: [text]},
   {id: 'catalog-context-note-owners', path: 'data/catalog-context-note-owners.v1.sql', access: 'read', parameters: [text], columns: [text]},
