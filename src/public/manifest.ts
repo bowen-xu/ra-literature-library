@@ -20,5 +20,6 @@ export const literatureLibraryManifest = {
  * the original frontend-only contract and their explicit local adapters. */
 export const literatureLibraryPackageManifest = {...literatureLibraryManifest, consumes: {
   ...literatureLibraryManifest.consumes,
-  required: [...literatureLibraryManifest.consumes.required, {id: 'core.plugin-background-work', version: 1, provider: 'core'}],
+  required: [...literatureLibraryManifest.consumes.required, {id: 'core.plugin-background-work', version: 1, provider: 'core'},
+    {id: 'core.plugin-model-transforms', version: 1, provider: 'core'}],
 }} as const satisfies BuiltinPluginManifest;

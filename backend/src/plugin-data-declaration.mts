@@ -57,6 +57,7 @@ export const LITERATURE_DUPLICATE_UNDO_CAPABILITY = 'literature.duplicate-undo';
 export const LITERATURE_RESEARCH_EXPORT_CAPABILITY = 'literature.research-export';
 /** Reading sessions of the kind this package provides; Core asks for their scope, and for the preparation of their submissions. */
 export const LITERATURE_READING_SESSIONS_CAPABILITY = 'literature.reading-sessions';
+export const LITERATURE_WORD_EXPLANATIONS_CAPABILITY = 'dictionary.word-explanations';
 
 const text: StatementFieldSpec = {dataType: 'text', nullable: false};
 const nullableText: StatementFieldSpec = {dataType: 'text', nullable: true};
@@ -353,6 +354,10 @@ export const LITERATURE_STATEMENTS: readonly StatementSpec[] = [
 ];
 
 export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
+  {name: 'prepare_word_explanation', capability: LITERATURE_WORD_EXPLANATIONS_CAPABILITY, access: 'read'},
+  {name: 'parse_word_explanation', capability: LITERATURE_WORD_EXPLANATIONS_CAPABILITY, access: 'read'},
+  {name: 'prepare_word_follow_up', capability: LITERATURE_WORD_EXPLANATIONS_CAPABILITY, access: 'read'},
+  {name: 'parse_word_follow_up', capability: LITERATURE_WORD_EXPLANATIONS_CAPABILITY, access: 'read'},
   // Cross-plugin reads consumed through core.plugin-operations.invokeRead.
   {name: 'read_runtime_bibliography_item', capability: LITERATURE_BIBLIOGRAPHY_CAPABILITY, access: 'read'},
   {name: 'search_runtime_bibliography_citations', capability: LITERATURE_BIBLIOGRAPHY_CAPABILITY, access: 'read'},
@@ -451,4 +456,10 @@ export const LITERATURE_PLUGIN_DATA = {
   onDelete: [] as readonly {readonly entity: string; readonly statements: readonly string[]}[],
   backgroundWork: [{name: 'doi_preview', capability: LITERATURE_DOI_PREVIEW_CAPABILITY,
     start: 'start_doi_preview', advance: 'advance_doi_preview', inspect: 'inspect_doi_preview'}],
+  modelTransforms: [
+    {name: 'dictionary_explain', capability: LITERATURE_WORD_EXPLANATIONS_CAPABILITY,
+      prepare: 'prepare_word_explanation', parse: 'parse_word_explanation'},
+    {name: 'dictionary_follow_up', capability: LITERATURE_WORD_EXPLANATIONS_CAPABILITY,
+      prepare: 'prepare_word_follow_up', parse: 'parse_word_follow_up'},
+  ],
 } as const;
