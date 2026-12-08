@@ -7,9 +7,10 @@ import {agentRecommendContext, prepareContext} from '../../../../ra-workbench/se
 import {prepare as prepareProven} from '../../../../ra-workbench/services/core/src/agent/context-session/prepare-status.mts';
 import {readConfigurationEnvironment, saveConfiguration, saveConfigurationProven} from '../../../../ra-workbench/services/core/src/agent/context-session/configuration.mts';
 import {ContextConfigurationIntent} from '../../../../ra-workbench/services/core/src/data-interface/sql-immediate/context-configuration.mts';
+import {Error as ContextError} from '../../../../ra-workbench/services/core/src/agent/context-session/error.mts';
 import {ResourceTools} from '../../../../ra-workbench/services/core/src/agent/context-session/resource-tools.mts';
 import {read as readSubmission} from '../../../../ra-workbench/services/core/src/agent/repository/submissions.mts';
-import {at, attachmentId, contentSha, createProfile, itemLeftId, openRuntime, seedFixtureData} from './literature-backend-harness.mts';
+import {at, attachmentId, callOp, contentSha, createProfile, itemLeftId, openRuntime, seedFixtureData} from './literature-backend-harness.mts';
 
 const models = {
   prepare: async () => ({
@@ -24,7 +25,29 @@ test('general context-session recommendation, configuration, preparation, and to
   const runtime = await openRuntime(profile, {compose: true});
   try {
     const store = runtime.store;
+    assert.equal(store.writingResourceSource(), null);
     await seedFixtureData(store);
+    const listing = await runtime.catalog.discover();
+    const writingKey = listing.packages.find(item => item.manifest.id === 'writing_projects')?.packageKey;
+    assert.ok(writingKey);
+    const createdMs = await callOp(runtime.context, writingKey, 'writing.project-files', 'create_runtime_manuscript', {draft: {title: 'Context Manuscript', rootPath: 'main.tex'}}, 'req-ms-create');
+    assert.equal(createdMs.ok, true);
+    const manuscriptId = (createdMs.value as {id: string}).id;
+    const texBody = '\\documentclass{article}\n\\begin{document}\nHelios illuminates the manuscript.\n\\end{document}\n';
+    assert.equal((await callOp(runtime.context, writingKey, 'writing.project-files', 'save_runtime_manuscript_file', {request: {manuscriptId, relativePath: 'main.tex', content: texBody}}, 'req-ms-save-1')).ok, true);
+    assert.equal((await callOp(runtime.context, writingKey, 'writing.project-files', 'create_runtime_manuscript_file', {manuscriptId, relativePath: 'chapter.tex', content: 'Appendix section.\n'}, 'req-ms-save-2')).ok, true);
+    const secondMsRes = await callOp(runtime.context, writingKey, 'writing.project-files', 'create_runtime_manuscript', {draft: {title: 'Fixed Manuscript', rootPath: 'main.tex'}}, 'req-ms2-create');
+    assert.equal(secondMsRes.ok, true);
+    const fixedManuscriptId = (secondMsRes.value as {id: string}).id;
+    assert.equal((await callOp(runtime.context, writingKey, 'writing.project-files', 'save_runtime_manuscript_file', {request: {manuscriptId: fixedManuscriptId, relativePath: 'main.tex', content: 'Fixed section text.\n'}}, 'req-ms2-save')).ok, true);
+
+    const dispatchedOps: string[] = [];
+    const origRun = runtime.dataService.run.bind(runtime.dataService);
+    runtime.dataService.run = async request => {
+      dispatchedOps.push(request.operation);
+      return origRun(request);
+    };
+
     const readingNote = randomUUID(), standaloneNote = randomUUID(), convA = randomUUID(), convB = randomUUID();
     const guard = await store.connection();
     try {
@@ -47,7 +70,7 @@ test('general context-session recommendation, configuration, preparation, and to
     const wrappedNote = await agentRecommendContext(store, standaloneCandidate);
     assert.equal(wrappedNote.resource.kind, 'noteGroup');
 
-    // 2. Configuration save (both direct and proven) with PDF override + sourced reading note.
+    // 2. Configuration save (both direct and proven) with PDF override + manuscript override + fixed manuscript + sourced reading note, with store.writingResourceSource() === null.
     const paperGroup = {
       kind: 'paperGroup' as const,
       resourceId: itemLeftId,
@@ -55,20 +78,52 @@ test('general context-session recommendation, configuration, preparation, and to
       groupAccess: 'readOnly' as const,
       parts: [{resource: {kind: 'paper' as const, resourceId: itemLeftId, attachmentId, pageIndex: null}, label: 'left.pdf', selected: false, access: 'readOnly' as const}],
     };
+    const manuscriptGroup = {
+      kind: 'manuscript' as const,
+      resourceId: manuscriptId,
+      newMemberAccess: 'readWrite' as const,
+      groupAccess: 'readWrite' as const,
+      parts: [{resource: {kind: 'manuscriptFile' as const, resourceId: manuscriptId, path: 'chapter.tex'}, label: 'chapter.tex', selected: false, access: 'readOnly' as const}],
+    };
+    const fixedManuscript = {
+      kind: 'manuscript' as const,
+      resourceId: fixedManuscriptId,
+      newMemberAccess: null,
+      groupAccess: 'readOnly' as const,
+      parts: [{resource: {kind: 'manuscriptFile' as const, resourceId: fixedManuscriptId, path: 'main.tex'}, label: 'main.tex', selected: true, access: 'readOnly' as const}],
+    };
+    const invalidManuscript = {
+      ...manuscriptGroup,
+      parts: [{resource: {kind: 'manuscriptFile' as const, resourceId: manuscriptId, path: 'figures/plot.png'}, label: 'figures/plot.png', selected: true, access: 'readOnly' as const}],
+    };
+    await assert.rejects(
+      saveConfiguration(store, {conversationId: convA, expectedRevision: 0n, state: {schemaVersion: 1, persistent: [{label: 'Invalid', resource: invalidManuscript}], temporary: []}}),
+      cause => cause instanceof ContextError && cause.kind === 'InvalidInput',
+    );
     const noteRes = {kind: 'note' as const, resourceId: readingNote};
-    const cfgState = {schemaVersion: 1, persistent: [{label: 'Left Paper', resource: paperGroup}, {label: 'Sourced reading note', resource: noteRes}], temporary: []};
+    const cfgState = {
+      schemaVersion: 1,
+      persistent: [
+        {label: 'Left Paper', resource: paperGroup},
+        {label: 'Context Manuscript', resource: manuscriptGroup},
+        {label: 'Fixed Manuscript', resource: fixedManuscript},
+        {label: 'Sourced reading note', resource: noteRes},
+      ],
+      temporary: [],
+    };
     const savedCfg = await saveConfiguration(store, {conversationId: convA, expectedRevision: 0n, state: cfgState});
     assert.equal(savedCfg.revision, 1n);
     const env = await readConfigurationEnvironment(store, {operationId: randomUUID(), conversationId: convB});
     await saveConfigurationProven(store, new ContextConfigurationIntent(randomUUID(), convB, env.epoch, 0n, cfgState));
 
-    // 3. Submission preparation (unmanaged and proven) deduplicates the covered note and resolves its context: mention.
+    // 3. Submission preparation (unmanaged and proven) deduplicates the covered note, validates manuscript groups without writingResourceSource, and resolves its context: mention.
     const userInput = [
       {type: 'text' as const, text: 'Summarize note', textElements: []},
       {type: 'mention' as const, name: 'Sourced reading note', target: {kind: 'file' as const, sourceId: `context:${JSON.stringify(noteRes)}`, resourceId: readingNote, sourceUrl: null, revision: ''}},
     ];
+    const resources = [paperGroup, manuscriptGroup, fixedManuscript, noteRes];
     const unmanaged = await prepareContext(store, models, {
-      conversationId: convA, requestId: randomUUID(), text: 'Summarize note', userInput, resources: [paperGroup, noteRes], retrieval: null, model: null, queue: null,
+      conversationId: convA, requestId: randomUUID(), text: 'Summarize note', userInput, resources, retrieval: null, model: null, queue: null,
     });
     assert.equal(unmanaged.input.context.some(item => item.kind === 'note' && item.resourceId === readingNote), false);
     const mention = unmanaged.input.userInput.find(item => item.type === 'mention') as {target: {sourceUrl: string | null}} | undefined;
@@ -76,12 +131,12 @@ test('general context-session recommendation, configuration, preparation, and to
 
     const provenReqId = randomUUID();
     const proven = await prepareProven(store, models, {
-      conversationId: convB, requestId: provenReqId, text: 'Summarize note', userInput, resources: [paperGroup, noteRes], retrieval: null, model: null, queue: null,
+      conversationId: convB, requestId: provenReqId, text: 'Summarize note', userInput, resources, retrieval: null, model: null, queue: null,
     }, env.epoch);
     assert.equal(proven.status.type, 'committed');
     assert.equal(coreSql.some(sql => sql.includes('reading_note_sources')), false, `unexpected Core reading_note_sources SQL before tools: ${JSON.stringify(coreSql.filter(s => s.includes('reading_note_sources')))}`);
 
-    // 4. ResourceTools list_sources expands the dynamic group without Core bibliographic_items or attachments SQL.
+    // 4. ResourceTools list, find, read, and search expand dynamic paperGroup + manuscript groups without Core bibliographic_items, attachments, manuscripts, or manuscript_files SQL.
     const recGuard = await store.connection();
     let record;
     try {record = await readSubmission(recGuard.raw, convB, provenReqId);} finally {await recGuard.close();}
@@ -89,11 +144,34 @@ test('general context-session recommendation, configuration, preparation, and to
     const tools = new ResourceTools(store, record, null);
     const listed = await tools.authorizeAndExecute({callId: 'call-1', name: 'research_list_sources', namespace: null, arguments: {}} as never);
     assert.equal(listed.is_error, false);
+    const listedSources = (JSON.parse(listed.content) as {sources: {sourceId: string; ownerResourceId?: string; name?: string; path?: string}[]}).sources;
+    const dynamicMainTex = listedSources.find(item => item.ownerResourceId === manuscriptId && item.path === 'main.tex');
+    const fixedMainTex = listedSources.find(item => item.ownerResourceId === fixedManuscriptId && item.path === 'main.tex');
+    assert.ok(dynamicMainTex, `expected dynamic main.tex in listed sources: ${listed.content}`);
+    assert.ok(fixedMainTex, `expected fixed main.tex in listed sources: ${listed.content}`);
+    assert.equal(listedSources.some(item => item.path === 'chapter.tex'), false, 'deselected chapter.tex override must stay excluded');
+
+    const readTex = await tools.authorizeAndExecute({callId: 'call-2', name: 'research_read_source', namespace: null, arguments: {sourceId: dynamicMainTex.sourceId}} as never);
+    assert.equal(readTex.is_error, false, readTex.content);
+    assert.equal((JSON.parse(readTex.content) as {text: string}).text.includes('Helios illuminates the manuscript.'), true);
+
+    const readFixedTex = await tools.authorizeAndExecute({callId: 'call-2b', name: 'research_read_source', namespace: null, arguments: {sourceId: fixedMainTex.sourceId}} as never);
+    assert.equal(readFixedTex.is_error, false, readFixedTex.content);
+    assert.equal((JSON.parse(readFixedTex.content) as {text: string}).text.includes('Fixed section text.'), true);
+
+    const searchedTex = await tools.authorizeAndExecute({callId: 'call-3', name: 'research_search_sources', namespace: null, arguments: {query: 'Helios', sourceId: dynamicMainTex.sourceId}} as never);
+    assert.equal(searchedTex.is_error, false, searchedTex.content);
+    assert.equal((JSON.parse(searchedTex.content) as {total: number}).total, 1);
 
     db.get = origGet;
     db.all = origAll;
+    assert.equal(dispatchedOps.includes('check_context_member_owner'), true);
+    assert.equal(dispatchedOps.includes('inventory_context_group'), true);
+    assert.equal(dispatchedOps.includes('read_context_source'), true);
     assert.equal(coreSql.some(sql => sql.includes('select title as label from bibliographic_items')), false, `unexpected Core bibliographic_items SQL: ${JSON.stringify(coreSql.filter(s => s.includes('bibliographic_items')))}`);
     assert.equal(coreSql.some(sql => sql.includes('from attachments')), false, `unexpected Core attachments SQL: ${JSON.stringify(coreSql.filter(s => s.includes('attachments')))}`);
+    assert.equal(coreSql.some(sql => sql.includes('from manuscripts')), false, `unexpected Core manuscripts SQL: ${JSON.stringify(coreSql.filter(s => s.includes('manuscripts')))}`);
+    assert.equal(coreSql.some(sql => sql.includes('from manuscript_files')), false, `unexpected Core manuscript_files SQL: ${JSON.stringify(coreSql.filter(s => s.includes('manuscript_files')))}`);
   } finally {
     await runtime.close();
     await rm(profile.root, {recursive: true, force: true});
