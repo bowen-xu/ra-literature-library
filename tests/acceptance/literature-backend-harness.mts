@@ -115,7 +115,7 @@ async function stageBothBuiltPlugins(packagesDir: string): Promise<void> {
     data?: {adopts?: readonly string[]; operations?: readonly {name: string}[]};
   };
   assert.equal(litManifest.formatVersion, 3);
-  assert.deepEqual(litManifest.backend, {protocolVersion: 1, entry: 'backend/main.mjs'});
+  assert.deepEqual(litManifest.backend, {protocolVersion: 2, entry: 'backend/main.mjs'});
   assert.equal(litManifest.data?.adopts?.length, LITERATURE_ADOPTED_TABLES.length);
   const declaredOps = new Set((litManifest.data?.operations ?? []).map(item => item.name));
   for (const op of LITERATURE_BACKEND_OPERATIONS) {
