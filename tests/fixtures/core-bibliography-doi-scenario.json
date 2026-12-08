@@ -1,0 +1,266 @@
+{
+  "schemaVersion": 1,
+  "expectedMigration": 1,
+  "steps": [
+    {
+      "name": "seed nel",
+      "capability": "literature.catalog-save",
+      "operation": "save_runtime_literature_item",
+      "requestId": "bib-doi-seed-nel",
+      "payload": {
+        "draft": {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "itemType": "journalArticle",
+          "title": "Other title",
+          "abstractText": "",
+          "issuedYear": 2020,
+          "containerTitle": "",
+          "conferenceName": "",
+          "proceedingsTitle": "",
+          "place": "",
+          "volume": "",
+          "issue": "",
+          "pages": "",
+          "doi": "invalid doi",
+          "url": "",
+          "language": "",
+          "bibtexKey": "",
+          "rawBibtex": null,
+          "creators": [],
+          "tags": [],
+          "sourceKind": "user"
+        }
+      },
+      "expect": {
+        "id": "20000000-0000-4000-8000-000000000001",
+        "doi": "invalid doi"
+      }
+    },
+    {
+      "name": "seed feff",
+      "capability": "literature.catalog-save",
+      "operation": "save_runtime_literature_item",
+      "requestId": "bib-doi-seed-feff",
+      "payload": {
+        "draft": {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "itemType": "journalArticle",
+          "title": "Other FEFF",
+          "abstractText": "",
+          "issuedYear": 2020,
+          "containerTitle": "",
+          "conferenceName": "",
+          "proceedingsTitle": "",
+          "place": "",
+          "volume": "",
+          "issue": "",
+          "pages": "",
+          "doi": "\ufeffinvalid doi\ufeff",
+          "url": "",
+          "language": "",
+          "bibtexKey": "",
+          "rawBibtex": null,
+          "creators": [],
+          "tags": [],
+          "sourceKind": "user"
+        }
+      },
+      "expect": {
+        "id": "20000000-0000-4000-8000-000000000002",
+        "doi": "\ufeffinvalid doi\ufeff"
+      }
+    },
+    {
+      "name": "seed nel-only",
+      "capability": "literature.catalog-save",
+      "operation": "save_runtime_literature_item",
+      "requestId": "bib-doi-seed-nel-only",
+      "payload": {
+        "draft": {
+          "id": "20000000-0000-4000-8000-000000000003",
+          "itemType": "journalArticle",
+          "title": "NEL only",
+          "abstractText": "",
+          "issuedYear": 2020,
+          "containerTitle": "",
+          "conferenceName": "",
+          "proceedingsTitle": "",
+          "place": "",
+          "volume": "",
+          "issue": "",
+          "pages": "",
+          "doi": "10.1000/nel",
+          "url": "",
+          "language": "",
+          "bibtexKey": "",
+          "rawBibtex": null,
+          "creators": [],
+          "tags": [],
+          "sourceKind": "user"
+        }
+      },
+      "expect": {
+        "id": "20000000-0000-4000-8000-000000000003",
+        "doi": "10.1000/nel"
+      }
+    },
+    {
+      "name": "seed feff-only",
+      "capability": "literature.catalog-save",
+      "operation": "save_runtime_literature_item",
+      "requestId": "bib-doi-seed-feff-only",
+      "payload": {
+        "draft": {
+          "id": "20000000-0000-4000-8000-000000000004",
+          "itemType": "journalArticle",
+          "title": "FEFF only",
+          "abstractText": "",
+          "issuedYear": 2020,
+          "containerTitle": "",
+          "conferenceName": "",
+          "proceedingsTitle": "",
+          "place": "",
+          "volume": "",
+          "issue": "",
+          "pages": "",
+          "doi": "10.1000/feff",
+          "url": "",
+          "language": "",
+          "bibtexKey": "",
+          "rawBibtex": null,
+          "creators": [],
+          "tags": [],
+          "sourceKind": "user"
+        }
+      },
+      "expect": {
+        "id": "20000000-0000-4000-8000-000000000004",
+        "doi": "10.1000/feff"
+      }
+    },
+    {
+      "name": "initial nel",
+      "capability": "literature.bibliography",
+      "operation": "read_runtime_bibliography_candidates",
+      "payload": {
+        "doi": "\u0085INVALID DOI\u0085",
+        "title": "Other title"
+      },
+      "expect": {
+        "ids": [
+          "20000000-0000-4000-8000-000000000001"
+        ],
+        "exactDoi": true
+      }
+    },
+    {
+      "name": "initial feff",
+      "capability": "literature.bibliography",
+      "operation": "read_runtime_bibliography_candidates",
+      "payload": {
+        "doi": "\ufeffINVALID DOI\ufeff",
+        "title": "Other FEFF"
+      },
+      "expect": {
+        "ids": [
+          "20000000-0000-4000-8000-000000000002"
+        ],
+        "exactDoi": true
+      }
+    },
+    {
+      "name": "initial nel-only",
+      "capability": "literature.bibliography",
+      "operation": "read_runtime_bibliography_candidates",
+      "payload": {
+        "doi": "\u0085",
+        "title": "NEL only"
+      },
+      "expect": {
+        "ids": [
+          "20000000-0000-4000-8000-000000000003"
+        ],
+        "exactDoi": false
+      }
+    },
+    {
+      "name": "initial feff-only",
+      "capability": "literature.bibliography",
+      "operation": "read_runtime_bibliography_candidates",
+      "payload": {
+        "doi": "\ufeff",
+        "title": "FEFF only"
+      },
+      "expect": {
+        "ids": [
+          "20000000-0000-4000-8000-000000000004"
+        ],
+        "exactDoi": false
+      }
+    },
+    {
+      "name": "cold reopen",
+      "reopen": true
+    },
+    {
+      "name": "cold nel",
+      "capability": "literature.bibliography",
+      "operation": "read_runtime_bibliography_candidates",
+      "payload": {
+        "doi": "\u0085INVALID DOI\u0085",
+        "title": "Other title"
+      },
+      "expect": {
+        "ids": [
+          "20000000-0000-4000-8000-000000000001"
+        ],
+        "exactDoi": true
+      }
+    },
+    {
+      "name": "cold feff",
+      "capability": "literature.bibliography",
+      "operation": "read_runtime_bibliography_candidates",
+      "payload": {
+        "doi": "\ufeffINVALID DOI\ufeff",
+        "title": "Other FEFF"
+      },
+      "expect": {
+        "ids": [
+          "20000000-0000-4000-8000-000000000002"
+        ],
+        "exactDoi": true
+      }
+    },
+    {
+      "name": "cold nel-only",
+      "capability": "literature.bibliography",
+      "operation": "read_runtime_bibliography_candidates",
+      "payload": {
+        "doi": "\u0085",
+        "title": "NEL only"
+      },
+      "expect": {
+        "ids": [
+          "20000000-0000-4000-8000-000000000003"
+        ],
+        "exactDoi": false
+      }
+    },
+    {
+      "name": "cold feff-only",
+      "capability": "literature.bibliography",
+      "operation": "read_runtime_bibliography_candidates",
+      "payload": {
+        "doi": "\ufeff",
+        "title": "FEFF only"
+      },
+      "expect": {
+        "ids": [
+          "20000000-0000-4000-8000-000000000004"
+        ],
+        "exactDoi": false
+      }
+    }
+  ]
+}

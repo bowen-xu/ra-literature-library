@@ -5,6 +5,7 @@ import {
   type OperationContext,
   type OperationHandler,
 } from '@research-assistant/workbench-backend-sdk/plugin-backend';
+import {rustTrim} from '@research-assistant/workbench-backend-sdk/rust-values';
 import {
   planBibliographyCandidates,
   searchBibliography,
@@ -20,7 +21,7 @@ type Row = readonly DataValue[];
 
 const textParam = (value: string): DataValue => ({kind: 'text', value});
 /** The DOI rule of the catalog: a recognized DOI is extracted, anything else keeps its trimmed form. */
-const normalizedDoi = (raw: string): string => (cleanDoiValue(raw) ?? raw.trim()).toLowerCase();
+const normalizedDoi = (raw: string): string => (cleanDoiValue(raw) ?? rustTrim(raw)).toLowerCase();
 
 const isRecord = (v: JsonValue | undefined): v is {readonly [key: string]: JsonValue} =>
   v !== null && typeof v === 'object' && !Array.isArray(v);
