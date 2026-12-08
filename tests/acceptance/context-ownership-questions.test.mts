@@ -192,9 +192,12 @@ test('general context-session recommendation, configuration, preparation, and to
     db.get = origGet;
     db.all = origAll;
     assert.equal(dispatchedOps.includes('check_context_member_owner'), true);
+    assert.equal(dispatchedOps.includes('read_context_note_owners'), true);
+    assert.equal(dispatchedOps.includes('read_context_owner_notes'), true);
     assert.equal(dispatchedOps.includes('inventory_context_group'), true);
     assert.equal(dispatchedOps.includes('read_context_source'), true);
     assert.equal(dispatchedOps.includes('describe_context_paper'), true);
+    assert.equal(coreSql.some(sql => sql.includes('reading_note_sources')), false, `unexpected Core reading_note_sources SQL: ${JSON.stringify(coreSql.filter(s => s.includes('reading_note_sources')))}`);
     assert.equal(coreSql.some(sql => sql.includes('bibliographic_items')), false, `unexpected Core bibliographic_items SQL: ${JSON.stringify(coreSql.filter(s => s.includes('bibliographic_items')))}`);
     assert.equal(coreSql.some(sql => sql.includes('from attachments')), false, `unexpected Core attachments SQL: ${JSON.stringify(coreSql.filter(s => s.includes('attachments')))}`);
     assert.equal(coreSql.some(sql => sql.includes('from manuscripts')), false, `unexpected Core manuscripts SQL: ${JSON.stringify(coreSql.filter(s => s.includes('manuscripts')))}`);

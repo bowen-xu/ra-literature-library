@@ -37,7 +37,7 @@ async function refused(read: Promise<unknown>, code: string): Promise<void> {
 test('the search is declared as the paper kind\'s question: one read operation over one statement, the search the Workbench ran over the same tables', () => {
   assert.deepEqual(LITERATURE_AGENT.contextSources, [
     {kind: 'paper', search: 'search_context_papers', label: 'label_context_resource', descriptor: 'describe_context_paper'},
-    {kind: 'paperGroup', label: 'label_context_resource', inventory: 'inventory_context_group', memberOwner: 'check_context_member_owner', noteOwners: 'read_context_note_owners'},
+    {kind: 'paperGroup', label: 'label_context_resource', inventory: 'inventory_context_group', memberOwner: 'check_context_member_owner', noteOwners: 'read_context_note_owners', ownerNotes: 'read_context_owner_notes'},
   ]);
   assert.deepEqual(LITERATURE_BACKEND_OPERATIONS.filter(operation => operation.name === 'search_context_papers'),
     [{name: 'search_context_papers', capability: LITERATURE_CATALOG_READ_CAPABILITY, access: 'read'}]);
@@ -90,6 +90,7 @@ test('memberOwner and noteOwners questions read the package statements and prese
       asked.push(`${statement} ${JSON.stringify(args)}`);
       if (statement === 'catalog-context-attachment-owner') return [[text(ITEM)]];
       if (statement === 'catalog-context-note-owners') return [[text(ITEM)], [text(SECOND)]];
+      if (statement === 'catalog-context-owner-notes') return [[text(ATTACHMENT)], [text(SECOND)]];
       return [];
     },
     async write() {throw new Error('read must not write');}, async notifyDelete() {throw new Error('read must not delete');},
@@ -103,9 +104,14 @@ test('memberOwner and noteOwners questions read the package statements and prese
   const noteCtx: OperationContext = {...baseContext, operation: 'read_context_note_owners', payload: {request: {question: 'noteOwners', kind: 'paperGroup', noteId: ATTACHMENT}}};
   assert.deepEqual(await handlers.read_context_note_owners!(noteCtx), {kind: 'paperGroup', noteId: ATTACHMENT, ownerIds: [ITEM, SECOND]});
   await refused(handlers.read_context_note_owners!({...noteCtx, payload: {request: {question: 'noteOwners', kind: 'noteGroup', noteId: ATTACHMENT}}}), 'invalid_input');
+
+  const ownerNotesCtx: OperationContext = {...baseContext, operation: 'read_context_owner_notes', payload: {request: {question: 'ownerNotes', kind: 'paperGroup', resourceId: ITEM}}};
+  assert.deepEqual(await handlers.read_context_owner_notes!(ownerNotesCtx), {kind: 'paperGroup', resourceId: ITEM, noteIds: [ATTACHMENT, SECOND]});
+  await refused(handlers.read_context_owner_notes!({...ownerNotesCtx, payload: {request: {question: 'ownerNotes', kind: 'noteGroup', resourceId: ITEM}}}), 'invalid_input');
   assert.deepEqual(asked, [
     `catalog-context-attachment-owner ${JSON.stringify([text(ATTACHMENT)])}`,
     `catalog-context-note-owners ${JSON.stringify([text(ATTACHMENT)])}`,
+    `catalog-context-owner-notes ${JSON.stringify([text(ITEM)])}`,
   ]);
 });
 

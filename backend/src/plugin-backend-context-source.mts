@@ -58,6 +58,13 @@ export function createLiteratureContextSourceHandlers(): Readonly<Record<string,
       const rows = await read('catalog-context-note-owners', [{kind: 'text', value: noteId}]);
       return {kind: request.kind, noteId, ownerIds: rows.map(row => rowText(row, 0))};
     },
+    async read_context_owner_notes({payload, read}) {
+      const request = requireObject(requireObject(payload, '条目笔记问询无效。').request, '条目笔记问询无效。');
+      if (request.question !== 'ownerNotes' || request.kind !== 'paperGroup') throw new BackendFailure('invalid_input', '条目笔记种类无效。');
+      const resourceId = requireString(request, 'resourceId', '条目标识无效。');
+      const rows = await read('catalog-context-owner-notes', [{kind: 'text', value: resourceId}]);
+      return {kind: request.kind, resourceId, noteIds: rows.map(row => rowText(row, 0))};
+    },
     async describe_context_paper({payload, read}) {
       const request = requireObject(requireObject(payload, '描述符问询无效。').request, '描述符问询无效。');
       if (request.question !== 'descriptor' || request.kind !== 'paper') throw new BackendFailure('invalid_input', '描述符种类无效。');
