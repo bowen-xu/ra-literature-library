@@ -22,6 +22,7 @@ import {createLiteratureEvidenceHandlers} from './plugin-backend-evidence.mts';
 import {createLiteratureAlgorithmHandlers} from './plugin-backend-algorithms.mts';
 import {createLiteratureIdentityHandlers} from './plugin-backend-identity.mts';
 import {createLiteratureIoHandlers} from './plugin-backend-io.mts';
+import {createLiteratureDoiWorkHandlers} from './plugin-backend-doi-work.mts';
 import {createLiteratureKnowledgeHandlers} from './plugin-backend-knowledge.mts';
 import {createLiteratureMergeAndCaptureHandlers} from './plugin-backend-merge-capture.mts';
 import {createLiteratureMetadataHandlers} from './plugin-backend-metadata.mts';
@@ -133,6 +134,7 @@ export function createLiteratureBackendHandlers(): Readonly<Record<string, Opera
     ...createLiteratureMetadataHandlers(),
     ...createLiteratureNalAndConceptHandlers(),
     ...createLiteratureIoHandlers(),
+    ...createLiteratureDoiWorkHandlers(),
     ...createLiteratureMergeAndCaptureHandlers(),
     ...createLiteratureKnowledgeHandlers(),
     ...createLiteratureIdentityHandlers(),

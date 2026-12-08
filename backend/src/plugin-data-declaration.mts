@@ -9,6 +9,7 @@ import {LITERATURE_MERGE_CAPTURE_STATEMENTS} from './plugin-data-merge-statement
 import {LITERATURE_METADATA_STATEMENTS} from './plugin-data-metadata-statements.mts';
 import {LITERATURE_NAL_STATEMENTS} from './plugin-data-nal-statements.mts';
 import {LITERATURE_SESSION_STATEMENTS} from './plugin-data-session-statements.mts';
+import {DOI_WORK_STATEMENTS} from './plugin-data-doi-work.mts';
 
 export interface StatementFieldSpec {
   readonly dataType: 'integer' | 'real' | 'text' | 'blob';
@@ -65,6 +66,7 @@ const real: StatementFieldSpec = {dataType: 'real', nullable: false};
 export {LITERATURE_ADOPTED_TABLES, LITERATURE_FOREIGN_KEY_TARGETS, LITERATURE_TRIGGERS} from './plugin-data-schema.mts';
 
 export const LITERATURE_STATEMENTS: readonly StatementSpec[] = [
+  ...DOI_WORK_STATEMENTS,
   {
     id: 'attachment-rename',
     path: 'data/attachment-rename.v1.sql',
@@ -407,6 +409,9 @@ export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
   {name: 'reveal_runtime_attachments_in_file_manager', capability: LITERATURE_ATTACHMENTS_CAPABILITY, access: 'read'},
   {name: 'start_runtime_pdf_import', capability: LITERATURE_PDF_IMPORT_CAPABILITY, access: 'write'},
   {name: 'preview_runtime_doi_metadata', capability: LITERATURE_DOI_PREVIEW_CAPABILITY, access: 'write'},
+  {name: 'start_doi_preview', capability: LITERATURE_DOI_PREVIEW_CAPABILITY, access: 'write'},
+  {name: 'advance_doi_preview', capability: LITERATURE_DOI_PREVIEW_CAPABILITY, access: 'write'},
+  {name: 'inspect_doi_preview', capability: LITERATURE_DOI_PREVIEW_CAPABILITY, access: 'read'},
   {name: 'capture_runtime_research_concept_usage', capability: LITERATURE_CONCEPTS_CAPABILITY, access: 'write'},
   {name: 'list_runtime_definition_claims', capability: LITERATURE_CONCEPTS_CAPABILITY, access: 'read'},
   {name: 'list_runtime_research_object_revisions', capability: LITERATURE_CONCEPTS_CAPABILITY, access: 'read'},
@@ -440,8 +445,10 @@ export const LITERATURE_PLUGIN_DATA = {
     'core_ai_candidate_summary_versions_v1'] as readonly string[],
   participants: ['core.tags', 'core.project-members', 'core.notes', 'core.content-objects', 'core.docling', 'core.ai', 'core.os', 'core.http',
     'core.external-files', 'core.agent-sessions'] as readonly string[],
-  migrations: [] as readonly {readonly version: number; readonly path: string}[],
+  migrations: [{version: 1, path: 'data/0001-doi-background.v1.sql'}] as readonly {readonly version: number; readonly path: string}[],
   statements: LITERATURE_STATEMENTS,
   operations: LITERATURE_BACKEND_OPERATIONS,
   onDelete: [] as readonly {readonly entity: string; readonly statements: readonly string[]}[],
+  backgroundWork: [{name: 'doi_preview', capability: LITERATURE_DOI_PREVIEW_CAPABILITY,
+    start: 'start_doi_preview', advance: 'advance_doi_preview', inspect: 'inspect_doi_preview'}],
 } as const;

@@ -493,10 +493,15 @@ export function createRuntimeLiteraturePort(transport: PluginTransport, options:
       async previewDoi(doi: string, itemId?: string): Promise<MetadataPreview> {
         const settlement = reserveRejection();
         try {
-          const preview = await call<MetadataPreview>("literature.doi-preview", "preview_runtime_doi_metadata", {doi, itemId});
+          const background = packageKey !== undefined && transport.startBackground && transport.waitBackground;
+          const preview = background ? await (async () => {
+            const ticket = await transport.startBackground!({capability: 'literature.doi-preview', name: 'doi_preview',
+              requestId: createWriteRequestId('preview_runtime_doi_metadata'), input: {doi, ...(itemId === undefined ? {} : {itemId})}});
+            return await transport.waitBackground!<MetadataPreview>({capability: 'literature.doi-preview', name: 'doi_preview', workId: ticket.workId});
+          })() : await call<MetadataPreview>("literature.doi-preview", "preview_runtime_doi_metadata", {doi, itemId});
           unsettledPreviews.set(preview.id, settlement);
           return preview;
-        } catch (reason) {settlement?.release(); throw reason;}
+        } catch (reason) {settlement?.release(); throw reason instanceof RuntimeLiteratureError ? reason : new RuntimeLiteratureError(reason, packageKey);}
       },
       async applyMetadataCandidate(candidateId, draft) {
         const item = await metadata<LiteratureItem>({kind: "fullApply", candidateId, draft}, "item");

@@ -1,0 +1,191 @@
+{
+  "schemaVersion": 1,
+  "expectedMigration": 1,
+  "http": {
+    "expectedRequests": 2,
+    "routes": [
+      {
+        "path": "/10.1000/missing",
+        "status": 404
+      }
+    ]
+  },
+  "steps": [
+    {
+      "name": "start failing DOI lookup",
+      "capability": "literature.doi-preview",
+      "background": {
+        "kind": "start",
+        "name": "doi_preview"
+      },
+      "requestId": "background-failure",
+      "payload": {
+        "doi": "10.1000/missing",
+        "resolverBaseUrl": "$HTTP"
+      },
+      "capture": "firstFailure"
+    },
+    {
+      "name": "failed lookup returns the committed domain error",
+      "capability": "literature.doi-preview",
+      "background": {
+        "kind": "wait",
+        "name": "doi_preview",
+        "ticket": "firstFailure"
+      },
+      "errorCode": "connector_error",
+      "errorExpect": {
+        "importJobs": {
+          "phase": "lookup-failure-recorded",
+          "headerCommitted": true,
+          "completedResultUpdates": 1,
+          "outcome": "returned"
+        }
+      }
+    },
+    {
+      "name": "failed import is queryable",
+      "capability": "literature.import-jobs",
+      "operation": "apply_runtime_literature_import_jobs",
+      "requestId": "first-failed-list",
+      "payload": {
+        "request": {
+          "kind": "list"
+        }
+      },
+      "expect": {
+        "kind": "jobs",
+        "jobs": [
+          {
+            "state": "failed",
+            "sourceKind": "doi",
+            "totalCount": 1,
+            "completedCount": 1,
+            "cancellationRequested": false,
+            "results": [
+              {
+                "inputLabel": "10.1000/missing",
+                "rawInput": "10.1000/missing",
+                "state": "failed",
+                "itemId": null
+              }
+            ]
+          }
+        ]
+      },
+      "capture": "firstJobs"
+    },
+    {
+      "name": "reopen after a committed failure",
+      "reopen": true
+    },
+    {
+      "name": "old failed attempt remains queryable after reopen",
+      "capability": "literature.doi-preview",
+      "background": {
+        "kind": "wait",
+        "name": "doi_preview",
+        "ticket": "firstFailure"
+      },
+      "errorCode": "connector_error",
+      "errorExpect": {
+        "importJobs": {
+          "phase": "lookup-failure-recorded",
+          "headerCommitted": true,
+          "completedResultUpdates": 1,
+          "outcome": "returned"
+        }
+      }
+    },
+    {
+      "name": "failure bookkeeping survives cold reopen",
+      "capability": "literature.import-jobs",
+      "operation": "apply_runtime_literature_import_jobs",
+      "requestId": "first-failed-cold",
+      "payload": {
+        "request": {
+          "kind": "list"
+        }
+      },
+      "equalTo": "firstJobs"
+    },
+    {
+      "name": "explicit same-request retry creates a new attempt",
+      "capability": "literature.doi-preview",
+      "background": {
+        "kind": "start",
+        "name": "doi_preview"
+      },
+      "requestId": "background-failure",
+      "payload": {
+        "doi": "10.1000/missing",
+        "resolverBaseUrl": "$HTTP"
+      },
+      "capture": "secondFailure"
+    },
+    {
+      "name": "the explicit retry also persists its failure",
+      "capability": "literature.doi-preview",
+      "background": {
+        "kind": "wait",
+        "name": "doi_preview",
+        "ticket": "secondFailure"
+      },
+      "errorCode": "connector_error",
+      "errorExpect": {
+        "importJobs": {
+          "phase": "lookup-failure-recorded",
+          "headerCommitted": true,
+          "completedResultUpdates": 1,
+          "outcome": "returned"
+        }
+      }
+    },
+    {
+      "name": "both failed attempts retain their own import results",
+      "capability": "literature.import-jobs",
+      "operation": "apply_runtime_literature_import_jobs",
+      "requestId": "two-failed-list",
+      "payload": {
+        "request": {
+          "kind": "list"
+        }
+      },
+      "expect": {
+        "kind": "jobs",
+        "jobs": [
+          {
+            "state": "failed",
+            "sourceKind": "doi",
+            "totalCount": 1,
+            "completedCount": 1,
+            "cancellationRequested": false,
+            "results": [
+              {
+                "inputLabel": "10.1000/missing",
+                "rawInput": "10.1000/missing",
+                "state": "failed",
+                "itemId": null
+              }
+            ]
+          },
+          {
+            "state": "failed",
+            "sourceKind": "doi",
+            "totalCount": 1,
+            "completedCount": 1,
+            "cancellationRequested": false,
+            "results": [
+              {
+                "inputLabel": "10.1000/missing",
+                "rawInput": "10.1000/missing",
+                "state": "failed",
+                "itemId": null
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

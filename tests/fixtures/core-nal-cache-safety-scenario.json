@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "expectedMigration": 0,
+  "expectedMigration": 1,
   "steps": [
     {
       "name": "reject unadopted table",

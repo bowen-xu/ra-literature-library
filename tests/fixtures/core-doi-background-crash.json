@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "capability": "literature.doi-preview",
+  "name": "doi_preview",
+  "requestId": "crash",
+  "input": {
+    "doi": "10.1000/crash",
+    "resolverBaseUrl": "$HTTP"
+  },
+  "httpPath": "/10.1000/crash",
+  "probe": {
+    "capability": "literature.import-jobs",
+    "operation": "apply_runtime_literature_import_jobs",
+    "requestId": "concurrent-jobs",
+    "payload": {
+      "request": {
+        "kind": "list"
+      }
+    }
+  }
+}

@@ -15,3 +15,10 @@ export const literatureLibraryManifest = {
     optional: ["core.agent.skills", "core.agent.mcp", "core.plugin-transport.exact-json"].map(id => ({id, version: 1, provider: "core"})),
   },
 } as const satisfies BuiltinPluginManifest;
+
+/** Only the packaged backend declares background work. Browser previews keep
+ * the original frontend-only contract and their explicit local adapters. */
+export const literatureLibraryPackageManifest = {...literatureLibraryManifest, consumes: {
+  ...literatureLibraryManifest.consumes,
+  required: [...literatureLibraryManifest.consumes.required, {id: 'core.plugin-background-work', version: 1, provider: 'core'}],
+}} as const satisfies BuiltinPluginManifest;

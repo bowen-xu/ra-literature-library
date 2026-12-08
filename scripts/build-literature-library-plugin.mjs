@@ -8,7 +8,7 @@ await buildFrontendPlugin({
   label: "source",
   receipt: "source-plugin-build",
   wrapper: "build-literature-library-plugin.mjs",
-  manifestExport: "literatureLibraryManifest",
+  manifestExport: "literatureLibraryPackageManifest",
   backendEntry: "backend/src/plugin-backend-main.mts",
   backendProtocolVersion: 2,
   nativeCapabilities: [

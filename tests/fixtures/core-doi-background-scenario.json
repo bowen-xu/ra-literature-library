@@ -1,0 +1,181 @@
+{
+  "schemaVersion": 1,
+  "expectedMigration": 1,
+  "http": {
+    "expectedRequests": 2,
+    "routes": [
+      {
+        "path": "/10.1000/background",
+        "status": 200,
+        "contentType": "application/json",
+        "body": "{\"type\":\"book-chapter\",\"title\":\"Synthetic background chapter\"}"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "name": "start one two-phase DOI attempt",
+      "capability": "literature.doi-preview",
+      "background": {
+        "kind": "start",
+        "name": "doi_preview"
+      },
+      "requestId": "background-success",
+      "payload": {
+        "doi": "10.1000/background",
+        "resolverBaseUrl": "$HTTP"
+      },
+      "capture": "successTicket"
+    },
+    {
+      "name": "complete metadata preview",
+      "capability": "literature.doi-preview",
+      "background": {
+        "kind": "wait",
+        "name": "doi_preview",
+        "ticket": "successTicket"
+      },
+      "expect": {
+        "itemId": null,
+        "sourceReference": "10.1000/background",
+        "draft": {
+          "title": "Synthetic background chapter",
+          "itemType": "bookSection",
+          "doi": "10.1000/background"
+        }
+      },
+      "capture": "preview"
+    },
+    {
+      "name": "successful request reuses its committed ticket",
+      "capability": "literature.doi-preview",
+      "background": {
+        "kind": "start",
+        "name": "doi_preview"
+      },
+      "requestId": "background-success",
+      "payload": {
+        "doi": "10.1000/background",
+        "resolverBaseUrl": "$HTTP"
+      },
+      "equalTo": "successTicket"
+    },
+    {
+      "name": "successful value replays exactly",
+      "capability": "literature.doi-preview",
+      "background": {
+        "kind": "wait",
+        "name": "doi_preview",
+        "ticket": "successTicket"
+      },
+      "equalTo": "preview"
+    },
+    {
+      "name": "committed import header and pending result remain visible",
+      "capability": "literature.import-jobs",
+      "operation": "apply_runtime_literature_import_jobs",
+      "requestId": "jobs-after-success",
+      "payload": {
+        "request": {
+          "kind": "list"
+        }
+      },
+      "expect": {
+        "kind": "jobs",
+        "jobs": [
+          {
+            "state": "queued",
+            "sourceKind": "doi",
+            "totalCount": 1,
+            "completedCount": 0,
+            "cancellationRequested": false,
+            "results": [
+              {
+                "inputLabel": "10.1000/background",
+                "rawInput": "10.1000/background",
+                "state": "pending",
+                "itemId": null,
+                "errorMessage": null
+              }
+            ]
+          }
+        ]
+      },
+      "capture": "jobs"
+    },
+    {
+      "name": "close the physical database and backend",
+      "reopen": true
+    },
+    {
+      "name": "cold request finds the same committed attempt",
+      "capability": "literature.doi-preview",
+      "background": {
+        "kind": "start",
+        "name": "doi_preview"
+      },
+      "requestId": "background-success",
+      "payload": {
+        "doi": "10.1000/background",
+        "resolverBaseUrl": "$HTTP"
+      },
+      "equalTo": "successTicket"
+    },
+    {
+      "name": "cold preview uses the committed value without HTTP",
+      "capability": "literature.doi-preview",
+      "background": {
+        "kind": "wait",
+        "name": "doi_preview",
+        "ticket": "successTicket"
+      },
+      "equalTo": "preview"
+    },
+    {
+      "name": "cold import listing retains the original interrupted recovery state",
+      "capability": "literature.import-jobs",
+      "operation": "apply_runtime_literature_import_jobs",
+      "requestId": "jobs-after-reopen",
+      "payload": {
+        "request": {
+          "kind": "list"
+        }
+      },
+      "expect": {
+        "kind": "jobs",
+        "jobs": [
+          {
+            "state": "interrupted",
+            "sourceKind": "doi",
+            "totalCount": 1,
+            "completedCount": 0,
+            "cancellationRequested": false,
+            "results": [
+              {
+                "inputLabel": "10.1000/background",
+                "rawInput": "10.1000/background",
+                "state": "pending",
+                "itemId": null,
+                "errorMessage": null
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "changed successful request is rejected",
+      "capability": "literature.doi-preview",
+      "background": {
+        "kind": "start",
+        "name": "doi_preview"
+      },
+      "requestId": "background-success",
+      "payload": {
+        "doi": "10.1000/changed",
+        "resolverBaseUrl": "$HTTP"
+      },
+      "errorCode": "plugin_operation_request_reused"
+    }
+  ]
+}
