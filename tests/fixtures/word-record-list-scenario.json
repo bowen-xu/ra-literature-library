@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "capability": "dictionary.word-explanations",
+  "operation": "list_runtime_word_explanations_exact",
+  "fileResult": {
+    "name": "dictionary_word_records",
+    "capability": "dictionary.word-explanations",
+    "operation": "list_runtime_word_explanations_exact",
+    "statement": "word-explanations-list"
+  },
+  "record": {
+    "context": {
+      "word": "work",
+      "before": "In this ",
+      "after": ", we study vision."
+    },
+    "explanation": {
+      "translation": "研究",
+      "explanation": "这里指研究工作。",
+      "providerId": "synthetic",
+      "modelId": "fixture"
+    },
+    "segments": [
+      {
+        "pageIndex": 0,
+        "text": "work",
+        "prefix": "",
+        "suffix": "",
+        "rects": [
+          {
+            "x": 0.1,
+            "y": 0.2,
+            "width": 0.3,
+            "height": 0.1
+          }
+        ]
+      }
+    ]
+  }
+}
