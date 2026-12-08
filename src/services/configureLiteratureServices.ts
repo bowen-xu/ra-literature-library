@@ -1,4 +1,5 @@
 import {createResearchExportGateway} from "./researchExportTransport";
+import type {WordExplanationStore} from "@research-assistant/core/dictionary";
 import type {DerivedResearchViewGateway, EvidenceGateway, EvidenceMatrixGateway, LiteratureGateway, ReferenceRecordGateway, ResearchKnowledgeGateway, ResearchExportGateway} from "../public/contracts/domainGateways";
 import type {NalGateway, NalQueryGateway} from "../public/contracts/nalGateway";
 import type {RuntimeLiteraturePort} from "./literatureRuntime";
@@ -14,6 +15,8 @@ import {decodeDerivedResearchView, decodeDerivedResearchViews} from "./derivedVi
 interface RuntimeBinding {
   active: boolean;
   readonly configured: boolean;
+  readonly wordExplanations?: Pick<WordExplanationStore, "list">;
+  wordExplanationStore?: WordExplanationStore;
   legacy?: () => LiteratureGateway;
   readonly literature: LiteratureGateway;
   readonly researchExport: ResearchExportGateway;
@@ -298,6 +301,7 @@ export function configureLiteratureServices(port: RuntimeLiteraturePort | undefi
   });
   const binding: RuntimeBinding = {
     active: true, configured: port !== undefined, literature, researchExport, referenceRecords, evidence, evidenceMatrix, derivedViews, knowledge,
+    ...(port?.wordExplanations ? {wordExplanations: port.wordExplanations} : {}),
     nal: {read: async () => {
       if (!binding.active || !port) unavailable("nal.read");
       return port.nal.read();
@@ -324,6 +328,19 @@ export function configureLiteratureServices(port: RuntimeLiteraturePort | undefi
 export function runtimeLiteratureGateway(legacy?: () => LiteratureGateway): LiteratureGateway | undefined {
   if (selected && legacy) selected.legacy = legacy;
   return selected?.literature;
+}
+/** Capture this activation's list and the original save/remove owner once. */
+export function runtimeWordExplanationStore(legacy: WordExplanationStore): WordExplanationStore | undefined {
+  const binding = selected, list = binding?.wordExplanations;
+  if (!binding || !list) return undefined;
+  return binding.wordExplanationStore ??= {
+    async list(attachmentId, contentSha256) {
+      if (!binding.active) unavailable("wordExplanations.list");
+      return list.list(attachmentId, contentSha256);
+    },
+    save: draft => legacy.save(draft),
+    remove: record => legacy.remove(record),
+  };
 }
 export function runtimeNalGateway(): NalGateway | undefined {return selected?.configured ? selected.nal : undefined;}
 export function runtimeNalQueryGateway(): NalQueryGateway | undefined {return selected?.configured ? selected.queries : undefined;}

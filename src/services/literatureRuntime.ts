@@ -1,4 +1,5 @@
 import type {Claim, SourceAnchorSummary, EvidenceLink} from "@research-assistant/core/evidence";
+import type {WordExplanationStore} from "@research-assistant/core/dictionary";
 import type {AttachmentRemovalResult, AttachmentSummary, ImportJob, LiteratureItem, MergeOperation, MetadataPreview} from "@research-assistant/core/literature";
 import type {DerivedResearchView, EvidenceMatrix, EvidenceMatrixCell, ReferenceRecord} from "@research-assistant/core/synthesis";
 import type {ConceptAlgorithmRun, Concept, ConceptIdentityEvent, ConceptMergeDraft, ConceptMergeImpact, ConceptSplitDraft, ConceptCaptureResult, DefinitionClaim, RelationAssertion, RelationNodeSummary, ResearchObjectRevision, StructuredReadingUnit} from "@research-assistant/core/knowledge";
@@ -13,6 +14,8 @@ import {attachmentBytes, readingState, readingStateArguments, type AttachmentByt
 /** Existing methods needed by the production literature workspace. The plugin
  * owns this port; the host only sees capability requests. */
 export interface RuntimeLiteraturePort {
+  /** Explicitly selected word-list path; save/remove keep their existing owner. */
+  readonly wordExplanations?: Pick<WordExplanationStore, "list">;
   readonly literature: Pick<LiteratureGateway,
     "list" | "get" | "save" | "updateMetadataField" | "confirmMetadataFields" | "importBibtex" |
     "listDuplicates" | "listMergeOperations" | "decideDuplicate" | "mergeDuplicate" | "undoMerge" |

@@ -1,0 +1,1 @@
+select payload_json from word_explanations where attachment_id=?1 and content_sha256=?2 order by updated_at,id

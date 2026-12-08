@@ -3,13 +3,18 @@ import { normalizeDictionaryQuery, type StoredWordExplanation, type WordExplanat
 import type { PdfPendingSelection } from "../knowledge/PdfSelectionActions";
 import { getWordExplanationStore } from "@research-assistant/workbench-sdk/dictionary";
 import { notify } from "@research-assistant/workbench-sdk/feedback";
+import { runtimeWordExplanationStore } from "../../services/configureLiteratureServices";
 
 export function useWordExplanationRecords(attachmentId: string, contentSha256: string, supplied?: WordExplanationStore): {
   readonly records: readonly StoredWordExplanation[];
   readonly save: (selection: PdfPendingSelection, explanation: WordExplanation) => Promise<void>;
   readonly remove: (record: StoredWordExplanation) => Promise<void>;
 } {
-  const store = useMemo(() => supplied ?? getWordExplanationStore(), [supplied]);
+  const store = useMemo(() => {
+    if (supplied) return supplied;
+    const original = getWordExplanationStore();
+    return runtimeWordExplanationStore(original) ?? original;
+  }, [supplied]);
   const [records, setRecords] = useState<readonly StoredWordExplanation[]>([]);
   const identity = `${attachmentId}:${contentSha256}`;
   const current = useRef(identity); current.current = identity;

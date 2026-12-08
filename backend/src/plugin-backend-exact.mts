@@ -2,6 +2,7 @@
 import {BackendFailure, PluginBackendProtocolError, type DataValue, type ExactJsonValue, type JsonValue, type OperationContext, type OperationHandler} from '@research-assistant/workbench-backend-sdk/plugin-backend';
 import {decodeJsonValue, encodeJsonValue} from '@research-assistant/workbench-backend-sdk/json-wire';
 import {decodeNalContent, decodeStoredNalRow, prepareNalSavePlan} from './nal-query-backend.mts';
+import {createLiteratureWordRecordHandlers} from './plugin-backend-word-records.mts';
 
 const unsafe = () => new BackendFailure('plugin_backend_value_unsafe', '插件协议无法无损传输该数值。');
 function legacy(value: ExactJsonValue): JsonValue {
@@ -93,5 +94,6 @@ async function writeQuery(context: OperationContext<ExactJsonValue>): Promise<Ex
 }
 export function createExactLiteratureBackendHandlers(handlers: Readonly<Record<string, OperationHandler>>): Readonly<Record<string, OperationHandler<ExactJsonValue>>> {
   return {...Object.fromEntries(Object.entries(handlers).map(([name, handler]) => [name,adapt(handler)])),
-    read_runtime_nal_query_collections_exact: readQuery, save_runtime_nal_query_collections_exact: writeQuery};
+    read_runtime_nal_query_collections_exact: readQuery, save_runtime_nal_query_collections_exact: writeQuery,
+    ...createLiteratureWordRecordHandlers()};
 }
