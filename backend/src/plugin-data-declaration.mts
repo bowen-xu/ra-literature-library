@@ -1,6 +1,10 @@
 import {LITERATURE_ADOPTED_TABLES, LITERATURE_FOREIGN_KEY_TARGETS, LITERATURE_TRIGGERS} from './plugin-data-schema.mts';
 import {LITERATURE_ALGORITHM_STATEMENTS} from './plugin-data-algorithm-statements.mts';
 import {LITERATURE_BIBLIOGRAPHY_STATEMENTS} from './plugin-data-bibliography-statements.mts';
+import {
+  CONNECTOR_CAPTURE_CAPABILITY,
+  LITERATURE_BROWSER_CAPTURE_STATEMENTS,
+} from './plugin-backend-browser-capture.mts';
 import {LITERATURE_CATALOG_STATEMENTS} from './plugin-data-catalog-statements.mts';
 import {LITERATURE_EVIDENCE_STATEMENTS} from './plugin-data-evidence-statements.mts';
 import {LITERATURE_EXPORT_STATEMENTS} from './plugin-data-export-statements.mts';
@@ -358,6 +362,7 @@ export const LITERATURE_STATEMENTS: readonly StatementSpec[] = [
   ...LITERATURE_EVIDENCE_STATEMENTS,
   ...LITERATURE_CATALOG_STATEMENTS,
   ...LITERATURE_BIBLIOGRAPHY_STATEMENTS,
+  ...LITERATURE_BROWSER_CAPTURE_STATEMENTS,
   ...LITERATURE_SESSION_STATEMENTS,
   ...LITERATURE_METADATA_STATEMENTS,
   ...LITERATURE_NAL_STATEMENTS,
@@ -454,6 +459,7 @@ export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
   {name: 'check_reading_scope', capability: LITERATURE_READING_SESSIONS_CAPABILITY, access: 'read'},
   {name: 'lookup_reading_submission', capability: LITERATURE_READING_SESSIONS_CAPABILITY, access: 'read'},
   {name: 'prepare_reading_submission', capability: LITERATURE_READING_SESSIONS_CAPABILITY, access: 'write'},
+  {name: 'handle_browser_capture', capability: CONNECTOR_CAPTURE_CAPABILITY, access: 'write'},
   WORD_LIST_OPERATION,
   WORD_SAVE_OPERATION,
   WORD_DELETE_OPERATION,

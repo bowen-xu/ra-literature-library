@@ -26,7 +26,7 @@ await buildFrontendPlugin({
     "literature.concept-retrieval", "literature.semantic-index", "literature.analysis-history",
     "literature.analysis-workflow", "literature.evidence-matrix", "literature.evidence-read",
     "literature.derived-views", "literature.evidence-write", "literature.research-export",
-    "literature.browser-capture", "literature.reading-history", "literature.paper-confirmation",
+    "literature.browser-capture", "connector.capture", "literature.reading-history", "literature.paper-confirmation",
     "literature.bibliography", "literature.reading-sessions", "dictionary.word-explanations",
   ],
   nativeOperations: [],
