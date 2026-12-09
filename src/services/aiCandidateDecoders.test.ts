@@ -184,58 +184,6 @@ describe("AI candidate IPC decoder", () => {
     expect(decodeAiCandidate(value)).toBeUndefined();
   });
 
-  it("decodes reference extraction candidates without treating identity as verified", () => {
-    const value = candidate() as Record<string, unknown>;
-    value.candidateKind = "reference_record_candidate_v1";
-    const revisions = value.revisions as Array<Record<string, unknown>>;
-    revisions[0]!.payload = {
-      kind: "reference_record_candidate_v1",
-      schemaVersion: 1,
-      rawText: "Doe (2024). Grounded systems.",
-      evidenceItemIds: ["ev-quote"],
-      fields: [{ name: "title", value: "Grounded systems", evidenceItemIds: ["ev-quote"] }],
-      uncertainties: ["Identity remains unverified."],
-    };
-    value.reviewState = "accepted_unchanged";
-    value.decisions = [{
-      id: "decision", candidateId: "candidate", candidateRevision: 1,
-      action: "accept_unchanged", rationale: "reviewed", idempotencyKey: "decision-key",
-      targetObjectKind: "reference_record", targetObjectId: "reference",
-      targetObjectRevision: 1, createdAt: "now",
-    }];
-    const decoded = decodeAiCandidate(value);
-    expect(decoded?.candidateKind).toBe("reference_record_candidate_v1");
-    expect(decoded?.decisions[0]?.targetObjectKind).toBe("reference_record");
-    (revisions[0]!.payload as Record<string, unknown>).identityState = "verified";
-    expect(decodeAiCandidate(value)).toBeUndefined();
-  });
-
-  it("decodes multi-source synthesis candidates only within the frozen bundle", () => {
-    const value = candidate() as Record<string, unknown>;
-    value.candidateKind = "derived_research_view_v1";
-    const bundle = value.evidenceBundle as Record<string, unknown>;
-    const items = bundle.items as Array<Record<string, unknown>>;
-    items.push({ ...items[0]!, id: "evidence-2", citationKey: "ev-second", ordinal: 1 });
-    const revisions = value.revisions as Array<Record<string, unknown>>;
-    revisions[0]!.payload = {
-      kind: "derived_research_view_v1",
-      schemaVersion: 1,
-      viewKind: "taxonomy",
-      title: "Routing taxonomy",
-      scopeNote: "Selected matrix cells only.",
-      items: [{
-        id: "routing_1", text: "The sources use two routing families.",
-        epistemicRole: "synthesis", evidenceItemIds: ["ev-quote", "ev-second"],
-        hasConflict: false,
-      }],
-    };
-    expect(decodeAiCandidate(value)?.candidateKind).toBe("derived_research_view_v1");
-    const payload = revisions[0]!.payload as Record<string, unknown>;
-    const viewItems = payload.items as Array<Record<string, unknown>>;
-    viewItems[0]!.evidenceItemIds = ["ev-quote", "outside"];
-    expect(decodeAiCandidate(value)).toBeUndefined();
-  });
-
   it("rejects citations that are not present in the frozen evidence bundle", () => {
     expect(decodeAiCandidate(candidate(["unknown-evidence"]))).toBeUndefined();
   });

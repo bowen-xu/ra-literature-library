@@ -1,10 +1,43 @@
 import type {
   AiCandidate,
   AiCandidateRevisionDraft,
-  AiOverviewConfirmationResult,
-  AiOverviewConfirmationUndoDraft,
-  AiOverviewFieldConfirmationDraft,
+  AiOverviewConfirmationScopeKind,
+  AiOverviewFieldConfirmation,
 } from "@research-assistant/core/ai";
+
+export interface AiOverviewConfirmationBatch {
+  readonly id: string;
+  readonly candidateId: string;
+  readonly candidateRevision: number;
+  readonly scopeKind: AiOverviewConfirmationScopeKind;
+  readonly paperId: string;
+  readonly projectId?: string;
+  readonly idempotencyKey: string;
+  readonly createdAt: string;
+  readonly fieldConfirmations: readonly AiOverviewFieldConfirmation[];
+  readonly active: boolean;
+  readonly undoneAt?: string;
+}
+
+export interface AiOverviewFieldConfirmationDraft {
+  readonly candidateId: string;
+  readonly candidateRevision: number;
+  readonly fieldKinds: readonly string[];
+  readonly scopeKind: AiOverviewConfirmationScopeKind;
+  readonly projectId?: string;
+  readonly idempotencyKey: string;
+}
+
+export interface AiOverviewConfirmationUndoDraft {
+  readonly batchId: string;
+  readonly idempotencyKey: string;
+  readonly fieldKind?: string;
+}
+
+export interface AiOverviewConfirmationResult {
+  readonly candidate: AiCandidate;
+  readonly batch: AiOverviewConfirmationBatch;
+}
 import {runtimeAiCandidateGateway, runtimeLiteratureGateway} from "./configureLiteratureServices";
 import {resolveAiCandidatePort} from "./literatureHostPorts";
 

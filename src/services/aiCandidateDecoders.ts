@@ -8,12 +8,11 @@ import {
   type AiCitationAssessment,
   type AiEvidenceBundle,
   type AiEvidenceItem,
-  type AiOverviewConfirmationBatch,
-  type AiOverviewConfirmationResult,
   type AiOverviewFieldConfirmation,
   type AiReviewDecision,
   type AiSuggestionItemDecision,
 } from "@research-assistant/core/ai";
+import type { AiOverviewConfirmationBatch, AiOverviewConfirmationResult } from "./aiCandidateGateway";
 
 type JsonRecord = Readonly<Record<string, unknown>>;
 
@@ -305,16 +304,6 @@ function payloadSuggestionIds(revision: AiCandidateRevision): ReadonlySet<string
     return new Set(payload.fields.flatMap((field) =>
       field.statements.map((statement) => statement.id)));
   }
-  if (payload.kind === "paper_concept_map_v1") {
-    return new Set([
-      ...payload.concepts.map((concept) => concept.id),
-      ...payload.relations.map((relation) => relation.id),
-    ]);
-  }
-  if (payload.kind === "reference_record_candidate_v1") return new Set();
-  if (payload.kind === "derived_research_view_v1") {
-    return new Set(payload.items.map((item) => item.id));
-  }
   return new Set(payload.suggestions.map((suggestion) => suggestion.id));
 }
 
@@ -331,23 +320,6 @@ function payloadCitationTargets(revision: AiCandidateRevision): ReadonlyMap<stri
     for (const field of payload.fields) {
       for (const item of field.statements) targets.set(item.id, new Set(item.evidenceItemIds));
     }
-  } else if (payload.kind === "paper_concept_map_v1") {
-    for (const concept of payload.concepts) {
-      targets.set(concept.id, new Set(concept.evidenceItemIds));
-      for (const definition of concept.definitionClaims) {
-        targets.set(definition.id, new Set(definition.evidenceItemIds));
-      }
-    }
-    for (const relation of payload.relations) {
-      targets.set(relation.id, new Set(relation.evidenceItemIds));
-    }
-  } else if (payload.kind === "reference_record_candidate_v1") {
-    targets.set("reference-record", new Set(payload.evidenceItemIds));
-    for (const field of payload.fields) {
-      targets.set(`reference-field:${field.name}`, new Set(field.evidenceItemIds));
-    }
-  } else if (payload.kind === "derived_research_view_v1") {
-    for (const item of payload.items) targets.set(item.id, new Set(item.evidenceItemIds));
   } else {
     for (const item of payload.suggestions) targets.set(item.id, new Set(item.evidenceItemIds));
   }
@@ -403,9 +375,7 @@ export function decodeAiCandidate(value: unknown): AiCandidate | undefined {
   const id = string(data.id); const runId = string(data.runId); const providerId = string(data.providerId); const modelId = string(data.modelId);
   const candidateKind = oneOf(data.candidateKind, [
     "paper_portrait_v1", "selection_explanation_v1", "paper_overview_unit_v1", "concept_suggestion_v1",
-    "paper_concept_map_v1",
     "definition_suggestion_v1", "relation_suggestion_v1", "attention_suggestion_v1",
-    "reference_record_candidate_v1", "derived_research_view_v1",
   ] as const); const schemaVersion = integer(data.schemaVersion);
   const currentRevision = integer(data.currentRevision);
   const reviewState = oneOf(data.reviewState, ["unreviewed", "edited", "partially_accepted", "deferred", "needs_more_evidence", "accepted_unchanged", "accepted_after_edit", "rejected"] as const);

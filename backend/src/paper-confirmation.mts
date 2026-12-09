@@ -13,14 +13,49 @@ import {
   overviewFieldTitle,
   paperTemplateIdentity,
   type AiCandidate,
+  type AiOverviewConfirmationScopeKind,
   type AiOverviewFieldConfirmation,
-  type AiOverviewFieldConfirmationDraft,
-  type AiPaperReviewConfirmationDraft,
-  type AiPaperReviewOverviewTargetDraft,
   type PaperOverviewFieldV1,
   type PaperOverviewUnitCandidateV1,
 } from '@research-assistant/core/ai';
 import {EPISTEMIC_ROLES, UNIT_KINDS} from './reading-units.mts';
+
+export interface AiOverviewConfirmationBatch {
+  readonly id: string;
+  readonly candidateId: string;
+  readonly candidateRevision: number;
+  readonly scopeKind: AiOverviewConfirmationScopeKind;
+  readonly paperId: string;
+  readonly projectId?: string;
+  readonly idempotencyKey: string;
+  readonly createdAt: string;
+  readonly fieldConfirmations: readonly AiOverviewFieldConfirmation[];
+  readonly active: boolean;
+  readonly undoneAt?: string;
+}
+
+export interface AiOverviewFieldConfirmationDraft {
+  readonly candidateId: string;
+  readonly candidateRevision: number;
+  readonly fieldKinds: readonly string[];
+  readonly scopeKind: AiOverviewConfirmationScopeKind;
+  readonly projectId?: string;
+  readonly idempotencyKey: string;
+}
+
+export interface AiPaperReviewOverviewTargetDraft {
+  readonly candidateId: string;
+  readonly candidateRevision: number;
+  readonly fieldKinds: readonly string[];
+}
+
+export interface AiPaperReviewConfirmationDraft {
+  readonly paperId: string;
+  readonly projectId?: string;
+  readonly metadataFieldNames: readonly string[];
+  readonly overviewTargets: readonly AiPaperReviewOverviewTargetDraft[];
+  readonly idempotencyKey: string;
+}
 
 export interface PaperConfirmationError {
   readonly code: 'invalid_input';

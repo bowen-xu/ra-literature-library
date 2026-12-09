@@ -10,9 +10,7 @@ import {encodeCanonicalJsonValue} from '@research-assistant/workbench-backend-sd
 import type {
   AiCandidate,
   AiCandidateRevision,
-  AiOverviewConfirmationBatch,
   AiOverviewFieldConfirmation,
-  AiOverviewFieldConfirmationDraft,
 } from '@research-assistant/core/ai';
 import {confirmedFieldsUnchanged, quotesAndKind, type CandidatePayload} from './candidate-revision.mts';
 import {
@@ -27,6 +25,8 @@ import {
   validateConfirmationDraft,
   validateKey,
   wholeBatchKey,
+  type AiOverviewConfirmationBatch,
+  type AiOverviewFieldConfirmationDraft,
 } from './paper-confirmation.mts';
 
 export const LITERATURE_AI_CANDIDATES_CAPABILITY = 'literature.ai-candidates';
