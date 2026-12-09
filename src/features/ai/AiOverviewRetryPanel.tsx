@@ -44,14 +44,22 @@ function createTask(
     maxInputTokens: 16_000,
     maxOutputTokens: 3_000,
     timeoutMs: 90_000,
-    scopeItems: [{
-      itemKind: "attachment",
-      objectId: evidence.attachmentId,
-      contentSha256: evidence.contentSha256,
-    }],
-    overviewFields: targetFields,
-    baseCandidateId: candidate.id,
-    baseCandidateRevision: candidate.currentRevision,
+    scopeItems: [
+      {
+        itemKind: "attachment",
+        objectId: evidence.attachmentId,
+        contentSha256: evidence.contentSha256,
+      },
+      {
+        itemKind: "base_candidate",
+        objectId: candidate.id,
+        objectRevision: candidate.currentRevision,
+      },
+      ...targetFields.map(fieldId => ({
+        itemKind: "overview_field",
+        objectId: fieldId,
+      })),
+    ],
   };
 }
 

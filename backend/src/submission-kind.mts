@@ -18,4 +18,12 @@ export const LITERATURE_AGENT = {
       memberOwner: "check_context_member_owner", noteOwners: "read_context_note_owners", ownerNotes: "read_context_owner_notes"}],
   submissionKinds: [{kind: "paper", instructions: READING_INSTRUCTIONS, check: "check_reading_scope",
     prepare: "prepare_reading_submission", lookup: "lookup_reading_submission"}],
+  aiTasks: [
+    {kind: "selection_explanation", prepare: "prepare_runtime_literature_ai_task", commit: "commit_runtime_literature_ai_task", stages: {prepare: "retrieving", commit: "validating"}},
+    {kind: "paper_overview", prepare: "prepare_runtime_literature_ai_task", commit: "commit_runtime_literature_ai_task", stages: {prepare: "retrieving", commit: "validating"}},
+    {kind: "paper_profile_classification", prepare: "prepare_runtime_literature_ai_task", commit: "commit_runtime_literature_ai_task", stages: {prepare: "retrieving", commit: "validating"}},
+    {kind: "paper_suggestions", prepare: "prepare_runtime_literature_ai_task", commit: "commit_runtime_literature_ai_task", stages: {prepare: "retrieving", commit: "validating"}},
+    {kind: "reference_extraction", prepare: "prepare_runtime_literature_ai_task", commit: "commit_runtime_literature_ai_task", stages: {prepare: "retrieving", commit: "validating"}},
+    {kind: "matrix_synthesis", prepare: "prepare_runtime_literature_ai_task", commit: "commit_runtime_literature_ai_task", stages: {prepare: "retrieving", commit: "validating"}},
+  ],
 } as const;

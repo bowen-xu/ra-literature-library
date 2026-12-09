@@ -39,7 +39,10 @@ describe("research AI task drafts", () => {
     const draft = buildMatrixSynthesisTaskDraft(undefined, synthesisInput());
     expect(draft.scopeItems.map((item) => item.objectId))
       .toEqual(["anchor-a", "shared", "anchor-b"]);
-    expect(draft.matrixSynthesisContext?.inputs.map((item) => item.objectRevision))
+    const parsedGoal = JSON.parse(draft.userGoal) as {
+      matrixSynthesisContext?: { inputs: { objectRevision: number }[] };
+    };
+    expect(parsedGoal.matrixSynthesisContext?.inputs.map((item) => item.objectRevision))
       .toEqual([3, 1]);
   });
 

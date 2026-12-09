@@ -10,8 +10,8 @@ import {normalizeDetails, prepareTerm, validateDetails, type ConceptDetails} fro
 import type {NalStatement, NalTerm} from './nal-mutation.mts';
 import {readConcept, readTerm} from './plugin-backend-evidence.mts';
 import {snapshotJson} from './knowledge-support.mts';
-import {ConceptSerde, TermSerde} from '@research-assistant/workbench-backend-sdk/concepts';
-import {DefinitionClaimSerde, TermUsageSerde} from '@research-assistant/workbench-backend-sdk/knowledge-promotion/models';
+import {ConceptSerde, TermSerde} from './sdk-contracts/concepts.mts';
+import {DefinitionClaimSerde, TermUsageSerde} from './sdk-contracts/knowledge-promotion/models.mts';
 
 type Row = readonly DataValue[];
 type JsonObject = {readonly [key: string]: JsonValue};

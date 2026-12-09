@@ -3,12 +3,12 @@ import test from 'node:test';
 import {createHash} from 'node:crypto';
 import {CandidatePayloadSerde} from '@research-assistant/workbench-backend-sdk/candidate-contracts';
 import {AiTaskSpecDraftSerde} from '@research-assistant/workbench-backend-sdk/generation';
-import {PaperTaskPromptSerde, TaskPromptInputV1Serde} from '@research-assistant/workbench-backend-sdk/analysis-workflow/prompt';
-import {AnalysisWorkflowErrorSerde} from '@research-assistant/workbench-backend-sdk/analysis-workflow';
+import {PaperTaskPromptSerde, TaskPromptInputV1Serde} from './sdk-contracts/analysis-workflow/prompt.mts';
+import {AnalysisWorkflowErrorSerde} from './sdk-contracts/analysis-workflow.mts';
 import {defineSerde} from '@research-assistant/workbench-backend-sdk/serde';
 import {decideCandidate} from './analysis-workflow.mts';
 import {decodePayload, encodePayload} from '@research-assistant/workbench-backend-sdk/paper-context-wire';
-import {WorkflowDecisionV1Serde, WorkflowInputV1Serde} from '@research-assistant/workbench-backend-sdk/analysis-workflow/wire';
+import {WorkflowDecisionV1Serde, WorkflowInputV1Serde} from './sdk-contracts/analysis-workflow/wire.mts';
 import {buildDoclingPrompt, candidateRecovery, completionProjection, decideAnalysisWorkflow, decideTemplate, doclingRowDecision, genericReview, legacyPrompt, matrixContext, matrixEvidence, overviewTask, packSources, planAttempt, researchMessages, selectPages, selectionPreview, submissionScope, suggestionMessages, validateAttemptMessages, validateAttemptTurn, validateDoclingImages, validateDoclingSources, validateDraft, validateGeneration, validatePortraitEvidence, validatePortraitPaper, validatePortraitSources, validateResearchBundle, validateReuse, validateSources, validateStart, validateTaskScope} from './analysis-workflow.mts';
 
 test('analysis workflow validation preserves original gates', () => {

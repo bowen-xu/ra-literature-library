@@ -7,8 +7,6 @@ import {validateStructured} from './structured-validation.mts';
 import type {StructuredValidationInputV1} from '@research-assistant/workbench-backend-sdk/structured-validation';
 import {validateEditableTemplate, type EditableTemplateInput} from './editable-template.mts';
 import {selectUnreviewedFields} from './review-selection.mts';
-import {decideAnalysisWorkflow} from './analysis-workflow.mts';
-import type {WorkflowWireInputV1} from '@research-assistant/workbench-backend-sdk/analysis-workflow/wire';
 import {preparePaperContext} from './paper-context.mts';
 import type {PaperContextInputV1} from '@research-assistant/workbench-backend-sdk/paper-context-wire';
 
@@ -19,7 +17,6 @@ export function dispatchCatalog(request: CatalogDispatchRequest): CatalogDispatc
   const operation = requireCatalogOperation(request.operation);
   let result: unknown;
   switch (operation) {
-    case 'decideAnalysisWorkflow': result = decideAnalysisWorkflow(request.input as WorkflowWireInputV1); break;
     case 'projectContextMetadata': result = projectContextMetadataWire(request.input as ContextMetadataRequestV1); break;
     case 'validateStructured': result = validateStructured(request.input as StructuredValidationInputV1); break;
     case 'selectUnreviewedFields': {const input = request.input as {readonly resourceId: string; readonly resourceRevision: number; readonly pendingFieldIds: readonly string[]; readonly protectedFieldIds: readonly string[]; readonly reviewedFieldIds: readonly string[]}; result = {input, selectedFieldIds: selectUnreviewedFields(input.pendingFieldIds, input.protectedFieldIds, input.reviewedFieldIds)}; break;}

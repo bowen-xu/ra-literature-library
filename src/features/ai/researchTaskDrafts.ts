@@ -86,7 +86,23 @@ export function buildMatrixSynthesisTaskDraft(
     taskKind: "matrix_synthesis",
     providerId: "",
     ...(modelSelection === undefined ? {} : { modelSelection }),
-    userGoal: "仅从人工选择的矩阵单元和原文证据形成待审查的跨文献综合。",
+    userGoal: JSON.stringify({
+      goal: "仅从人工选择的矩阵单元和原文证据形成待审查的跨文献综合。",
+      matrixSynthesisContext: {
+        projectId: input.projectId,
+        matrixId: matrix.matrixId,
+        matrixRevision: matrix.matrixRevision,
+        viewKind: input.viewKind,
+        title: input.title.trim(),
+        scopeNote: input.scopeNote.trim(),
+        inputs: input.inputs.map((item) => ({
+          objectKind: "matrix_cell",
+          objectId: item.cellId,
+          objectRevision: item.cellRevision,
+          selectionReason: "用户显式选择为 AI 综合输入",
+        })),
+      },
+    }),
     pipelineVersion: "matrix-synthesis-runtime-v1",
     promptVersion: "matrix-synthesis-grounded-v1",
     outputSchemaVersion: 1,
@@ -94,20 +110,6 @@ export function buildMatrixSynthesisTaskDraft(
     maxOutputTokens: 3_000,
     timeoutMs: 90_000,
     scopeItems: evidenceAnchorIds.map((objectId) => ({ itemKind: "anchor", objectId })),
-    matrixSynthesisContext: {
-      projectId: input.projectId,
-      matrixId: matrix.matrixId,
-      matrixRevision: matrix.matrixRevision,
-      viewKind: input.viewKind,
-      title: input.title.trim(),
-      scopeNote: input.scopeNote.trim(),
-      inputs: input.inputs.map((item) => ({
-        objectKind: "matrix_cell",
-        objectId: item.cellId,
-        objectRevision: item.cellRevision,
-        selectionReason: "用户显式选择为 AI 综合输入",
-      })),
-    },
   };
 }
 

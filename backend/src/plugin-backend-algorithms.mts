@@ -22,8 +22,8 @@ import {
   type ConceptEvolutionEvent,
   type PaperFoundationSimilarity,
   type SharedFoundationConcept,
-} from '@research-assistant/workbench-backend-sdk/knowledge-promotion/algorithms';
-import type {FoundationRejectionV1} from '@research-assistant/workbench-backend-sdk/knowledge-promotion/foundations';
+} from './sdk-contracts/knowledge-promotion/algorithms.mts';
+import type {FoundationRejectionV1} from './sdk-contracts/knowledge-promotion/foundations.mts';
 import {rustTrim} from '@research-assistant/workbench-backend-sdk/rust-values';
 import {foundationResultSerde} from './analysis-workflow.mts';
 import {

@@ -59,8 +59,10 @@ function suggestionTask(
     maxInputTokens: 16_000,
     maxOutputTokens: 3_000,
     timeoutMs: 90_000,
-    scopeItems: [{ itemKind: "attachment", objectId: attachmentId }],
-    suggestionCandidateKind: candidateKind,
+    scopeItems: [
+      { itemKind: "attachment", objectId: attachmentId },
+      { itemKind: "suggestion_kind", objectId: candidateKind },
+    ],
   };
 }
 
@@ -450,7 +452,11 @@ export function PaperSuggestionPanel({
             <>
               <div className="paper-overview-scope">
                 <b>
-                  {suggestionKinds.find((kind) => kind.kind === preview.suggestionCandidateKind)?.label}
+                  {suggestionKinds.find((kind) => kind.kind === (
+                    preview.suggestionCandidateKind
+                    ?? preview.scopeItems.find((scope) => scope.itemKind === "suggestion_kind")?.objectId
+                    ?? selectedKind
+                  ))?.label}
                   {` · ${preview.providerId} · ${preview.modelId}`}
                 </b>
                 <small>

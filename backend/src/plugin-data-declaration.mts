@@ -6,6 +6,7 @@ import {
   LITERATURE_BROWSER_CAPTURE_STATEMENTS,
 } from './plugin-backend-browser-capture.mts';
 import {LITERATURE_AI_CANDIDATES_CAPABILITY} from './plugin-backend-ai-candidates.mts';
+import {LITERATURE_AI_TASK_STATEMENTS} from './plugin-backend-ai-tasks.mts';
 import {LITERATURE_PAPER_CONTEXT_STATEMENTS} from './plugin-backend-paper-context.mts';
 import {LITERATURE_ANALYSIS_WORKFLOW_STATEMENTS} from './plugin-backend-analysis-workflow.mts';
 import {LITERATURE_AI_CANDIDATE_STATEMENTS} from './plugin-data-ai-candidate-statements.mts';
@@ -87,6 +88,7 @@ export {LITERATURE_ADOPTED_TABLES, LITERATURE_FOREIGN_KEY_TARGETS, LITERATURE_TR
 
 export const LITERATURE_STATEMENTS: readonly StatementSpec[] = [
   ...DOI_WORK_STATEMENTS,
+  ...LITERATURE_AI_TASK_STATEMENTS,
   WORD_LIST_STATEMENT,
   WORD_ATTACHMENT_HASH_STATEMENT,
   WORD_SAVE_STATEMENT,
@@ -484,6 +486,8 @@ export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
   {name: 'create_runtime_paper_analysis_workflow', capability: LITERATURE_AI_CANDIDATES_CAPABILITY, access: 'write'},
   {name: 'complete_runtime_paper_analysis_workflow', capability: LITERATURE_AI_CANDIDATES_CAPABILITY, access: 'write'},
   {name: 'fail_runtime_paper_analysis_workflow', capability: LITERATURE_AI_CANDIDATES_CAPABILITY, access: 'write'},
+  {name: 'prepare_runtime_literature_ai_task', capability: LITERATURE_AI_CANDIDATES_CAPABILITY, access: 'read'},
+  {name: 'commit_runtime_literature_ai_task', capability: LITERATURE_AI_CANDIDATES_CAPABILITY, access: 'write'},
   WORD_LIST_OPERATION,
   WORD_SAVE_OPERATION,
   WORD_DELETE_OPERATION,

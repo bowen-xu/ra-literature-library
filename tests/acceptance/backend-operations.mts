@@ -161,6 +161,38 @@ try {
       assert.equal(canceledWorkflow.ok, true);
       assert.equal((canceledWorkflow.value as {status: string}).status, 'canceled');
 
+      // Wave 17: real plugin AI task prepare + commit via core.ai-artifacts + adopted ai_evidence_items.
+      const aiRunId = 'run-lit-ai-e2e-1';
+      await store.query(db => db.run(
+        "insert into ai_runs (id, task_kind, status, provider_id, model_id, pipeline_version, prompt_version, output_schema_version, user_goal, scope_hash, input_item_count, max_input_tokens, max_output_tokens, timeout_ms, created_at, updated_at) values (?1, 'selection_explanation', 'generating', 'fixture-generation', 'fixture-v1', 'selection-runtime-v1', 'selection-quote-first-v1', 1, 'Explain anchor.', ?2, 1, 4096, 1024, 5000, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
+        [aiRunId, 'a'.repeat(64)],
+      ));
+      const aiTaskRun = {
+        id: aiRunId,
+        taskKind: 'selection_explanation',
+        userGoal: 'Explain anchor.',
+        scopeHash: 'a'.repeat(64),
+        scopeItems: [{itemKind: 'anchor', objectId: anchorId, parentObjectId: null, contentSha256: null, objectRevision: null}],
+      };
+      const preparedAiTask = await callOp(context, litKey, 'literature.ai-candidates', 'prepare_runtime_literature_ai_task', {run: aiTaskRun});
+      assert.equal(preparedAiTask.ok, true, `prepare_runtime_literature_ai_task should succeed: ${JSON.stringify(preparedAiTask)}`);
+      assert.equal((preparedAiTask.value as {messages: unknown[]}).messages.length, 2);
+      const committedAiTask = await callOp(context, litKey, 'literature.ai-candidates', 'commit_runtime_literature_ai_task', {
+        run: aiTaskRun,
+        response: {
+          modelId: 'fixture-v1',
+          content: JSON.stringify({
+            kind: 'selection_explanation_v1',
+            schemaVersion: 1,
+            statements: [{id: 's1', text: 'Grounded explanation.', epistemicRole: 'source_paraphrase', evidenceItemIds: ['ev-quote']}],
+            uncertainties: [],
+          }),
+        },
+      }, 'req-ai-task-commit-1');
+      assert.equal(committedAiTask.ok, true, `commit_runtime_literature_ai_task should succeed: ${JSON.stringify(committedAiTask)}`);
+      assert.equal((committedAiTask.value as {status: string}).status, 'needs_review');
+      assert.match((committedAiTask.value as {outputHash: string}).outputHash, /^[0-9a-f]{64}$/u);
+
       exportCounts = await checkResearchExport(runtime);
     } finally {
       await runtime.close();

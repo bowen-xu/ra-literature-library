@@ -11,8 +11,8 @@ import {
   type OperationContext,
   type OperationHandler,
 } from '@research-assistant/workbench-backend-sdk/plugin-backend';
-import {ConceptMergeImpactSerde} from '@research-assistant/workbench-backend-sdk/knowledge-promotion/identity';
-import {ConceptSerde} from '@research-assistant/workbench-backend-sdk/concepts';
+import {ConceptMergeImpactSerde} from './sdk-contracts/knowledge-promotion/identity.mts';
+import {ConceptSerde} from './sdk-contracts/concepts.mts';
 import {writeShape} from '@research-assistant/workbench-backend-sdk/serde';
 import {encodeCanonicalJsonValue, encodeJsonValue} from '@research-assistant/workbench-backend-sdk/json-wire';
 import type {JsonEncodeValue} from '@research-assistant/workbench-backend-sdk/json-wire';

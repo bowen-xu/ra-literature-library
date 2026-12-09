@@ -31,7 +31,7 @@ import {
 import {readCatalogItem} from './plugin-backend-catalog.mts';
 import {readConcept, readTerm} from './plugin-backend-evidence.mts';
 import {snapshotJson} from './knowledge-support.mts';
-import {KnowledgeConceptSerde, KnowledgeTermSerde} from '@research-assistant/workbench-backend-sdk/knowledge-snapshot';
+import {KnowledgeConceptSerde, KnowledgeTermSerde} from './sdk-contracts/knowledge-snapshot.mts';
 
 type Row = readonly DataValue[];
 type JsonObject = {readonly [key: string]: JsonValue};

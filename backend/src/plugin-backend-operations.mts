@@ -17,6 +17,7 @@ import {
 import {assertNalCacheV1Safe, decodeNalContent, decodeStoredNalRow, prepareNalSavePlan} from './nal-query-backend.mts';
 import {createLiteratureBibliographyHandlers} from './plugin-backend-bibliography.mts';
 import {createLiteratureAiCandidateHandlers} from './plugin-backend-ai-candidates.mts';
+import {createLiteratureAiTaskHandlers} from './plugin-backend-ai-tasks.mts';
 import {createPaperContextOperationHandlers} from './plugin-backend-paper-context.mts';
 import {createLiteratureAnalysisWorkflowHandlers} from './plugin-backend-analysis-workflow.mts';
 import {createLiteratureBrowserCaptureHandlers} from './plugin-backend-browser-capture.mts';
@@ -137,6 +138,7 @@ export function createLiteratureBackendHandlers(): Readonly<Record<string, Opera
     ...createLiteratureCatalogHandlers(),
     ...createLiteratureBibliographyHandlers(),
     ...createLiteratureAiCandidateHandlers(),
+    ...createLiteratureAiTaskHandlers(),
     ...createPaperContextOperationHandlers(),
     ...createLiteratureBrowserCaptureHandlers(),
     ...createLiteratureContextSourceHandlers(),

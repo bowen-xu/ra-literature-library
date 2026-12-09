@@ -1,7 +1,7 @@
 /** Reference validation and save-value preparation migrated from the native plugin. */
 
-import {ReferenceMetadataFieldSerde, ReferenceRecordDraftSerde} from '@research-assistant/workbench-backend-sdk/reference-records';
-import type {ReferenceRecordDraft, ReferenceRecordPlanV1} from '@research-assistant/workbench-backend-sdk/reference-records';
+import {ReferenceMetadataFieldSerde, ReferenceRecordDraftSerde} from './sdk-contracts/reference-records.mts';
+import type {ReferenceRecordDraft, ReferenceRecordPlanV1} from './sdk-contracts/reference-records.mts';
 import {rustTrim} from '@research-assistant/workbench-backend-sdk/rust-values';
 import {defineSerde} from '@research-assistant/workbench-backend-sdk/serde';
 

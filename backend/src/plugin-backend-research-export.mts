@@ -18,7 +18,7 @@ import {
   type OperationHandler,
 } from '@research-assistant/workbench-backend-sdk/plugin-backend';
 import {decodeJsonValue} from '@research-assistant/workbench-backend-sdk/json-wire';
-import {MAX_EXPORT_BYTES} from '@research-assistant/workbench-backend-sdk/research-export';
+import {MAX_EXPORT_BYTES} from './sdk-contracts/research-export.mts';
 import {prepareResearchExport, MAX_EXPORT_RECORDS} from './research-export.mts';
 import {RESEARCH_EXPORT_DATASETS, RESEARCH_EXPORT_NOW, type ExportDataset} from './plugin-data-export-statements.mts';
 import {fieldString, invalid, isRecord, payloadRecord, requiredRow, rowText} from './knowledge-support.mts';
