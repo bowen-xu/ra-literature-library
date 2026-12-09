@@ -2,6 +2,7 @@ import { isVisionByLogicAttachment, visionByLogicReadingFields } from "./visionB
 import { decodeAiCandidatePayload, overviewFieldTitle, type AiCandidate, type PaperAnalysisWorkflow,
   type AiOverviewConfirmationBatch } from "@research-assistant/core/ai";
 import type { AiAssistanceGateway } from "@research-assistant/workbench-preview/ai-assistance-gateway";
+import type { LiteratureAiCandidateGateway } from "../../../../../src/services/aiCandidateGateway";
 import { STRUCTURED_READING_UNIT_KINDS, type StructuredReadingUnit } from "../../../../../src/domain/knowledge/index";
 import { getLiteratureGateway } from "../../../../../src/public/literatureGateway.ts";
 import { browserKnowledgeStorage } from "../../../../../src/services/browserKnowledgeStorage";
@@ -15,7 +16,7 @@ interface CandidateStore {
 }
 
 /** Data-only adapter: extraction, review and formal records use the production UI. */
-export function mockPaperTemplateGateway(storage: Storage, store: CandidateStore): Partial<AiAssistanceGateway> {
+export function mockPaperTemplateGateway(storage: Storage, store: CandidateStore): Partial<AiAssistanceGateway & LiteratureAiCandidateGateway> {
   const workflows: PaperAnalysisWorkflow[] = JSON.parse(storage.getItem("template-workflows") ?? "[]");
   const batches: AiOverviewConfirmationBatch[] = JSON.parse(storage.getItem("template-confirmations") ?? "[]");
   const priorUnits: Record<string, readonly StructuredReadingUnit[]> = JSON.parse(storage.getItem("template-confirmation-prior-units") ?? "{}");

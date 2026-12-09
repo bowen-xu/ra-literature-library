@@ -9,7 +9,7 @@ import {
   type StructuredStartupImport,
 } from "@research-assistant/core/structured-resources";
 import type { StructuredResourceGateway } from "@research-assistant/workbench-preview/structured-resource-gateway";
-import { getAiAssistanceGateway } from "@research-assistant/workbench-preview/ai-assistance-gateway";
+import { getLiteratureAiCandidateGateway } from "../../../../../src/public/aiCandidateGateway.ts";
 import { getResearchKnowledgeGateway } from "../../../../../src/public/knowledgeGateway.ts";
 import { decodeStructuredState, encodeStructuredState } from "./mockStructuredStateCodec";
 import { importMockStructuredPaper } from "./mockStructuredLegacy";
@@ -235,7 +235,7 @@ export function createMockStructuredResources(storage: Storage, options: {
       if (state.sources?.[id]) return structuredClone(state.sources[id]);
       const resource = get(id);
       if (!resource.paperId) return [];
-      const candidates = await getAiAssistanceGateway().listCandidates();
+      const candidates = await getLiteratureAiCandidateGateway().listCandidates();
       const content = JSON.stringify(resource.content);
       const candidate = candidates.find(value =>
         value.evidenceBundle.items.every((source: AiEvidenceItem) => source.paperId === resource.paperId) &&
@@ -344,7 +344,7 @@ export function createMockStructuredResources(storage: Storage, options: {
     importStartup: async draft => {
       if (draft.catalog !== undefined) importCatalog(draft.catalog);
       const [candidates, units] = await Promise.all([
-        getAiAssistanceGateway().listCandidates(), getResearchKnowledgeGateway().listReadingUnits(),
+        getLiteratureAiCandidateGateway().listCandidates(), getResearchKnowledgeGateway().listReadingUnits(),
       ]);
       const paperIds = [...new Set([
         ...candidates.filter(candidate => ["paper_portrait_v1", "paper_overview_unit_v1"].includes(candidate.candidateKind))

@@ -8,13 +8,15 @@ import type { ResearchKnowledgeGateway } from "../../services/knowledgeGateway";
 import { researchKnowledgeErrorMessage } from "../../services/knowledgeGateway";
 import { ContentTrustIndicator } from "@research-assistant/workbench-sdk/ui";
 import type { AiAssistanceGateway } from "@research-assistant/workbench-sdk/ai-assistance";
+import { resolveLiteratureAiCandidateGateway, type LiteratureAiCandidateGateway } from "../../services/aiCandidateGateway";
 import { OverviewFieldSources } from "./OverviewFieldSources";
 import { notify } from "@research-assistant/workbench-sdk/feedback";
 import { ReadingReviewHeading } from "./ReadingReviewHeading";
 import { overviewFieldTrustStatus } from "./structuredReadingReviewModel";
 import { readingFieldColor } from "./readingFieldSources";
 
-export function ReadingRecord({ unit, gateway, onSaved, candidates, aiGateway, color }: { readonly color?: string | undefined; readonly candidates: readonly AiCandidate[]; readonly aiGateway: AiAssistanceGateway; readonly unit: StructuredReadingUnit; readonly gateway: ResearchKnowledgeGateway; readonly onSaved: () => Promise<void> }): React.JSX.Element {
+export function ReadingRecord({ unit, gateway, onSaved, candidates, aiGateway, color }: { readonly color?: string | undefined; readonly candidates: readonly AiCandidate[]; readonly aiGateway: AiAssistanceGateway & Partial<LiteratureAiCandidateGateway>; readonly unit: StructuredReadingUnit; readonly gateway: ResearchKnowledgeGateway; readonly onSaved: () => Promise<void> }): React.JSX.Element {
+  const candidateGateway = resolveLiteratureAiCandidateGateway(aiGateway);
   const [value, setValue] = useState<string>();
   const [busy, setBusy] = useState(false);
   async function save(): Promise<void> {
@@ -46,9 +48,9 @@ export function ReadingRecord({ unit, gateway, onSaved, candidates, aiGateway, c
       if (field.statements.map(statement => statement.text.trim()).filter(Boolean).join("\n\n") !== unit.body.trim()) {
         const first = field.statements[0]; if (first === undefined) return;
         const next = { ...payload, fields: payload.fields.map(value => value !== field ? value : { ...value, statements: [{ ...first, text: unit.body, evidenceItemIds: [...new Set(field.statements.flatMap(statement => statement.evidenceItemIds))], ...(field.statements.some(statement => statement.evidenceQuotes !== undefined) ? { evidenceQuotes: [...new Map(field.statements.flatMap(statement => statement.evidenceQuotes ?? []).map(source => [source.evidenceItemId, source])).values()] } : {}) }] }) };
-        current = await aiGateway.reviseCandidate({ candidateId: candidate.id, expectedRevision: candidate.currentRevision, payload: next, changeReason: `human_structured_reading_edit:${field.field}` });
+        current = await candidateGateway.reviseCandidate({ candidateId: candidate.id, expectedRevision: candidate.currentRevision, payload: next, changeReason: `human_structured_reading_edit:${field.field}` });
       }
-      await aiGateway.confirmOverviewFields({ candidateId: current.id, candidateRevision: current.currentRevision, fieldKinds: [field.field], scopeKind: "field", idempotencyKey: crypto.randomUUID() });
+      await candidateGateway.confirmOverviewFields({ candidateId: current.id, candidateRevision: current.currentRevision, fieldKinds: [field.field], scopeKind: "field", idempotencyKey: crypto.randomUUID() });
       await onSaved();
     } catch (reason) { notify.error(aiAssistanceErrorMessage(reason)); }
     finally { setBusy(false); }
@@ -64,7 +66,7 @@ export function ReadingRecord({ unit, gateway, onSaved, candidates, aiGateway, c
 
 export function TemplateReadingRecords({ template, units: allUnits, excludedUnitIds = [], gateway, onSaved, candidates, aiGateway }: {
   readonly candidates: readonly AiCandidate[];
-  readonly aiGateway: AiAssistanceGateway;
+  readonly aiGateway: AiAssistanceGateway & Partial<LiteratureAiCandidateGateway>;
   readonly template: PaperTemplateSnapshot | undefined;
   readonly units: readonly StructuredReadingUnit[];
   readonly excludedUnitIds?: readonly string[];

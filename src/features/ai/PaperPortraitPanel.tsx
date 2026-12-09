@@ -9,7 +9,7 @@ import { ReadingTemplateDialog } from "./resources/ReadingTemplateDialog";
 import { ManagedReadingTemplate } from "./resources/ManagedReadingTemplate";
 import { LayoutTemplate, MessagesSquare, Plus, RefreshCw, Sparkles, Settings2, X } from "lucide-react";
 import { DialogHeading } from "@ariakit/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   DEFAULT_PORTRAIT_CATALOG, portraitGenerationGoal, type CustomPortraitDimension, type PortraitCatalog, type PortraitTagCatalog, type PortraitTagDimension,
   selectPaperPortraitTemplate, type AiCandidate,
@@ -29,6 +29,7 @@ import { openAgentConversation } from "@research-assistant/workbench-sdk/agent-u
 import { PortraitSources } from "./PortraitSources";
 import { loadPortraitCatalog, savePortraitCatalog } from "./portraitCatalogPreferences";
 import { loadPaperCandidates } from "./paperCandidateRequests";
+import { resolveLiteratureAiCandidateGateway, type LiteratureAiCandidateGateway } from "../../services/aiCandidateGateway";
 import { PortraitHistoryControls, PortraitHistoryProvider, portraitHistoryKeyDown, usePortraitEditHistory, usePortraitHistoryBusy } from "./PortraitEditHistory";
 import { subscribePaperReadingChanged } from "./readingPanelEvents";
 import "./PaperPortraitPanel.css";
@@ -50,7 +51,7 @@ interface PaperPortraitPanelProps {
   readonly selectedAttachmentIds?: readonly string[];
   readonly onSourceSelectionChanged?: (ids: readonly string[]) => void;
   readonly item: LiteratureItem;
-  readonly gateway: AiAssistanceGateway;
+  readonly gateway: AiAssistanceGateway & Partial<LiteratureAiCandidateGateway>;
   readonly onConfirmedTemplateChanged?: (template: PaperTemplateSnapshot | undefined, state: PortraitTemplateState) => void;
 }
 export function PaperPortraitPanel(props: PaperPortraitPanelProps): React.JSX.Element {
@@ -68,6 +69,7 @@ function PaperPortraitPanelContent({ item, gateway, onConfirmedTemplateChanged, 
   const setAttachmentIds = onSourceSelectionChanged ?? setLocalAttachmentIds;
   const [selection, setSelection] = useState<LlmModelSelection>();
   const generation = usePaperPortraitRun(gateway, item.id);
+  const candidateGateway = useMemo(() => resolveLiteratureAiCandidateGateway(gateway), [gateway]);
   const { runId } = generation;
   const generating = generation.preparing || runId !== undefined && !generation.terminalUnknown;
   const canCancel = runId !== undefined && !generation.terminalUnknown;
@@ -132,7 +134,7 @@ function PaperPortraitPanelContent({ item, gateway, onConfirmedTemplateChanged, 
   async function reload(): Promise<void> {
     const request = ++candidateRequest.current;
     try {
-      const all = await loadPaperCandidates(gateway, item.id);
+      const all = await loadPaperCandidates(candidateGateway, item.id);
       if (alive.current && candidatePaper.current === item.id && request === candidateRequest.current) {
         setCandidates(all.filter(value => value.candidateKind === "paper_portrait_v1"
           && value.evidenceBundle.items.length > 0
@@ -150,9 +152,9 @@ function PaperPortraitPanelContent({ item, gateway, onConfirmedTemplateChanged, 
     void reload().catch(() => { if (active && alive.current) { setLoadError(true); } })
       .finally(() => { if (active && alive.current) setLoading(false); });
     return () => { active = false; alive.current = false; candidateRequest.current++; };
-  }, [gateway, item.id]);
+  }, [candidateGateway, item.id]);
 
-  useEffect(() => subscribePaperReadingChanged(item.id, () => { void reload().catch(reason => notify.error(aiAssistanceErrorMessage(reason))); }, eventSourceId.current), [gateway, item.id]);
+  useEffect(() => subscribePaperReadingChanged(item.id, () => { void reload().catch(reason => notify.error(aiAssistanceErrorMessage(reason))); }, eventSourceId.current), [candidateGateway, item.id]);
 
   useEffect(() => {
     const selected = selectPaperPortraitTemplate(candidates, item.id);

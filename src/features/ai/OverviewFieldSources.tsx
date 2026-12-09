@@ -1,29 +1,30 @@
 import { ArrowUpRight } from "lucide-react";
 import type { AiCandidate, AiEvidenceItem, PaperOverviewFieldV1 } from "@research-assistant/core/ai";
-import type { AiAssistanceGateway } from "@research-assistant/workbench-sdk/ai-assistance";
 import { aiAssistanceErrorMessage } from "@research-assistant/workbench-sdk/ai-assistance";
 import { notify } from "@research-assistant/workbench-sdk/feedback";
 import { ControlHint } from "@research-assistant/workbench-sdk/overlay";
+import { resolveLiteratureAiCandidateGateway, type LiteratureAiCandidateGateway } from "../../services/aiCandidateGateway";
 import { inspectAiReadingSource, readingSourceForAiEvidence } from "./aiEvidenceNavigation";
 import { fieldReadingSources } from "./readingFieldSources";
 
 export function OverviewFieldSources({ candidate, field, gateway, onChanged, onOpenEvidence, inline = false }: {
   readonly candidate: AiCandidate;
   readonly field: PaperOverviewFieldV1;
-  readonly gateway: AiAssistanceGateway;
+  readonly gateway?: Partial<LiteratureAiCandidateGateway>;
   readonly onChanged: (candidate: AiCandidate) => void;
   readonly onOpenEvidence?: (evidence: AiEvidenceItem) => Promise<void>;
   readonly inline?: boolean;
 }): React.JSX.Element | null {
   const sources = fieldReadingSources(candidate, field);
   if (sources.length === 0) return null;
+  const candidateGateway = resolveLiteratureAiCandidateGateway(gateway);
   async function inspect(evidence: AiEvidenceItem): Promise<void> {
     try {
       if (["stale", "missing"].includes(evidence.currentAnchorStatus)) throw new Error("来源已变化或不可用，请重新核对。");
       if (onOpenEvidence === undefined) await inspectAiReadingSource(readingSourceForAiEvidence(evidence));
       else await onOpenEvidence(evidence);
-      await gateway.recordEvidenceInspection(candidate.id, candidate.currentRevision, evidence.id);
-      const updated = (await gateway.listCandidates()).find(value => value.id === candidate.id);
+      await candidateGateway.recordEvidenceInspection(candidate.id, candidate.currentRevision, evidence.id);
+      const updated = (await candidateGateway.listCandidates()).find(value => value.id === candidate.id);
       if (updated !== undefined) onChanged(updated);
     } catch (reason) { notify.error(aiAssistanceErrorMessage(reason)); }
   }

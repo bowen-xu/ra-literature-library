@@ -11,6 +11,7 @@ export const LITERATURE_HOST_PORTS = {
   derivedViews: "literature.derived-views",
   referenceRecords: "literature.reference-records",
   researchExport: "literature.research-export",
+  aiCandidates: "literature.ai-candidates",
   /** Read by other plugins through the capability of the same name. */
   citations: "source.citations",
 } as const;

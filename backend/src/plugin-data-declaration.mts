@@ -5,6 +5,8 @@ import {
   CONNECTOR_CAPTURE_CAPABILITY,
   LITERATURE_BROWSER_CAPTURE_STATEMENTS,
 } from './plugin-backend-browser-capture.mts';
+import {LITERATURE_AI_CANDIDATES_CAPABILITY} from './plugin-backend-ai-candidates.mts';
+import {LITERATURE_AI_CANDIDATE_STATEMENTS} from './plugin-data-ai-candidate-statements.mts';
 import {LITERATURE_CATALOG_STATEMENTS} from './plugin-data-catalog-statements.mts';
 import {LITERATURE_EVIDENCE_STATEMENTS} from './plugin-data-evidence-statements.mts';
 import {LITERATURE_EXPORT_STATEMENTS} from './plugin-data-export-statements.mts';
@@ -370,6 +372,7 @@ export const LITERATURE_STATEMENTS: readonly StatementSpec[] = [
   ...LITERATURE_KNOWLEDGE_STATEMENTS,
   ...LITERATURE_ALGORITHM_STATEMENTS,
   ...LITERATURE_EXPORT_STATEMENTS,
+  ...LITERATURE_AI_CANDIDATE_STATEMENTS,
 ];
 
 export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
@@ -460,6 +463,11 @@ export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
   {name: 'lookup_reading_submission', capability: LITERATURE_READING_SESSIONS_CAPABILITY, access: 'read'},
   {name: 'prepare_reading_submission', capability: LITERATURE_READING_SESSIONS_CAPABILITY, access: 'write'},
   {name: 'handle_browser_capture', capability: CONNECTOR_CAPTURE_CAPABILITY, access: 'write'},
+  {name: 'list_runtime_ai_candidates', capability: LITERATURE_AI_CANDIDATES_CAPABILITY, access: 'read'},
+  {name: 'record_runtime_ai_evidence_inspection', capability: LITERATURE_AI_CANDIDATES_CAPABILITY, access: 'write'},
+  {name: 'revise_runtime_ai_candidate', capability: LITERATURE_AI_CANDIDATES_CAPABILITY, access: 'write'},
+  {name: 'confirm_runtime_ai_overview_fields', capability: LITERATURE_AI_CANDIDATES_CAPABILITY, access: 'write'},
+  {name: 'undo_runtime_ai_overview_confirmation', capability: LITERATURE_AI_CANDIDATES_CAPABILITY, access: 'write'},
   WORD_LIST_OPERATION,
   WORD_SAVE_OPERATION,
   WORD_DELETE_OPERATION,
@@ -476,7 +484,7 @@ export const LITERATURE_PLUGIN_DATA = {
     'core_note_block_assets_v1', 'core_note_revision_assets_v1', 'core_reading_note_tags_v1', 'core_ai_runs_v1', 'core_ai_scope_items_v1',
     'core_ai_run_stages_v1', 'core_ai_evidence_bundles_v1', 'core_ai_candidates_v1', 'core_ai_candidate_revisions_v1',
     'core_ai_candidate_summary_versions_v1'] as readonly string[],
-  participants: ['core.tags', 'core.project-members', 'core.notes', 'core.content-objects', 'core.docling', 'core.ai', 'core.os', 'core.http',
+  participants: ['core.tags', 'core.project-members', 'core.notes', 'core.content-objects', 'core.docling', 'core.ai', 'core.ai-artifacts', 'core.os', 'core.http',
     'core.external-files', 'core.agent-sessions'] as readonly string[],
   migrations: [{version: 1, path: 'data/0001-doi-background.v1.sql'}] as readonly {readonly version: number; readonly path: string}[],
   statements: LITERATURE_STATEMENTS,

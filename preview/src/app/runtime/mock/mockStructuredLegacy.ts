@@ -1,7 +1,7 @@
 import { selectPaperPortraitTemplate, type AiAtomicStatementV1, type AiCandidateRevision, type AiEvidenceItem, type PaperOverviewFieldV1 } from "@research-assistant/core/ai";
 import type { ReadingProfileRef } from "../../../../../src/domain/knowledge/index";
 import type { StructuredLegacyImport, StructuredResource, StructuredResourceWrite } from "@research-assistant/core/structured-resources";
-import { getAiAssistanceGateway } from "@research-assistant/workbench-preview/ai-assistance-gateway";
+import { getLiteratureAiCandidateGateway } from "../../../../../src/public/aiCandidateGateway.ts";
 import { getResearchKnowledgeGateway } from "../../../../../src/public/knowledgeGateway.ts";
 import { adoptMockStructuredTemplate } from "./mockStructuredReview";
 import { importMockLegacyTemplate } from "./mockStructuredLegacyTemplate";
@@ -18,7 +18,7 @@ export async function importMockStructuredPaper(
     readonly proposeTemplate: (request: StructuredResourceWrite) => Promise<void>;
   },
 ): Promise<void> {
-  const candidates = await getAiAssistanceGateway().listCandidates();
+  const candidates = await getLiteratureAiCandidateGateway().listCandidates();
   const portraitSelection = selectPaperPortraitTemplate(candidates, request.paperId);
   const portrait = portraitSelection?.candidate.revisions
     .find(value => value.revision === portraitSelection.revision)?.payload;

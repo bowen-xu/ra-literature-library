@@ -6,10 +6,11 @@ import {
   type AiTaskPreview, type AiTaskSpecDraft, type PaperPortraitCandidateV1,
 } from "@research-assistant/core/ai";
 import type { AiAssistanceGateway } from "@research-assistant/workbench-preview/ai-assistance-gateway";
+import type { LiteratureAiCandidateGateway } from "../../../../../src/services/aiCandidateGateway";
 import { getLiteratureGateway } from "../../../../../src/public/literatureGateway.ts";
 
 /** Static fixtures behind the production gateway; no provider or private PDF is contacted. */
-export function mockPaperPortraitGateway(storage: Storage): Partial<AiAssistanceGateway> {
+export function mockPaperPortraitGateway(storage: Storage): Partial<AiAssistanceGateway & LiteratureAiCandidateGateway> {
   let candidates: AiCandidate[] = JSON.parse(storage.getItem("portrait-candidates") ?? "[]");
   const runs = new Map<string, AiRun>();
   const previews = new Map<string, AiTaskPreview>();

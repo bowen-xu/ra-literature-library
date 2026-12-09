@@ -35,4 +35,8 @@ export const BACKEND_WRITE_OPERATIONS = new Set<string>([
   "analyze_runtime_shared_foundations",
   "merge_runtime_duplicate_candidate",
   "undo_runtime_merge_operation",
+  "record_runtime_ai_evidence_inspection",
+  "revise_runtime_ai_candidate",
+  "confirm_runtime_ai_overview_fields",
+  "undo_runtime_ai_overview_confirmation",
 ]);

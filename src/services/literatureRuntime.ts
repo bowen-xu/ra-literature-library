@@ -10,6 +10,8 @@ import type {DerivedResearchViewGateway, EvidenceGateway, EvidenceMatrixGateway,
 import {diagnosticError, nativeTerminationMessage} from "./literatureRuntimeDiagnostics";
 import {BACKEND_WRITE_OPERATIONS} from "./literatureRuntimeWrites";
 import {attachmentBytes, readingState, readingStateArguments, type AttachmentByteResponse, type ReadingPositionResponse} from "./literatureAttachmentTransport";
+import type {LiteratureAiCandidateGateway} from "./aiCandidateGateway";
+import {decodeAiCandidate, decodeAiCandidateListBestEffort, decodeAiOverviewConfirmationResult} from "./aiCandidateDecoders";
 
 /** Existing methods needed by the production literature workspace. The plugin
  * owns this port; the host only sees capability requests. */
@@ -35,6 +37,7 @@ export interface RuntimeLiteraturePort {
     & Partial<Pick<ResearchKnowledgeGateway, "captureConceptUsage" | "saveDefinitionClaim" | "listDefinitionClaims" | "listRevisions" | "searchRelationNodes" | "saveRelationAssertion" | "listRelationAssertions" | "previewConceptMerge" | "mergeConcepts" | "splitConcepts" | "listConceptIdentityEvents" | "analyzeConceptEvolution" | "getConceptAlgorithmRun" | "analyzeSharedFoundations">>;
   /** Startup synchronizes the original query cache through its existing CAS. */
   readonly queries: NalQueryGateway;
+  readonly aiCandidates?: LiteratureAiCandidateGateway;
 }
 function record(value: unknown): Record<string, unknown> | undefined {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
@@ -583,5 +586,38 @@ export function createRuntimeLiteraturePort(transport: PluginTransport, options:
       read: readQueries,
       save: async (value, expectedRevision) => queryStore(await call("literature.nal-query-collections", "save_runtime_nal_query_collections", {value, expectedRevision})),
     } satisfies RuntimeLiteraturePort["queries"]),
+    aiCandidates: Object.freeze({
+      async listCandidates(projectId, scope) {
+        const value = await call("literature.ai-candidates", "list_runtime_ai_candidates", {
+          ...(projectId === undefined ? {} : {projectId}),
+          ...(scope === undefined ? {} : {paperId: scope.paperId}),
+        });
+        const decoded = decodeAiCandidateListBestEffort(value);
+        if (decoded === undefined) return mismatch();
+        return decoded;
+      },
+      async reviseCandidate(draft) {
+        const decoded = decodeAiCandidate(await call("literature.ai-candidates", "revise_runtime_ai_candidate", {...draft}));
+        if (decoded === undefined) return mismatch();
+        return decoded;
+      },
+      async confirmOverviewFields(draft) {
+        const decoded = decodeAiOverviewConfirmationResult(await call("literature.ai-candidates", "confirm_runtime_ai_overview_fields", {...draft}));
+        if (decoded === undefined) return mismatch();
+        return decoded;
+      },
+      async undoOverviewConfirmation(draft) {
+        const decoded = decodeAiOverviewConfirmationResult(await call("literature.ai-candidates", "undo_runtime_ai_overview_confirmation", {...draft}));
+        if (decoded === undefined) return mismatch();
+        return decoded;
+      },
+      async recordEvidenceInspection(candidateId, candidateRevision, evidenceItemId) {
+        const value = await call("literature.ai-candidates", "record_runtime_ai_evidence_inspection", {
+          candidateId, candidateRevision, evidenceItemId,
+        });
+        if (typeof value !== "boolean") return mismatch();
+        return value;
+      },
+    } satisfies NonNullable<RuntimeLiteraturePort["aiCandidates"]>),
   });
 }

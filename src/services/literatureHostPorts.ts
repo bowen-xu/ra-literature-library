@@ -3,6 +3,7 @@ import {hasPlatformCapabilities} from "@research-assistant/workbench-sdk/environ
 import type {CollectionGateway} from "../public/contracts/collectionGateway";
 import type {NalGateway, NalQueryGateway} from "../public/contracts/nalGateway";
 import type {DerivedResearchViewGateway, EvidenceGateway, EvidenceMatrixGateway, LiteratureGateway, ReferenceRecordGateway, ResearchExportGateway, ResearchKnowledgeGateway} from "../public/contracts/domainGateways";
+import type {LiteratureAiCandidateGateway} from "./aiCandidateGateway";
 import {LITERATURE_HOST_PORTS as ports} from "../public/hostPorts";
 
 /** The application's explicit choice for this run, then the browser's own port.
@@ -23,6 +24,7 @@ export const resolveEvidencePort = (fallback: EvidenceGateway): EvidenceGateway 
 export const resolveEvidenceMatrixPort = (fallback: EvidenceMatrixGateway): EvidenceMatrixGateway => resolve(ports.evidenceMatrix, fallback);
 export const resolveDerivedViewPort = (fallback: DerivedResearchViewGateway): DerivedResearchViewGateway => resolve(ports.derivedViews, fallback);
 export const resolveReferenceRecordPort = (fallback: ReferenceRecordGateway): ReferenceRecordGateway => resolve(ports.referenceRecords, fallback);
+export const resolveAiCandidatePort = (fallback: LiteratureAiCandidateGateway): LiteratureAiCandidateGateway => resolve(ports.aiCandidates, fallback);
 
 /** Export always keeps the browser's refusal port in a plain browser. */
 export function resolveResearchExportPort(browserFallback: ResearchExportGateway): ResearchExportGateway {

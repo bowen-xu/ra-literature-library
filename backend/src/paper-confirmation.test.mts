@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type {AiCandidate} from '@research-assistant/core/ai';
-import {decodePayload, encodePayload} from '@research-assistant/workbench-backend-sdk/paper-context-wire';
-import {PaperConfirmationInputV1Serde, PaperConfirmationResultV1Serde} from '@research-assistant/workbench-backend-sdk/paper-confirmation/wire';
-import {fieldAnchors, fieldPlan, normalizePaperDraft, preparePaperConfirmation, preparePaperConfirmationWire, prepareUnit, type PaperConfirmationInput} from './paper-confirmation.mts';
+import {fieldAnchors, fieldPlan, normalizePaperDraft, preparePaperConfirmation, prepareUnit, type PaperConfirmationInput} from './paper-confirmation.mts';
 
 function fixture(): {candidate: AiCandidate; overview: any} {
   const overview = {
@@ -74,20 +72,4 @@ test('catalog dispatcher preparation exposes migrated paper confirmation operati
   const input: PaperConfirmationInput = {kind: 'overviewReplay', requestedCandidateId: 'a', batchCandidateId: 'b'};
   const result = preparePaperConfirmation(input);
   assert.deepEqual(result, {status: 'rejected', error: {code: 'invalid_input', message: '确认幂等键已用于其他候选'}});
-});
-
-test('paper confirmation catalog wire roundtrip carries the decision CBOR', () => {
-  const input = {kind: 'overviewReplay', requestedCandidateId: 'same', batchCandidateId: 'same'} as const;
-  const wire = {cborBase64: encodePayload(input, PaperConfirmationInputV1Serde)};
-  const outcome = preparePaperConfirmationWire(wire);
-  assert.deepEqual(outcome.input, wire);
-  assert.deepEqual(decodePayload(outcome.resultCborBase64, PaperConfirmationResultV1Serde), {Ok: {kind: 'overviewReplay'}});
-});
-
-test('paper confirmation wire keeps BigInt unit revisions and Rust result envelopes', () => {
-  const input = {kind: 'unit', scopeKey: 'unit', input: {kind: 'revision', previousSnapshot: null, currentRevision: 3n, expectedRevision: 3n}} as const;
-  const outcome = preparePaperConfirmationWire({cborBase64: encodePayload(input, PaperConfirmationInputV1Serde)});
-  assert.deepEqual(decodePayload(outcome.resultCborBase64, PaperConfirmationResultV1Serde), {
-    Ok: {kind: 'unit', decision: {kind: 'revision', result: {Ok: 4n}}},
-  });
 });

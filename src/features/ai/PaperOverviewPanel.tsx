@@ -35,6 +35,7 @@ import { ControlHint } from "@research-assistant/workbench-sdk/overlay";
 import { ContentTrustIndicator } from "@research-assistant/workbench-sdk/ui";
 import { publishPaperReadingChanged, subscribePaperReadingChanged } from "./readingPanelEvents";
 import { invalidatePaperCandidateRequest, loadPaperCandidates } from "./paperCandidateRequests";
+import { resolveLiteratureAiCandidateGateway, type LiteratureAiCandidateGateway } from "../../services/aiCandidateGateway";
 import { latestReadingSources, type ReadingFieldSource } from "./readingFieldSources";
 import "./PaperOverviewPanel.css";
 import { ReadingProfileSelector } from "./ReadingProfileSelector";
@@ -84,7 +85,7 @@ interface PaperOverviewPanelProps {
   readonly readingHighlightsVisible?: boolean;
   readonly onReadingHighlightsVisibleChanged?: () => void;
   readonly item: LiteratureItem;
-  readonly aiGateway?: AiAssistanceGateway;
+  readonly aiGateway?: AiAssistanceGateway & Partial<LiteratureAiCandidateGateway>;
   readonly doclingGateway?: DoclingParserGateway;
   readonly knowledgeGateway?: ResearchKnowledgeGateway;
   readonly literatureGateway?: LiteratureGateway;
@@ -113,7 +114,7 @@ export async function launchPaperOverviewRun(
 }
 
 export async function listOverviewCandidatesForPaper(
-  gateway: Pick<AiAssistanceGateway, "listCandidates">,
+  gateway: Pick<LiteratureAiCandidateGateway, "listCandidates">,
   paperId: string,
 ): Promise<readonly AiCandidate[]> {
   const candidates = await loadPaperCandidates(gateway, paperId);
@@ -176,6 +177,7 @@ function ScopedPaperOverviewPanel({
   const defaultLiteratureGateway = useMemo(() => getLiteratureGateway(), []);
   const knowledgeGateway = providedKnowledgeGateway ?? defaultKnowledgeGateway;
   const aiGateway = providedAiGateway ?? defaultAiGateway;
+  const candidateGateway = useMemo(() => resolveLiteratureAiCandidateGateway(providedAiGateway), [providedAiGateway]);
   const doclingGateway = providedDoclingGateway ?? defaultDoclingGateway;
   const literatureGateway = providedLiteratureGateway ?? defaultLiteratureGateway;
   const currentPaperId = useRef(item.id);
@@ -245,7 +247,7 @@ function ScopedPaperOverviewPanel({
   async function loadAnalysisCandidates(): Promise<readonly AiCandidate[]> {
     const request = ++candidateRequest.current;
     try {
-      const candidates = (await loadPaperCandidates(aiGateway, item.id)).filter((candidate) =>
+      const candidates = (await loadPaperCandidates(candidateGateway, item.id)).filter((candidate) =>
         candidateBelongsToPaper(candidate, item.id));
       if (currentPaperId.current === item.id && request === candidateRequest.current) {
         setAnalysisCandidates(candidates);
@@ -290,7 +292,7 @@ function ScopedPaperOverviewPanel({
     }).catch(() => undefined);
   }, draftResourceId.current), [aiGateway, item.id, knowledgeGateway, unified.available]);
   async function readingSaved(): Promise<void> {
-    invalidatePaperCandidateRequest(aiGateway, item.id);
+    invalidatePaperCandidateRequest(candidateGateway, item.id);
     await Promise.all([loadManualOverview(), loadAnalysisCandidates()]); publishPaperReadingChanged(item.id, draftResourceId.current);
   }
 
@@ -389,7 +391,7 @@ function ScopedPaperOverviewPanel({
         imageAssets,
       });
       if (currentPaperId.current === item.id) setAnalysisWorkflow(workflow);
-      invalidatePaperCandidateRequest(aiGateway, item.id);
+      invalidatePaperCandidateRequest(candidateGateway, item.id);
       const refreshed = await loadAnalysisCandidates();
       if (workflow.status !== "canceled" && workflow.status !== "failed" && !analysisActivity.isCanceled(clientRequestId) && workflow.turns.some(turn => turn.kind === "paper_overview" && turn.status === "succeeded")) {
         const generated = refreshed.find(candidate => candidate.id === workflow.turns.find(turn => turn.kind === "paper_overview")?.candidateId);

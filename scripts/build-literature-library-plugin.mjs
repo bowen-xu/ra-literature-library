@@ -27,6 +27,7 @@ await buildFrontendPlugin({
     "literature.analysis-workflow", "literature.evidence-matrix", "literature.evidence-read",
     "literature.derived-views", "literature.evidence-write", "literature.research-export",
     "literature.browser-capture", "connector.capture", "literature.reading-history", "literature.paper-confirmation",
+    "literature.ai-candidates",
     "literature.bibliography", "literature.reading-sessions", "dictionary.word-explanations",
   ],
   nativeOperations: [],

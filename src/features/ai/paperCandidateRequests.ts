@@ -1,8 +1,8 @@
 import type { AiCandidate } from "@research-assistant/core/ai";
-import type { AiAssistanceGateway } from "@research-assistant/workbench-sdk/ai-assistance";
+import type { LiteratureAiCandidateGateway } from "../../services/aiCandidateGateway";
 import { subscribePaperReadingChanged } from "./readingPanelEvents";
 
-type Gateway = Pick<AiAssistanceGateway, "listCandidates">;
+type Gateway = Pick<LiteratureAiCandidateGateway, "listCandidates">;
 // Runtime gateway owns pending reads. Completed/failed reads are never cached;
 // concurrent portrait/reading mounts share only the current paper's request.
 // Performance invariant: these views mount together (also under StrictMode), so

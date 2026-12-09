@@ -1,0 +1,67 @@
+import type {
+  AiCandidate,
+  AiCandidateRevisionDraft,
+  AiOverviewConfirmationResult,
+  AiOverviewConfirmationUndoDraft,
+  AiOverviewFieldConfirmationDraft,
+} from "@research-assistant/core/ai";
+import {runtimeAiCandidateGateway, runtimeLiteratureGateway} from "./configureLiteratureServices";
+import {resolveAiCandidatePort} from "./literatureHostPorts";
+
+export interface LiteratureAiCandidateGateway {
+  listCandidates(projectId?: string, scope?: { readonly paperId: string }): Promise<readonly AiCandidate[]>;
+  reviseCandidate(draft: AiCandidateRevisionDraft): Promise<AiCandidate>;
+  confirmOverviewFields(draft: AiOverviewFieldConfirmationDraft): Promise<AiOverviewConfirmationResult>;
+  undoOverviewConfirmation(draft: AiOverviewConfirmationUndoDraft): Promise<AiOverviewConfirmationResult>;
+  recordEvidenceInspection(candidateId: string, candidateRevision: number, evidenceItemId: string): Promise<boolean>;
+}
+
+function unavailable(): never {
+  throw new Error("AI 候选与概览确认只在桌面应用中可用；浏览器预览不会保存凭据或调用外部服务。");
+}
+
+const browserAiCandidateGateway: LiteratureAiCandidateGateway = {
+  async listCandidates() { return []; },
+  async reviseCandidate() { return unavailable(); },
+  async confirmOverviewFields() { return unavailable(); },
+  async undoOverviewConfirmation() { return unavailable(); },
+  async recordEvidenceInspection() { return unavailable(); },
+};
+
+export function getLiteratureAiCandidateGateway(): LiteratureAiCandidateGateway {
+  const runtime = runtimeAiCandidateGateway();
+  if (runtime) return runtime;
+  try { return resolveAiCandidatePort(browserAiCandidateGateway); }
+  catch (reason) {
+    if (runtimeLiteratureGateway() === undefined || !(reason instanceof Error)
+      || !("code" in reason) || reason.code !== "literature_gateway_unavailable") throw reason;
+    return new Proxy(browserAiCandidateGateway, {
+      get(target, key) {
+        if (typeof key !== "string" || !Object.hasOwn(target, key)) return Reflect.get(target, key);
+        return async () => { throw reason; };
+      },
+    });
+  }
+}
+
+export function resolveLiteratureAiCandidateGateway(
+  override?: Partial<LiteratureAiCandidateGateway>,
+): LiteratureAiCandidateGateway {
+  if (override !== undefined && (
+    typeof override.listCandidates === "function"
+    || typeof override.reviseCandidate === "function"
+    || typeof override.confirmOverviewFields === "function"
+    || typeof override.undoOverviewConfirmation === "function"
+    || typeof override.recordEvidenceInspection === "function"
+  )) {
+    const base = getLiteratureAiCandidateGateway();
+    return {
+      listCandidates: override.listCandidates ?? base.listCandidates,
+      reviseCandidate: override.reviseCandidate ?? base.reviseCandidate,
+      confirmOverviewFields: override.confirmOverviewFields ?? base.confirmOverviewFields,
+      undoOverviewConfirmation: override.undoOverviewConfirmation ?? base.undoOverviewConfirmation,
+      recordEvidenceInspection: override.recordEvidenceInspection ?? base.recordEvidenceInspection,
+    };
+  }
+  return getLiteratureAiCandidateGateway();
+}

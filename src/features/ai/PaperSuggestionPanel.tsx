@@ -19,6 +19,7 @@ import {
   type AiAssistanceGateway,
 } from "@research-assistant/workbench-sdk/ai-assistance";
 import { LlmRoutePicker } from "@research-assistant/workbench-sdk/model-route-picker";
+import { resolveLiteratureAiCandidateGateway, type LiteratureAiCandidateGateway } from "../../services/aiCandidateGateway";
 
 const suggestionKinds: readonly {
   readonly kind: AiSuggestionCandidateKind;
@@ -36,7 +37,7 @@ const suggestionKindLabels: Readonly<Record<AiSuggestionCandidateKind, string>> 
 };
 
 interface PaperSuggestionPanelProps {
-  readonly gateway?: AiAssistanceGateway;
+  readonly gateway?: AiAssistanceGateway & Partial<LiteratureAiCandidateGateway>;
   readonly item: LiteratureItem;
   readonly onOpenAttachment: (attachment: LiteratureItem["attachments"][number]) => void;
 }
@@ -233,6 +234,7 @@ export function PaperSuggestionPanel({
 }: PaperSuggestionPanelProps): React.JSX.Element {
   const defaultGateway = useMemo(() => getAiAssistanceGateway(), []);
   const gateway = providedGateway ?? defaultGateway;
+  const candidateGateway = useMemo(() => resolveLiteratureAiCandidateGateway(providedGateway), [providedGateway]);
   const [modelSelection, setModelSelection] = useState<LlmModelSelection>();
   const [attachmentId, setAttachmentId] = useState(item.attachments[0]?.id ?? "");
   const candidateKind: AiSuggestionCandidateKind = "attention_suggestion_v1";
@@ -251,7 +253,7 @@ export function PaperSuggestionPanel({
     setCandidatesLoading(true);
 
     try {
-      const loaded = await gateway.listCandidates();
+      const loaded = await candidateGateway.listCandidates();
       const paperCandidates = loaded
         .filter((candidate) => isPaperSuggestionCandidate(candidate, item.id))
         .sort((left, right) => runTimestamp(right) - runTimestamp(left));

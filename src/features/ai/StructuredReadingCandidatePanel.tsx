@@ -8,6 +8,7 @@ import { ControlHint } from "@research-assistant/workbench-sdk/overlay";
 import type { AiAssistanceGateway } from "@research-assistant/workbench-sdk/ai-assistance";
 import { aiAssistanceErrorMessage } from "@research-assistant/workbench-sdk/ai-assistance";
 import { notify } from "@research-assistant/workbench-sdk/feedback";
+import { resolveLiteratureAiCandidateGateway, type LiteratureAiCandidateGateway } from "../../services/aiCandidateGateway";
 import { ReadingRecord } from "./TemplateReadingRecords";
 import type { ResearchKnowledgeGateway } from "../../services/knowledgeGateway";
 import { OverviewFieldSources } from "./OverviewFieldSources";
@@ -20,7 +21,7 @@ interface StructuredReadingCandidatePanelProps {
   readonly template?: PaperTemplateSnapshot | undefined;
   readonly candidates: readonly AiCandidate[];
   readonly formalUnits: readonly StructuredReadingUnit[];
-  readonly gateway: AiAssistanceGateway;
+  readonly gateway: AiAssistanceGateway & Partial<LiteratureAiCandidateGateway>;
   readonly knowledgeGateway?: ResearchKnowledgeGateway;
   readonly item: LiteratureItem;
   readonly onCandidatesChanged: Dispatch<SetStateAction<readonly AiCandidate[]>>;
@@ -30,6 +31,7 @@ interface StructuredReadingCandidatePanelProps {
 
 /** AI reading is usable immediately. Reviewing is an optional, audited human action. */
 export function StructuredReadingCandidatePanel({ candidates, formalUnits, gateway, knowledgeGateway, onCandidatesChanged, onKnowledgeChanged, template, fieldSelection }: StructuredReadingCandidatePanelProps): React.JSX.Element | null {
+  const candidateGateway = resolveLiteratureAiCandidateGateway(gateway);
   const [editing, setEditing] = useState<{ candidateId: string; fieldKind: OverviewFieldId; value: string }>();
   const [busy, setBusy] = useState(false);
   const visible = candidates.filter(candidate => candidate.reviewState !== "rejected")
@@ -52,7 +54,7 @@ export function StructuredReadingCandidatePanel({ candidates, formalUnits, gatew
         ...(target.statements.some(statement => statement.evidenceQuotes !== undefined) ? { evidenceQuotes: [...new Map(target.statements.flatMap(statement => statement.evidenceQuotes ?? []).map(source => [source.evidenceItemId, source])).values()] } : {}) }] }) };
     setBusy(true);
     try {
-      replace(await gateway.reviseCandidate({ candidateId: candidate.id, expectedRevision: candidate.currentRevision, payload: nextPayload, changeReason: `human_structured_reading_edit:${fieldKind}` }));
+      replace(await candidateGateway.reviseCandidate({ candidateId: candidate.id, expectedRevision: candidate.currentRevision, payload: nextPayload, changeReason: `human_structured_reading_edit:${fieldKind}` }));
       setEditing(undefined); notify.success("阅读内容已保存。");
     } catch (reason) { notify.error(aiAssistanceErrorMessage(reason)); }
     finally { setBusy(false); }
@@ -60,7 +62,7 @@ export function StructuredReadingCandidatePanel({ candidates, formalUnits, gatew
   async function review(candidate: AiCandidate, fieldKind: OverviewFieldId): Promise<void> {
     setBusy(true);
     try {
-      const result = await gateway.confirmOverviewFields({ candidateId: candidate.id, candidateRevision: candidate.currentRevision,
+      const result = await candidateGateway.confirmOverviewFields({ candidateId: candidate.id, candidateRevision: candidate.currentRevision,
         fieldKinds: [fieldKind], scopeKind: "field", idempotencyKey: crypto.randomUUID() });
       replace(result.candidate); await onKnowledgeChanged(); notify.success("已标为人工审核。");
     } catch (reason) { notify.error(aiAssistanceErrorMessage(reason)); }

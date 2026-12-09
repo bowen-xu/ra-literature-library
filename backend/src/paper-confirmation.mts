@@ -8,9 +8,6 @@
  */
 
 import {createHash} from 'node:crypto';
-import {decodePayload, encodePayload} from '@research-assistant/workbench-backend-sdk/paper-context-wire';
-import {PaperConfirmationInputV1Serde, PaperConfirmationResultV1Serde, type PaperConfirmationDecisionV1, type PaperConfirmationResultV1, type PaperConfirmationWireInputV1, type PaperConfirmationWireOutcomeV1} from '@research-assistant/workbench-backend-sdk/paper-confirmation/wire';
-import type {UnitDecisionV1, UnitProblemV1} from '@research-assistant/workbench-backend-sdk/paper-confirmation/unit';
 import {
   decodeAiCandidatePayload,
   overviewFieldTitle,
@@ -361,51 +358,4 @@ export function preparePaperConfirmation(input: PaperConfirmationInput): PaperCo
     case 'paperTarget': {const error = paperTarget(input.candidate, input.paperId); return error === null ? ready({kind: 'paperTarget'}) : {status: 'rejected', error};}
     case 'metadataSource': {const result = metadataSource(input.source); return result.status === 'ready' ? ready({kind: 'metadataSource', apply: result.value}) : result;}
   }
-}
-
-/** The native boundary carries the decision input/result as CBOR. Keep the
- * pure producer above available to direct backend tests, and perform the
- * authoritative SDK wire conversion only at the catalog host boundary. */
-export function preparePaperConfirmationWire(input: PaperConfirmationWireInputV1): PaperConfirmationWireOutcomeV1 {
-  const decoded = decodePayload(input.cborBase64, PaperConfirmationInputV1Serde) as unknown as PaperConfirmationInput;
-  const prepared = preparePaperConfirmation(decoded);
-  const result = prepared.status === 'ready'
-    ? {Ok: toWireDecision(prepared.value)}
-    : {Err: {kind: 'invalidInput' as const, detail: prepared.error.message}};
-  return {input, resultCborBase64: encodePayload(result as PaperConfirmationResultV1, PaperConfirmationResultV1Serde)};
-}
-
-function wireError(value: {readonly code: string; readonly message: string}): {readonly kind: 'invalidInput'; readonly detail: string} {
-  return {kind: 'invalidInput', detail: value.message};
-}
-function wireResult<T>(value: T | {readonly code: string; readonly message: string}, map: (value: T) => T = value => value): {readonly Ok: T} | {readonly Err: {readonly kind: 'invalidInput'; readonly detail: string}} {
-  return value !== null && typeof value === 'object' && 'code' in value ? {Err: wireError(value as {readonly code: string; readonly message: string})} : {Ok: map(value as T)};
-}
-function wireUnitProblem(value: any): UnitProblemV1 {
-  return value.kind === 'revisionConflict' ? {kind: 'revisionConflict', currentRevision: BigInt(value.currentRevision)} : value;
-}
-function wireUnitResult(value: any): any {
-  return value.ok === true ? {Ok: value.value} : {Err: wireUnitProblem(value.error)};
-}
-function wireUnitDecision(value: any): UnitDecisionV1 {
-  if (value.kind === 'validated') return {kind: 'validated', rejection: value.rejection === null ? null : wireUnitProblem(value.rejection)};
-  if (value.kind === 'revision') return {kind: 'revision', result: wireUnitResult(value.result)};
-  return {
-    kind: 'restore',
-    header: value.header.ok ? {Ok: value.header.value} : {Err: wireUnitProblem(value.header.error)},
-    links: value.links.ok
-      ? {Ok: value.links.value.map((item: any) => item.ok ? {Ok: item.value} : {Err: wireUnitProblem(item.error)})}
-      : {Err: wireUnitProblem(value.links.error)},
-  };
-}
-function toWireDecision(value: PaperConfirmationDecision): PaperConfirmationDecisionV1 {
-  if (value.kind === 'overviewField') {
-    return {kind: 'overviewField', plan: {
-      anchors: value.plan.anchors.map(item => wireResult(item as any)),
-      unit: wireResult(value.plan.unit as any),
-      hash: wireResult(value.plan.hash as any),
-    }} as PaperConfirmationDecisionV1;
-  }
-  if (value.kind === 'unit') return {kind: 'unit', decision: wireUnitDecision(value.decision)};
-  return value as unknown as PaperConfirmationDecisionV1;
 }

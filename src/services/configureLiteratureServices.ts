@@ -3,6 +3,7 @@ import type {WordExplanationStore} from "@research-assistant/core/dictionary";
 import type {DerivedResearchViewGateway, EvidenceGateway, EvidenceMatrixGateway, LiteratureGateway, ReferenceRecordGateway, ResearchKnowledgeGateway, ResearchExportGateway} from "../public/contracts/domainGateways";
 import type {NalGateway, NalQueryGateway} from "../public/contracts/nalGateway";
 import type {RuntimeLiteraturePort} from "./literatureRuntime";
+import type {LiteratureAiCandidateGateway} from "./aiCandidateGateway";
 import {decodeEvidenceList, decodeClaim, decodeSourceAnchorSummary, decodeEvidenceLink} from "./evidenceDecoders";
 import {decodeEvidenceMatrix, decodeEvidenceMatrices, decodeEvidenceMatrixCell, decodeEvidenceMatrixCells} from "./evidenceMatrixDecoders";
 import {decodeReferenceRecord, decodeReferenceRecords} from "./referenceRecordDecoders";
@@ -27,6 +28,7 @@ interface RuntimeBinding {
   readonly nal: NalGateway;
   readonly knowledge: ResearchKnowledgeGateway;
   readonly queries: NalQueryGateway;
+  readonly aiCandidates?: LiteratureAiCandidateGateway;
 }
 let selected: RuntimeBinding | undefined;
 const ownedMethods = new Set<PropertyKey>(["save", "updateMetadataField", "confirmMetadataFields", "importBibtex",
@@ -302,6 +304,30 @@ export function configureLiteratureServices(port: RuntimeLiteraturePort | undefi
   const binding: RuntimeBinding = {
     active: true, configured: port !== undefined, literature, researchExport, referenceRecords, evidence, evidenceMatrix, derivedViews, knowledge,
     ...(port?.wordExplanations ? {wordExplanations: port.wordExplanations} : {}),
+    ...(port?.aiCandidates ? {
+      aiCandidates: {
+        listCandidates: async (...args) => {
+          if (!binding.active || !port.aiCandidates) unavailable("aiCandidates.listCandidates");
+          return port.aiCandidates.listCandidates(...args);
+        },
+        reviseCandidate: async (...args) => {
+          if (!binding.active || !port.aiCandidates) unavailable("aiCandidates.reviseCandidate");
+          return port.aiCandidates.reviseCandidate(...args);
+        },
+        confirmOverviewFields: async (...args) => {
+          if (!binding.active || !port.aiCandidates) unavailable("aiCandidates.confirmOverviewFields");
+          return port.aiCandidates.confirmOverviewFields(...args);
+        },
+        undoOverviewConfirmation: async (...args) => {
+          if (!binding.active || !port.aiCandidates) unavailable("aiCandidates.undoOverviewConfirmation");
+          return port.aiCandidates.undoOverviewConfirmation(...args);
+        },
+        recordEvidenceInspection: async (...args) => {
+          if (!binding.active || !port.aiCandidates) unavailable("aiCandidates.recordEvidenceInspection");
+          return port.aiCandidates.recordEvidenceInspection(...args);
+        },
+      },
+    } : {}),
     nal: {read: async () => {
       if (!binding.active || !port) unavailable("nal.read");
       return port.nal.read();
@@ -366,3 +392,5 @@ export function runtimeEvidenceGateway(): EvidenceGateway | undefined {return se
 export function runtimeDerivedViewGateway(): DerivedResearchViewGateway | undefined {return selected?.configured ? selected.derivedViews : undefined;}
 
 export function runtimeResearchExportGateway(): ResearchExportGateway | undefined {return selected?.configured ? selected.researchExport : undefined;}
+
+export function runtimeAiCandidateGateway(): LiteratureAiCandidateGateway | undefined {return selected?.configured ? selected.aiCandidates : undefined;}

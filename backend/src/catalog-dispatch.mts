@@ -6,7 +6,6 @@ import type {ConceptRetrievalWireInputV1} from '@research-assistant/workbench-ba
 import {projectContextMetadataWire} from './context-metadata.mts';
 import type {ContextMetadataRequestV1} from '@research-assistant/workbench-backend-sdk/context-metadata';
 import {decideSemanticIndex, decideSemanticIndexWire, type SemanticIndexInput} from './semantic-index.mts';
-import {preparePaperConfirmationWire} from './paper-confirmation.mts';
 import {prepareAttachment, type AttachmentInput} from './attachments.mts';
 import {projectAnalysisHistory, projectAnalysisHistoryWire, type AnalysisHistoryInput} from './analysis-history.mts';
 import type {HistoryWireInputV1} from '@research-assistant/workbench-backend-sdk/analysis-history';
@@ -34,7 +33,6 @@ export function dispatchCatalog(request: CatalogDispatchRequest): CatalogDispatc
       result = 'cborBase64' in input ? decideSemanticIndexWire(input) : decideSemanticIndex(input);
       break;
     }
-    case 'preparePaperConfirmation': result = preparePaperConfirmationWire(request.input as Parameters<typeof preparePaperConfirmationWire>[0]); break;
     case 'prepareLiteratureAttachment': result = prepareAttachment(request.input as AttachmentInput); break;
     case 'projectAnalysisHistory': {
       const input = request.input as AnalysisHistoryInput | HistoryWireInputV1;

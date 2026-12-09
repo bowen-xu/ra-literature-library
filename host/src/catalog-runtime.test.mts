@@ -44,7 +44,6 @@ test('catalog output adapter covers every retained operation tag', () => {
     projectContextMetadata: 'contextMetadata',
     projectAnalysisHistory: 'analysisHistory',
     decideAnalysisWorkflow: 'analysisWorkflow',
-    preparePaperConfirmation: 'paperConfirmation',
   } as const;
   for (const [operation, kind] of Object.entries(expected)) assert.equal(catalogOutput(operation, {operation}, {result: operation}).kind, kind, operation);
   assert.throws(() => catalogOutput('unknown', null, null), error => error instanceof CatalogRuntimeError && error.code === 'dispatch');
