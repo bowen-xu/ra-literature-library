@@ -14,7 +14,7 @@ import {
   type ReaderFocusOwner,
   type ReaderTool,
   type ReaderUiSessionState,
-} from "@research-assistant/core/reader";
+} from "../domain/reader/index";
 
 import { useNoteAnnotations } from "@research-assistant/workbench-sdk/note-resources";
 import { useAnnotationRefreshVersion } from "../features/reader/annotations/useAnnotationRefreshVersion";

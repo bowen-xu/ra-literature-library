@@ -10,7 +10,7 @@ import type {LiteratureItem} from "@research-assistant/core/literature";
 import {
   decodeReaderViewStateV2,
   type ReaderViewStateV2,
-} from "@research-assistant/core/reader";
+} from "../domain/reader/index";
 
 const BROWSER_STORAGE_KEY = "research-assistant.literature.v1";
 const BROWSER_ANNOTATION_KEY = "research-assistant.annotations.v1";

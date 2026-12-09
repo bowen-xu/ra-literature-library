@@ -1,6 +1,6 @@
 import {afterEach, expect, it, vi} from "vitest";
 import type {RuntimeLiteraturePort} from "./literatureRuntime";
-import type {EvidenceMatrix, EvidenceMatrixCell, EvidenceMatrixDraft, EvidenceMatrixCellDraft} from "@research-assistant/core/synthesis";
+import type {EvidenceMatrix, EvidenceMatrixCell, EvidenceMatrixDraft, EvidenceMatrixCellDraft} from "../domain/synthesis/index";
 import {configureLiteratureServices} from "./configureLiteratureServices";
 import {getEvidenceMatrixGateway} from "./evidenceMatrixGateway";
 import {getEvidenceGateway} from "./evidenceGateway";

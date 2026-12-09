@@ -1,6 +1,6 @@
 import type { AiCandidate, PaperAnalysisWorkflow } from "@research-assistant/core/ai";
 import type { LiteratureItem } from "@research-assistant/core/literature";
-import type { ReadingProfile } from "@research-assistant/core/knowledge";
+import type { ReadingProfile } from "../../domain/knowledge/index";
 
 export function overviewCandidate(id: string, paperId: string): AiCandidate {
   return {

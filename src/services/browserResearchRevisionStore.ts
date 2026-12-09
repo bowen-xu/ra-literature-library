@@ -2,7 +2,7 @@ import { getAppStorage } from "@research-assistant/workbench-sdk/storage";
 import type {
   ResearchObjectKind,
   ResearchObjectRevision,
-} from "@research-assistant/core/knowledge";
+} from "../domain/knowledge/index";
 
 import { decodeList, decodeResearchObjectRevision } from "./knowledgeDecoders";
 

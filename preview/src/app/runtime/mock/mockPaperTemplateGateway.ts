@@ -2,7 +2,7 @@ import { isVisionByLogicAttachment, visionByLogicReadingFields } from "./visionB
 import { decodeAiCandidatePayload, overviewFieldTitle, type AiCandidate, type PaperAnalysisWorkflow,
   type AiOverviewConfirmationBatch } from "@research-assistant/core/ai";
 import type { AiAssistanceGateway } from "@research-assistant/workbench-preview/ai-assistance-gateway";
-import { STRUCTURED_READING_UNIT_KINDS, type StructuredReadingUnit } from "@research-assistant/core/knowledge";
+import { STRUCTURED_READING_UNIT_KINDS, type StructuredReadingUnit } from "../../../../../src/domain/knowledge/index";
 import { getLiteratureGateway } from "../../../../../src/public/literatureGateway.ts";
 import { browserKnowledgeStorage } from "../../../../../src/services/browserKnowledgeStorage";
 import { mockPaperExtractionInput } from "./mockPaperExtractionInput";

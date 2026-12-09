@@ -3,7 +3,7 @@ import {
   DEFAULT_READER_UI_SESSION_STATE,
   decodeReaderUiSessionState,
   type ReaderUiSessionState,
-} from "@research-assistant/core/reader";
+} from "../../../domain/reader/index";
 
 const STORAGE_PREFIX = "research-assistant.reader-ui-session.v1:";
 

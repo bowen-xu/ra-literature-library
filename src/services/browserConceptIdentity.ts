@@ -5,7 +5,7 @@ import type {
   ConceptMergeDraft,
   ConceptMergeImpact,
   ConceptSplitDraft,
-} from "@research-assistant/core/knowledge";
+} from "../domain/knowledge/index";
 
 import { browserKnowledgeStorage } from "./browserKnowledgeStorage";
 

@@ -1,5 +1,5 @@
 import type { AiCandidate, OverviewFieldId } from "@research-assistant/core/ai";
-import type { StructuredReadingUnit } from "@research-assistant/core/knowledge";
+import type { StructuredReadingUnit } from "../../domain/knowledge/index";
 import { getAppStorage } from "@research-assistant/workbench-sdk/storage";
 import { overviewFieldTrustStatus, overviewPayload } from "./structuredReadingReviewModel";
 

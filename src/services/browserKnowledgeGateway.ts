@@ -12,7 +12,7 @@ import {
   assertAvailableConceptName,
   type RelationAssertion,
   type RelationNodeSummary,
-} from "@research-assistant/core/knowledge";
+} from "../domain/knowledge/index";
 import type {
   Concept,
   ConceptCaptureResult,
@@ -21,7 +21,7 @@ import type {
   StructuredReadingUnit,
   Term,
   TermUsage,
-} from "@research-assistant/core/knowledge";
+} from "../domain/knowledge/index";
 
 import {
   appendBrowserResearchRevision,

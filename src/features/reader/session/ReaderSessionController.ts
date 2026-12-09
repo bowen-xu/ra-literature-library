@@ -7,7 +7,7 @@ import {
   type ReaderLifecycleState,
   type ReaderLocation,
   type ReaderViewStateV2,
-} from "@research-assistant/core/reader";
+} from "../../../domain/reader/index";
 import type { PageText } from "@research-assistant/core/literature";
 import type { SourceRect } from "@research-assistant/core/literature";
 

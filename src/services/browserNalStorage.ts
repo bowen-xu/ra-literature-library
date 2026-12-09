@@ -2,7 +2,7 @@ import { CONCEPT_DELETION_KEY, deletedBrowserConceptIds } from "./browserConcept
 import { applyNalMutation, decodeNalState, emptyNalState, nalAtoms, nalConceptKind, type NalMutation, type NalState } from "../domain/nal/index";
 import { getAppStorage } from "@research-assistant/workbench-sdk/storage";
 import { getResearchKnowledgeGateway } from "./knowledgeGateway";
-import { importedConceptName } from "@research-assistant/core/knowledge";
+import { importedConceptName } from "../domain/knowledge/index";
 import { readBrowserCollections } from "./browserCollectionStorage";
 import { getLiteratureGateway } from "./literatureGateway";
 import { browserKnowledgeStorage } from "./browserKnowledgeStorage";

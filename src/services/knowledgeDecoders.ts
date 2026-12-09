@@ -18,7 +18,7 @@ import {
   type StructuredReadingUnit,
   type Term,
   type TermUsage,
-} from "@research-assistant/core/knowledge";
+} from "../domain/knowledge/index";
 
 type JsonObject = Readonly<Record<string, unknown>>;
 type KnowledgeProvenance = Term["provenanceKind"];

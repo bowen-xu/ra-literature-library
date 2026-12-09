@@ -1,4 +1,4 @@
-import type { ReadingProfile, ReadingProfileRef, PaperReadingProfileSelection } from "@research-assistant/core/knowledge";
+import type { ReadingProfile, ReadingProfileRef, PaperReadingProfileSelection } from "../../../../../src/domain/knowledge/index";
 import { type StructuredResource } from "@research-assistant/core/structured-resources";
 import { browserReadingProfiles } from "../../../../../src/services/browserReadingProfiles";
 import { decodeList, decodePaperReadingProfileSelection } from "../../../../../src/services/knowledgeDecoders";

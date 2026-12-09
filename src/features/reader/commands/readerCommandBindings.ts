@@ -7,7 +7,7 @@ import {
   type ReaderFocusOwner,
   type ReaderTool,
   type ReaderUiSessionState,
-} from "@research-assistant/core/reader";
+} from "../../../domain/reader/index";
 
 import { getReaderCloseCoordinator } from "@research-assistant/workbench-sdk/workbench";
 import { readerSessionId } from "../session/ReaderSessionRegistry";

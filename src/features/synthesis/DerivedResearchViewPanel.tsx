@@ -10,7 +10,7 @@ import type {
   DerivedViewItem,
   EvidenceMatrix,
   EvidenceMatrixCell,
-} from "@research-assistant/core/synthesis";
+} from "../../domain/synthesis/index";
 
 import { getDerivedResearchViewGateway } from "../../services/derivedViewGateway";
 import { getEvidenceMatrixGateway } from "../../services/evidenceMatrixGateway";

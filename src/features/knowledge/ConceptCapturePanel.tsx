@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type {
   Concept,
   ConceptResolutionDraft,
-} from "@research-assistant/core/knowledge";
+} from "../../domain/knowledge/index";
 
 import { researchKnowledgeErrorMessage, type ResearchKnowledgeGateway } from "../../services/knowledgeGateway";
 

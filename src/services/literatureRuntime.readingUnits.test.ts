@@ -1,5 +1,5 @@
 import {expect, it, vi} from "vitest";
-import type {StructuredReadingUnit, StructuredReadingUnitDraft} from "@research-assistant/core/knowledge";
+import type {StructuredReadingUnit, StructuredReadingUnitDraft} from "../domain/knowledge/index";
 import type {RuntimeLiteraturePort} from "./literatureRuntime";
 import {RuntimeLiteratureError} from "./literatureRuntime";
 import {createRuntimeLiteraturePort} from "./literatureRuntime.testSupport";

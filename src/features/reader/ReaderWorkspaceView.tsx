@@ -28,7 +28,7 @@ import {
 import type { AiRun } from "@research-assistant/core/ai";
 import type { AttachmentSummary, LiteratureItem, SourceRect } from "@research-assistant/core/literature";
 import type { ReadingNoteBlock } from "@research-assistant/core/notes";
-import type { ReaderCommand, ReaderUiSessionState } from "@research-assistant/core/reader";
+import type { ReaderCommand, ReaderUiSessionState } from "../../domain/reader/index";
 
 import type { ConceptCaptureValue } from "../knowledge/ConceptCapturePanel";
 import { PdfSelectionActions, type PdfSelectionActionDraft } from "../knowledge/PdfSelectionActions";

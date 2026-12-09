@@ -7,7 +7,7 @@ import type {
   DerivedResearchView,
   DerivedResearchViewDraft,
   EvidenceMatrixCell,
-} from "@research-assistant/core/synthesis";
+} from "../domain/synthesis/index";
 
 import {
   decodeDerivedResearchView,

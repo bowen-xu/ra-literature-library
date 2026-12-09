@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { DEFAULT_READER_UI_SESSION_STATE } from "@research-assistant/core/reader";
+import { DEFAULT_READER_UI_SESSION_STATE } from "../../../domain/reader/index";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {

@@ -6,7 +6,7 @@ import { getAppStorage } from "@research-assistant/workbench-sdk/storage";
 import type {
   ReferenceRecord,
   ReferenceRecordDraft,
-} from "@research-assistant/core/synthesis";
+} from "../domain/synthesis/index";
 
 import {
   decodeReferenceRecords,

@@ -7,7 +7,7 @@ import type {
   EvidenceMatrixCell,
   EvidenceMatrixDimension,
   EvidenceMatrixStatement,
-} from "@research-assistant/core/synthesis";
+} from "../../domain/synthesis/index";
 
 import type { EvidenceMatrixGateway } from "../../services/evidenceMatrixGateway";
 

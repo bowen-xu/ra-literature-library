@@ -8,7 +8,7 @@ import type {
   ReferenceMetadataField,
   ReferenceParseState,
   ReferenceRecord,
-} from "@research-assistant/core/synthesis";
+} from "../../domain/synthesis/index";
 
 import { DetectedReferences } from "./DetectedReferences";
 import { getDoclingParserGateway, type DoclingParserGateway } from "@research-assistant/workbench-sdk/docling";

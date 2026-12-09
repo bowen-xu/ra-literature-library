@@ -1,5 +1,5 @@
 import type { PointerEvent as ReactPointerEvent } from "react";
-import type { ReaderUiSessionState } from "@research-assistant/core/reader";
+import type { ReaderUiSessionState } from "../../../domain/reader/index";
 
 export function startReaderSidebarResize(
   side: "navigation" | "notes",

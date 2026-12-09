@@ -1,6 +1,6 @@
 import type { SourceRect } from "@research-assistant/core/literature";
 import { noteBlockId } from "@research-assistant/core/notes";
-import { decodeReaderViewStateV2, type ReaderViewStateV2 } from "@research-assistant/core/reader";
+import { decodeReaderViewStateV2, type ReaderViewStateV2 } from "../../../domain/reader/index";
 
 import type { PdfSelectionActionDraft, PdfPendingSelection } from "../../knowledge/PdfSelectionActions";
 import type { AnnotationRecoveryDraft } from "../annotations/AnnotationController";

@@ -1,11 +1,11 @@
 /** Pure literature gateway contracts. Adapters and domain decoding retain their existing owners. */
 import type { AttachmentSummary, AttachmentRemovalResult, DuplicateCandidate, ImportJob, LiteratureDraft, LiteratureItem, LiteratureMetadataPatch, MergeOperation, MetadataCandidateFieldDecision, MetadataCandidateTrust, MetadataPreview, PageText, PdfImportCandidate } from "@research-assistant/core/literature";
-import type { ReaderViewStateV2 } from "@research-assistant/core/reader";
-import type { Concept, ConceptAlgorithmRun, ConceptCaptureDraft, ConceptCaptureResult, ConceptDraft, ConceptIdentityEvent, ConceptMergeDraft, ConceptMergeImpact, ConceptSplitDraft, DefinitionClaim, DefinitionClaimDraft, PaperReadingProfileSelection, PaperReadingProfileSelectionDraft, ReadingProfile, RelationAssertion, RelationAssertionDraft, RelationNodeSummary, ResearchObjectKind, ResearchObjectRevision, StructuredReadingUnit, StructuredReadingUnitDraft, SharedFoundationsDraft } from "@research-assistant/core/knowledge";
+import type { ReaderViewStateV2 } from "../../domain/reader/index";
+import type { Concept, ConceptAlgorithmRun, ConceptCaptureDraft, ConceptCaptureResult, ConceptDraft, ConceptIdentityEvent, ConceptMergeDraft, ConceptMergeImpact, ConceptSplitDraft, DefinitionClaim, DefinitionClaimDraft, PaperReadingProfileSelection, PaperReadingProfileSelectionDraft, ReadingProfile, RelationAssertion, RelationAssertionDraft, RelationNodeSummary, ResearchObjectKind, ResearchObjectRevision, StructuredReadingUnit, StructuredReadingUnitDraft, SharedFoundationsDraft } from "../../domain/knowledge/index";
 import type { Claim, ClaimDraft, EvidenceLink, EvidenceLinkDraft, NewEvidenceDraft, SourceAnchorSummary } from "../../domain/evidence";
-import type { EvidenceMatrix, EvidenceMatrixCell, EvidenceMatrixCellDraft, EvidenceMatrixDraft } from "@research-assistant/core/synthesis";
-import type { DerivedResearchView, DerivedResearchViewDraft } from "@research-assistant/core/synthesis";
-import type { ReferenceRecord, ReferenceRecordDraft } from "@research-assistant/core/synthesis";
+import type { EvidenceMatrix, EvidenceMatrixCell, EvidenceMatrixCellDraft, EvidenceMatrixDraft } from "../../domain/synthesis/index";
+import type { DerivedResearchView, DerivedResearchViewDraft } from "../../domain/synthesis/index";
+import type { ReferenceRecord, ReferenceRecordDraft } from "../../domain/synthesis/index";
 
 export interface LiteratureGateway {
   list(query?: string): Promise<readonly LiteratureItem[]>;

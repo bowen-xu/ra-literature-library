@@ -1,5 +1,5 @@
 import {expect, it, vi} from "vitest";
-import type {DerivedResearchViewDraft} from "@research-assistant/core/synthesis";
+import type {DerivedResearchViewDraft} from "../domain/synthesis/index";
 import {createRuntimeLiteraturePort} from "./literatureRuntime.testSupport";
 const key = "d".repeat(64), caps = [{id: "literature.derived-views", version: 1}];
 const draft: DerivedResearchViewDraft = {projectId: "project", viewKind: "taxonomy", title: " Compare Ω ", scopeNote: " original ", inputs: [{objectKind: "matrix_cell", objectId: "cell", objectRevision: 1, selectionReason: " chosen "}], items: [{id: "i", text: "Synthesized", epistemicRole: "synthesis", evidenceAnchorIds: ["a"], hasConflict: true}], reviewState: "accepted", changeReason: " review "};

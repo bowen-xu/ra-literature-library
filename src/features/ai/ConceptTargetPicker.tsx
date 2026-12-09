@@ -1,6 +1,6 @@
 import { notify } from "@research-assistant/workbench-sdk/feedback";
 import { useEffect, useMemo, useState } from "react";
-import type { Concept } from "@research-assistant/core/knowledge";
+import type { Concept } from "../../domain/knowledge/index";
 
 import {
   getResearchKnowledgeGateway,

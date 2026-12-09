@@ -1,6 +1,6 @@
 import {expect, it, vi} from "vitest";
 import type {AttachmentRemovalResult, AttachmentSummary, ImportJob, LiteratureDraft, PageText} from "@research-assistant/core/literature";
-import type {ReaderViewStateV2} from "@research-assistant/core/reader";
+import type {ReaderViewStateV2} from "../domain/reader/index";
 import type {RuntimeLiteraturePort} from "./literatureRuntime";
 import {createRuntimeLiteraturePort} from "./literatureRuntime.testSupport";
 

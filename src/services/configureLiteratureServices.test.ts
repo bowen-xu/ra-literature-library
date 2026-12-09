@@ -1,11 +1,11 @@
 import {afterEach, expect, it, vi} from "vitest";
 import type {ImportJob, LiteratureItem, MergeOperation, MetadataPreview} from "@research-assistant/core/literature";
-import type {ReferenceRecord, ReferenceRecordDraft} from "@research-assistant/core/synthesis";
+import type {ReferenceRecord, ReferenceRecordDraft} from "../domain/synthesis/index";
 import {emptyNalState} from "../domain/nal/index";
 import type {RuntimeLiteraturePort} from "./literatureRuntime";
 import type {LiteratureGateway, ResearchKnowledgeGateway} from "../public/contracts/domainGateways";
-import type {ReaderViewStateV2} from "@research-assistant/core/reader";
-import type {Concept, ConceptDraft, StructuredReadingUnit, StructuredReadingUnitDraft} from "@research-assistant/core/knowledge";
+import type {ReaderViewStateV2} from "../domain/reader/index";
+import type {Concept, ConceptDraft, StructuredReadingUnit, StructuredReadingUnitDraft} from "../domain/knowledge/index";
 import {configureLiteratureServices} from "./configureLiteratureServices";
 import {getLiteratureGateway} from "./literatureGateway";
 import {getNalGateway} from "./nalGateway";

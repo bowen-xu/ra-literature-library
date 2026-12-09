@@ -3,7 +3,7 @@ import type {
   ConceptEvolutionEvent,
   PaperFoundationSimilarity,
   SharedFoundationConcept,
-} from "@research-assistant/core/knowledge";
+} from "../domain/knowledge/index";
 
 type JsonRecord = Readonly<Record<string, unknown>>;
 

@@ -1,5 +1,5 @@
 import { selectPaperPortraitTemplate, type AiAtomicStatementV1, type AiCandidateRevision, type AiEvidenceItem, type PaperOverviewFieldV1 } from "@research-assistant/core/ai";
-import type { ReadingProfileRef } from "@research-assistant/core/knowledge";
+import type { ReadingProfileRef } from "../../../../../src/domain/knowledge/index";
 import type { StructuredLegacyImport, StructuredResource, StructuredResourceWrite } from "@research-assistant/core/structured-resources";
 import { getAiAssistanceGateway } from "@research-assistant/workbench-preview/ai-assistance-gateway";
 import { getResearchKnowledgeGateway } from "../../../../../src/public/knowledgeGateway.ts";

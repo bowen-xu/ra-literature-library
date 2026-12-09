@@ -2,7 +2,7 @@ import { useState, type CSSProperties, type Dispatch, type SetStateAction } from
 import { Check } from "lucide-react";
 import { overviewFieldTitle, type PaperTemplateSnapshot, type AiCandidate, type OverviewFieldId, type PaperOverviewUnitCandidateV1 } from "@research-assistant/core/ai";
 import type { LiteratureItem } from "@research-assistant/core/literature";
-import type { StructuredReadingUnit } from "@research-assistant/core/knowledge";
+import type { StructuredReadingUnit } from "../../domain/knowledge/index";
 import { ContentTrustIndicator } from "@research-assistant/workbench-sdk/ui";
 import { ControlHint } from "@research-assistant/workbench-sdk/overlay";
 import type { AiAssistanceGateway } from "@research-assistant/workbench-sdk/ai-assistance";

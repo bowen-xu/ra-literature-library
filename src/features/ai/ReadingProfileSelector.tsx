@@ -6,7 +6,7 @@ import type {
   PaperReadingProfileSelection,
   ReadingProfileRef,
   StructuredReadingUnitKind,
-} from "@research-assistant/core/knowledge";
+} from "../../domain/knowledge/index";
 
 import { ContentTrustIndicator } from "@research-assistant/workbench-sdk/ui";
 import {

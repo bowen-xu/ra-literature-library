@@ -7,7 +7,7 @@ import type {
   EvidenceMatrixCell,
   EvidenceMatrixCellDraft,
   EvidenceMatrixDraft,
-} from "@research-assistant/core/synthesis";
+} from "../domain/synthesis/index";
 
 import {
   decodeEvidenceMatrices,

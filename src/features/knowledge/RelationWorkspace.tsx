@@ -6,7 +6,7 @@ import {
   type RelationAssertion,
   type RelationNodeSummary,
   type RelationPredicateKind,
-} from "@research-assistant/core/knowledge";
+} from "../../domain/knowledge/index";
 import type { ResearchProject } from "@research-assistant/core/project";
 
 import {

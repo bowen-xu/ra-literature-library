@@ -1,5 +1,5 @@
 import type { ReadingNoteSource } from "@research-assistant/core/notes";
-import type { ReaderLocation } from "@research-assistant/core/reader";
+import type { ReaderLocation } from "../../domain/reader/index";
 
 export function readingNoteLocation(source: ReadingNoteSource): ReaderLocation {
   const selector = source.selector;

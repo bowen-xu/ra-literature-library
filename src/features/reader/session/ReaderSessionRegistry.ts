@@ -1,6 +1,6 @@
 import type { LiteratureItem } from "@research-assistant/core/literature";
 import type { ReadingNoteSource } from "@research-assistant/core/notes";
-import type { ReaderLifecycleState } from "@research-assistant/core/reader";
+import type { ReaderLifecycleState } from "../../../domain/reader/index";
 
 export const LIBRARY_TAB_ID = "library";
 

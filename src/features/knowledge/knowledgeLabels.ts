@@ -1,7 +1,7 @@
 import type {
   KnowledgeEpistemicRole,
   StructuredReadingUnitKind,
-} from "@research-assistant/core/knowledge";
+} from "../../domain/knowledge/index";
 
 export const readingUnitKindLabels: Readonly<Record<StructuredReadingUnitKind, string>> = {
   research_question: "研究问题",

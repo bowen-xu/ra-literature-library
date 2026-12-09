@@ -1,5 +1,5 @@
 import {expect, it, vi} from "vitest";
-import type {EvidenceMatrixDraft, EvidenceMatrixCellDraft} from "@research-assistant/core/synthesis";
+import type {EvidenceMatrixDraft, EvidenceMatrixCellDraft} from "../domain/synthesis/index";
 import {createRuntimeLiteraturePort} from "./literatureRuntime.testSupport";
 
 const key = "c".repeat(64), caps = [{id: "literature.evidence-matrix", version: 1}];

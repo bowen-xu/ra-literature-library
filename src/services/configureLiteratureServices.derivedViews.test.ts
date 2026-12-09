@@ -1,6 +1,6 @@
 import {afterEach, expect, it, vi} from "vitest";
 import type {RuntimeLiteraturePort} from "./literatureRuntime";
-import type {DerivedResearchView, DerivedResearchViewDraft} from "@research-assistant/core/synthesis";
+import type {DerivedResearchView, DerivedResearchViewDraft} from "../domain/synthesis/index";
 import {configureLiteratureServices} from "./configureLiteratureServices";
 import {getDerivedResearchViewGateway} from "./derivedViewGateway";
 const fallback = vi.hoisted(() => vi.fn());

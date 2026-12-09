@@ -2,7 +2,7 @@ import {
   isReaderCommandEnabled,
   type ReaderCommand,
   type ReaderCommandContext,
-} from "@research-assistant/core/reader";
+} from "../../../domain/reader/index";
 
 export type ReaderCommandPayload = Readonly<Record<string, unknown>> | undefined;
 export type ReaderCommandHandler = (payload: ReaderCommandPayload) => unknown;

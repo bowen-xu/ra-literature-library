@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import type {
   ResearchObjectKind,
   ResearchObjectRevision,
-} from "@research-assistant/core/knowledge";
+} from "../../domain/knowledge/index";
 
 import { researchKnowledgeErrorMessage, type ResearchKnowledgeGateway } from "../../services/knowledgeGateway";
 

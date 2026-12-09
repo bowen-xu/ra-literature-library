@@ -1,5 +1,5 @@
 import {expect, it, vi} from "vitest";
-import type {ConceptIdentityEvent, ConceptMergeDraft, ConceptMergeImpact, ConceptSplitDraft} from "@research-assistant/core/knowledge";
+import type {ConceptIdentityEvent, ConceptMergeDraft, ConceptMergeImpact, ConceptSplitDraft} from "../domain/knowledge/index";
 import {createRuntimeLiteraturePort} from "./literatureRuntime.testSupport";
 
 const key = "c".repeat(64);

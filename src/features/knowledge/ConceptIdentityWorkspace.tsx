@@ -5,7 +5,7 @@ import type {
   ConceptIdentityEvent,
   ConceptMergeDraft,
   ConceptMergeImpact,
-} from "@research-assistant/core/knowledge";
+} from "../../domain/knowledge/index";
 
 import {
   researchKnowledgeErrorMessage,

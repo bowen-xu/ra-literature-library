@@ -1,5 +1,5 @@
 import type { AiCandidate, PaperOverviewUnitCandidateV1 } from "@research-assistant/core/ai";
-import type { ReadingProfileRef } from "@research-assistant/core/knowledge";
+import type { ReadingProfileRef } from "../../../../../src/domain/knowledge/index";
 import type { StructuredLegacyImport, StructuredResource } from "@research-assistant/core/structured-resources";
 
 type Definition = {readonly id: string; readonly title: string; readonly question: string; readonly color?: string};

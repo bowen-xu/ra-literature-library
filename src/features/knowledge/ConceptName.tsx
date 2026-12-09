@@ -1,4 +1,4 @@
-import { splitConceptName } from "@research-assistant/core/knowledge";
+import { splitConceptName } from "../../domain/knowledge/index";
 import "./ConceptName.css";
 
 export function ConceptName({label}: {readonly label: string}) {

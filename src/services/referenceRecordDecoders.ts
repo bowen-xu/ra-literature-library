@@ -2,7 +2,7 @@ import {
   REFERENCE_FIELD_NAMES,
   type ReferenceMetadataField,
   type ReferenceRecord,
-} from "@research-assistant/core/synthesis";
+} from "../domain/synthesis/index";
 
 type JsonRecord = Readonly<Record<string, unknown>>;
 

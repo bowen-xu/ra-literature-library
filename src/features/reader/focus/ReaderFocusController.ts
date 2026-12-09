@@ -1,4 +1,4 @@
-import type { ReaderFocusOwner } from "@research-assistant/core/reader";
+import type { ReaderFocusOwner } from "../../../domain/reader/index";
 
 const GROUP_ATTRIBUTE = "data-reader-focus-group";
 

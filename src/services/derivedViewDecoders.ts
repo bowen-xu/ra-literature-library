@@ -2,7 +2,7 @@ import type {
   DerivedResearchView,
   DerivedViewInputRef,
   DerivedViewItem,
-} from "@research-assistant/core/synthesis";
+} from "../domain/synthesis/index";
 
 type JsonRecord = Readonly<Record<string, unknown>>;
 

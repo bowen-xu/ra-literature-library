@@ -2,7 +2,7 @@ import {
   decodeReaderViewStateV2,
   upgradeLegacyReaderViewState,
   type ReaderViewStateV2,
-} from "@research-assistant/core/reader";
+} from "../domain/reader/index";
 
 export type AttachmentByteResponse = ArrayBuffer | Uint8Array | readonly number[];
 

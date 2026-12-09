@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { assertAvailableConceptName, type Concept } from "@research-assistant/core/knowledge";
+import { assertAvailableConceptName, type Concept } from "../../domain/knowledge/index";
 import { getResearchKnowledgeGateway, researchKnowledgeErrorMessage } from "../../services/knowledgeGateway";
 import { notify } from "@research-assistant/workbench-sdk/feedback";
 import type { NalController } from "./useNal";

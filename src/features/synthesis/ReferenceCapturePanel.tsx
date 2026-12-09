@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type {
   ReferenceRecord,
   ReferenceUsageKind,
-} from "@research-assistant/core/synthesis";
+} from "../../domain/synthesis/index";
 
 import {
   getReferenceRecordGateway,

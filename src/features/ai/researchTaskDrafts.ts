@@ -2,7 +2,7 @@ import type {
   AiTaskSpecDraft,
   LlmModelSelection,
 } from "@research-assistant/core/ai";
-import type { DerivedResearchViewKind } from "@research-assistant/core/synthesis";
+import type { DerivedResearchViewKind } from "../../domain/synthesis/index";
 
 export interface MatrixSynthesisInput {
   readonly matrixId: string;

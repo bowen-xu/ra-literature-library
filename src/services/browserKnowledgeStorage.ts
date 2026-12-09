@@ -1,6 +1,6 @@
 import { deletedBrowserConceptIds } from "./browserConceptDeletion";
 import { getAppStorage } from "@research-assistant/workbench-sdk/storage";
-import { assertAvailableConceptName } from "@research-assistant/core/knowledge";
+import { assertAvailableConceptName } from "../domain/knowledge/index";
 import type {
   Concept,
   ConceptIdentityEvent,
@@ -10,7 +10,7 @@ import type {
   StructuredReadingUnit,
   Term,
   TermUsage,
-} from "@research-assistant/core/knowledge";
+} from "../domain/knowledge/index";
 
 import {
   decodeConcept,
