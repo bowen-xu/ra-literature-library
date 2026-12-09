@@ -1,7 +1,6 @@
 /** Central catalog operation dispatcher for the retained literature host operations. */
 
 import {requireCatalogOperation, type CatalogOperation} from './catalog-protocol.mts';
-import {prepareBrowserCapture, type BrowserCaptureInput} from './browser-capture.mts';
 import {prepareConceptRetrievalWire} from './concept-retrieval-prepare.mts';
 import type {ConceptRetrievalWireInputV1} from '@research-assistant/workbench-backend-sdk/concept-retrieval';
 import {projectContextMetadataWire} from './context-metadata.mts';
@@ -28,7 +27,6 @@ export function dispatchCatalog(request: CatalogDispatchRequest): CatalogDispatc
   let result: unknown;
   switch (operation) {
     case 'decideAnalysisWorkflow': result = decideAnalysisWorkflow(request.input as WorkflowWireInputV1); break;
-    case 'prepareBrowserCapture': result = prepareBrowserCapture(request.input as BrowserCaptureInput); break;
     case 'prepareConceptRetrieval': result = prepareConceptRetrievalWire(request.input as ConceptRetrievalWireInputV1); break;
     case 'projectContextMetadata': result = projectContextMetadataWire(request.input as ContextMetadataRequestV1); break;
     case 'prepareSemanticIndex': {

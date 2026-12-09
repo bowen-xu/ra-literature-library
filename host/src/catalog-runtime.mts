@@ -38,7 +38,6 @@ export function catalogOutput(operation: string, input: unknown, result: unknown
       case 'projectContextMetadata': return {kind: 'contextMetadata', outcome: result};
       case 'projectAnalysisHistory': return {kind: 'analysisHistory', outcome: result};
       case 'decideAnalysisWorkflow': return {kind: 'analysisWorkflow', outcome: result};
-      case 'prepareBrowserCapture': return {kind: 'browserCapture', input, preparation: result};
       case 'preparePaperConfirmation': return {kind: 'paperConfirmation', outcome: result};
       default: throw new CatalogRuntimeError('dispatch', `literature_catalog_output_operation_invalid:${operation}`);
     }

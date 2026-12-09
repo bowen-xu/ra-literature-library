@@ -31,7 +31,7 @@ const gateways = new WeakMap<AiAssistanceGateway, Map<string, RunStore>>();
 function createStore(gateway: AiAssistanceGateway, paperId: string): RunStore {
   let state = idle, epoch = 0, polling = false;
   // Older isolated component fixtures may omit this capability; production gateways provide it.
-  let recovered = typeof gateway.getLatestPaperPortraitRun !== "function", recoveryPending = false;
+  let recovered = typeof gateway.getLatestRun !== "function", recoveryPending = false;
   if (!recovered) state = { ...idle, recovering: true };
   let timer: ReturnType<typeof setTimeout> | undefined;
   const listeners = new Set<() => void>();
@@ -86,7 +86,7 @@ function createStore(gateway: AiAssistanceGateway, paperId: string): RunStore {
     recoveryPending = true;
     publish({ ...state, recovering: true, error: undefined });
     try {
-      const latest = await gateway.getLatestPaperPortraitRun(paperId);
+      const latest = await gateway.getLatestRun("paper_profile_classification", paperId);
       recovered = true;
       const active = latest && !["needs_review", "partial", "failed", "canceled"].includes(latest.status);
       publish({ ...idle, conversationId: latest?.sharedConversationId,

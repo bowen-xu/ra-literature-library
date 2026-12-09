@@ -5,7 +5,7 @@ export const CATALOG_CAPABILITY_VERSION = 1;
 export const CATALOG_OPERATIONS = [
   'prepareLiteratureAttachment', 'validateStructured', 'selectUnreviewedFields', 'validateEditableTemplate',
   'preparePaperContext', 'prepareConceptRetrieval', 'prepareSemanticIndex', 'projectContextMetadata',
-  'projectAnalysisHistory', 'decideAnalysisWorkflow', 'prepareBrowserCapture', 'preparePaperConfirmation',
+  'projectAnalysisHistory', 'decideAnalysisWorkflow', 'preparePaperConfirmation',
 ] as const;
 
 export type CatalogOperation = typeof CATALOG_OPERATIONS[number];
