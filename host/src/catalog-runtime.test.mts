@@ -34,13 +34,11 @@ test('file-backed catalog runtime validates input snapshots and writes dispatche
 
 test('catalog output adapter covers every retained operation tag', () => {
   const expected = {
-    prepareLiteratureAttachment: 'literatureAttachmentPreparation',
     validateStructured: 'structuredValidation',
     selectUnreviewedFields: 'unreviewedFields',
     validateEditableTemplate: 'editableTemplate',
     preparePaperContext: 'paperContext',
     prepareConceptRetrieval: 'conceptRetrieval',
-    prepareSemanticIndex: 'semanticIndex',
     projectContextMetadata: 'contextMetadata',
     projectAnalysisHistory: 'analysisHistory',
     decideAnalysisWorkflow: 'analysisWorkflow',

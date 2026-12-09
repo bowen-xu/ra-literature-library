@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import {CATALOG_CAPABILITY_ID, CATALOG_OPERATIONS, isCatalogOperation, requireCatalogOperation, validateCatalogCapability} from './catalog-protocol.mts';
 
 test('catalog protocol preserves the finite operation set', () => {
-  assert.equal(CATALOG_OPERATIONS.length, 10);
+  assert.equal(CATALOG_OPERATIONS.length, 8);
   assert.equal(isCatalogOperation('selectUnreviewedFields'), true);
   assert.equal(isCatalogOperation('unknown'), false);
   assert.equal(requireCatalogOperation('decideAnalysisWorkflow'), 'decideAnalysisWorkflow');

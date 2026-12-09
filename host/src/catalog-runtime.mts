@@ -28,13 +28,11 @@ export class CatalogRuntimeError extends Error {
 export function catalogOutput(operation: string, input: unknown, result: unknown): {readonly kind: string; readonly [key: string]: unknown} {
   const output = (() => {
     switch (operation as CatalogOperation) {
-      case 'prepareLiteratureAttachment': return {kind: 'literatureAttachmentPreparation', outcome: result};
       case 'validateStructured': return {kind: 'structuredValidation', outcome: result};
       case 'selectUnreviewedFields': return {kind: 'unreviewedFields', selection: result};
       case 'validateEditableTemplate': return {kind: 'editableTemplate', outcome: result};
       case 'preparePaperContext': return {kind: 'paperContext', outcome: result};
       case 'prepareConceptRetrieval': return {kind: 'conceptRetrieval', outcome: result};
-      case 'prepareSemanticIndex': return {kind: 'semanticIndex', outcome: result};
       case 'projectContextMetadata': return {kind: 'contextMetadata', outcome: result};
       case 'projectAnalysisHistory': return {kind: 'analysisHistory', outcome: result};
       case 'decideAnalysisWorkflow': return {kind: 'analysisWorkflow', outcome: result};

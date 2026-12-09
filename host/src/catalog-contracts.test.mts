@@ -10,7 +10,6 @@ import {CatalogOutputSerde, type CatalogOutput} from '@research-assistant/workbe
 import {ConceptRetrievalDecisionV1Serde, ConceptRetrievalInputV1Serde, type ConceptRetrievalDecisionV1, type ConceptRetrievalInputV1} from '@research-assistant/workbench-backend-sdk/concept-retrieval';
 import {ContextMetadataInputV1Serde, type ContextMetadataInputV1} from '@research-assistant/workbench-backend-sdk/context-metadata';
 import {decodePayload, encodePayload} from '@research-assistant/workbench-backend-sdk/paper-context-wire';
-import {IndexDecisionV1Serde, IndexInputV1Serde} from '@research-assistant/workbench-backend-sdk/semantic-index/rules';
 
 /** One Core catalog request: inputs and results cross only the SDK codecs. */
 async function exchange<K extends CatalogOutput['kind']>(input: CatalogInput, kind: K): Promise<Extract<CatalogOutput, {readonly kind: K}>> {
@@ -73,11 +72,4 @@ test('structured validation returns declared rejections and checks portrait quot
   const quote = await validate('portrait', portrait('altered')); if (quote.status !== 'rejected' || quote.error.kind !== 'validation') return assert.fail(JSON.stringify(quote));
   assert.equal(quote.error.detail.path, '$.claims[0].evidence[0].quote');
   const unknown = await validate('overview', {kind: 'unknown'}); if (unknown.status !== 'rejected') return assert.fail(); assert.equal(unknown.error.kind, 'invalidInput');
-});
-
-test('semantic index reconciliation completes from the stored vector row', async () => {
-  const record = {recordId: 'record', representationId: 'representation', lanceRowId: 'row', inputSha256: 'hash', status: 'running'};
-  const cborBase64 = encodePayload({stage: 'reconcileRecord', record, stored: {inputSha256: 'hash', datasetVersion: 3n, vectorNormBits: 1065353216}}, IndexInputV1Serde);
-  const {outcome} = await exchange({kind: 'prepareSemanticIndex', input: {cborBase64}}, 'semanticIndex');
-  assert.deepEqual(decodePayload(outcome.decisionCborBase64, IndexDecisionV1Serde), {kind: 'reconcile', action: {kind: 'complete', dataset_version: 3n, vector_norm_bits: 1065353216}});
 });
