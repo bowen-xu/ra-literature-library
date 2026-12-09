@@ -10,6 +10,7 @@ import {LITERATURE_METADATA_STATEMENTS} from './plugin-data-metadata-statements.
 import {LITERATURE_NAL_STATEMENTS} from './plugin-data-nal-statements.mts';
 import {LITERATURE_SESSION_STATEMENTS} from './plugin-data-session-statements.mts';
 import {DOI_WORK_STATEMENTS} from './plugin-data-doi-work.mts';
+import {WORD_LIST_FILE_RESULT, WORD_LIST_OPERATION, WORD_LIST_STATEMENT} from './plugin-backend-word-records.mts';
 
 export interface StatementFieldSpec {
   readonly dataType: 'integer' | 'real' | 'text' | 'blob';
@@ -68,6 +69,7 @@ export {LITERATURE_ADOPTED_TABLES, LITERATURE_FOREIGN_KEY_TARGETS, LITERATURE_TR
 
 export const LITERATURE_STATEMENTS: readonly StatementSpec[] = [
   ...DOI_WORK_STATEMENTS,
+  WORD_LIST_STATEMENT,
   {
     id: 'attachment-rename',
     path: 'data/attachment-rename.v1.sql',
@@ -440,6 +442,7 @@ export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
   {name: 'check_reading_scope', capability: LITERATURE_READING_SESSIONS_CAPABILITY, access: 'read'},
   {name: 'lookup_reading_submission', capability: LITERATURE_READING_SESSIONS_CAPABILITY, access: 'read'},
   {name: 'prepare_reading_submission', capability: LITERATURE_READING_SESSIONS_CAPABILITY, access: 'write'},
+  WORD_LIST_OPERATION,
 ];
 
 export const LITERATURE_PLUGIN_DATA = {
@@ -461,6 +464,7 @@ export const LITERATURE_PLUGIN_DATA = {
   onDelete: [] as readonly {readonly entity: string; readonly statements: readonly string[]}[],
   backgroundWork: [{name: 'doi_preview', capability: LITERATURE_DOI_PREVIEW_CAPABILITY,
     start: 'start_doi_preview', advance: 'advance_doi_preview', inspect: 'inspect_doi_preview'}],
+  fileResults: [WORD_LIST_FILE_RESULT],
   modelTransforms: [
     {name: 'dictionary_explain', capability: LITERATURE_WORD_EXPLANATIONS_CAPABILITY,
       prepare: 'prepare_word_explanation', parse: 'parse_word_explanation'},

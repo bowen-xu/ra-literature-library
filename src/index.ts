@@ -11,6 +11,7 @@ import {ReadingNoteResearchActions} from "./public/research";
 import {ReadingTemplateDialog, requestPortraitDetail, libraryNavigationRestore} from "./public/navigation";
 import {configureLiteratureServices} from "./services/configureLiteratureServices";
 import {createRuntimeLiteraturePort} from "./services/literatureRuntime";
+import {createRuntimeWordExplanationList} from "./services/wordExplanationList";
 import {getLiteratureGateway} from "./services/literatureGateway";
 
 export {LiteratureWorkspace};
@@ -39,7 +40,13 @@ function literatureAgentExtensions(): AgentDomainExtensionFacets {
 export function activate(context: PluginActivationContext): void {
   // Without a packaged host, browser and preview ports keep their own resolution.
   const {transport} = context;
-  context.onDispose(configureLiteratureServices(transport.packageKey === undefined ? undefined : createRuntimeLiteraturePort(transport, {exact: isDesktopRuntime()})));
+  const desktop = isDesktopRuntime();
+  const wordExplanations = desktop && transport.requestExact ? createRuntimeWordExplanationList(transport) : undefined;
+  const port = transport.packageKey === undefined ? undefined : {
+    ...createRuntimeLiteraturePort(transport, {exact: desktop}),
+    ...(wordExplanations !== undefined ? {wordExplanations} : {}),
+  };
+  context.onDispose(configureLiteratureServices(port));
   const citations = {
     list: (query?: string) => getLiteratureGateway().list(query),
     get: (id: string) => getLiteratureGateway().get(id),

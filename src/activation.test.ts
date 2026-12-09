@@ -4,14 +4,19 @@ import type {PluginActivationContext, PluginCapabilityContribution} from "@resea
 import type {LiteratureInteroperability} from "./public/contracts/literatureGateway";
 import {activate} from "./index";
 import {literatureLibraryManifest} from "./public/manifest";
+import {runtimeWordExplanationStore} from "./services/configureLiteratureServices";
 import {getLiteratureGateway} from "./services/literatureGateway";
 import {fixtureTransport} from "./services/literatureRuntime.testSupport";
+import type {WordExplanationStore} from "@research-assistant/core/dictionary";
 
 vi.mock("./public/workspace", () => ({LiteratureWorkspace: () => null}));
 vi.mock("./public/research", () => ({ReadingNoteResearchActions: () => null}));
 vi.mock("./public/navigation", () => ({ReadingTemplateDialog: () => null, requestPortraitDetail: () => undefined, libraryNavigationRestore: {homeTabId: "home", readActiveTabId: () => "home"}}));
 const key = "b".repeat(64), disposers: (() => void | Promise<void>)[] = [];
-afterEach(async () => {for (const dispose of disposers.splice(0).reverse()) await dispose();});
+afterEach(async () => {
+  for (const dispose of disposers.splice(0).reverse()) await dispose();
+  delete (window as {raDesktop?: unknown}).raDesktop;
+});
 function start(transport: PluginActivationContext["transport"]) {
   const provided: PluginCapabilityContribution[] = [], dispose = vi.fn(async () => undefined);
   activate({pluginId: "literature_library", apiVersion: 1, transport,
@@ -51,4 +56,43 @@ it("ends every captured call with its activation", async () => {
   for (const dispose of disposers.splice(0).reverse()) await dispose();
   await expect(captured.list()).rejects.toMatchObject({code: "literature_gateway_unavailable"});
   expect(invoke).not.toHaveBeenCalled();
+});
+
+it("wires runtimeWordExplanationStore on desktop when requestExact is provided and leaves browser/non-exact undefined", async () => {
+  const legacy: WordExplanationStore = {
+    list: async () => [],
+    save: vi.fn(async draft => ({
+      id: "saved",
+      attachmentId: draft.attachmentId,
+      contentSha256: draft.contentSha256,
+      context: draft.context,
+      explanation: draft.explanation,
+      segments: draft.segments,
+      updatedAt: "2026-12-09T00:00:00.000Z",
+    })),
+    remove: vi.fn(async () => undefined),
+  };
+  const hash = "a".repeat(64);
+  start(fixtureTransport(key, [], () => undefined));
+  expect(runtimeWordExplanationStore(legacy)).toBeUndefined();
+
+  (window as {raDesktop?: unknown}).raDesktop = {};
+  const requestExact = vi.fn(async () => []);
+  start({...fixtureTransport(key, [], () => undefined), requestExact});
+  const activeStore = runtimeWordExplanationStore(legacy);
+  expect(activeStore).toBeDefined();
+  await expect(activeStore!.list("att-1", hash)).resolves.toEqual([]);
+  expect(requestExact).toHaveBeenCalledExactlyOnceWith({
+    capability: "dictionary.word-explanations",
+    operation: "list_runtime_word_explanations_exact",
+    payload: {attachmentId: "att-1", contentSha256: hash},
+  });
+  await activeStore!.save({
+    attachmentId: "att-1",
+    contentSha256: hash,
+    context: {word: "sample", before: "", after: ""},
+    explanation: {translation: "样本", explanation: "解释", providerId: "p", modelId: "m"},
+    segments: [{pageIndex: 0, text: "sample", prefix: "", suffix: "", rects: [{x: 0, y: 0, width: 0.1, height: 0.1}]}],
+  });
+  expect(legacy.save).toHaveBeenCalledOnce();
 });

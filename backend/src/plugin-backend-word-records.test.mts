@@ -43,13 +43,14 @@ function refusal(code: string, message: string) {
   return (cause: unknown): boolean => cause instanceof BackendFailure && cause.code === code && cause.message === message;
 }
 
-test('candidate word-list declaration uses the original fixed SQL but is not enabled in the production data declaration', () => {
+test('production data declaration enables the fixed word-list SQL statement, operation, and fileResult', () => {
   assert.equal(readFileSync(new URL('../data/word-explanations-list.v1.sql', import.meta.url), 'utf8'),
     'select payload_json from word_explanations where attachment_id=?1 and content_sha256=?2 order by updated_at,id');
   assert.deepEqual(WORD_LIST_FILE_RESULT, {name: 'dictionary_word_records', capability: 'dictionary.word-explanations',
     operation: 'list_runtime_word_explanations_exact', statement: 'word-explanations-list'});
-  assert.equal(LITERATURE_PLUGIN_DATA.operations.some(operation => operation.name === WORD_LIST_OPERATION.name), false);
-  assert.equal(Object.hasOwn(LITERATURE_PLUGIN_DATA, 'fileResults'), false);
+  assert.ok(LITERATURE_PLUGIN_DATA.statements.some(statement => statement.id === WORD_LIST_STATEMENT.id));
+  assert.ok(LITERATURE_PLUGIN_DATA.operations.some(operation => operation.name === WORD_LIST_OPERATION.name));
+  assert.deepEqual(LITERATURE_PLUGIN_DATA.fileResults, [WORD_LIST_FILE_RESULT]);
 });
 
 test('word list performs the original byte precheck before opening and retains accepted empty/non-hex inputs', async () => {
