@@ -11,6 +11,7 @@ import {ReadingNoteResearchActions} from "./public/research";
 import {ReadingTemplateDialog, requestPortraitDetail, libraryNavigationRestore} from "./public/navigation";
 import {configureLiteratureServices} from "./services/configureLiteratureServices";
 import {createRuntimeLiteraturePort} from "./services/literatureRuntime";
+import {createRuntimeSourceRetrievalService} from "./services/sourceRetrievalService";
 import {createRuntimeWordExplanationStore} from "./services/wordExplanationList";
 import {getLiteratureGateway} from "./services/literatureGateway";
 
@@ -54,6 +55,9 @@ export function activate(context: PluginActivationContext): void {
     updateMetadataField: (itemId: string, patch: LiteratureMetadataPatch) => getLiteratureGateway().updateMetadataField(itemId, patch),
   } satisfies LiteratureInteroperability;
   context.provideCapability({id: "source.citations", version: 1, service: citations});
+  const retrievalCapability = transport.packageKey === undefined
+    ? undefined
+    : context.provideCapability({id: "source.retrieval", version: 1, service: createRuntimeSourceRetrievalService(transport)});
   const view = context.registerView({
     id: "library", title: "文献", sourceRole: "reader", icon: LibraryBig, priority: 300, restore: libraryNavigationRestore,
     agent: literatureAgentExtensions(),
@@ -63,5 +67,8 @@ export function activate(context: PluginActivationContext): void {
       return createElement(LiteratureWorkspace, {...workspace, active});
     },
   });
-  context.onDispose(() => view.dispose());
+  context.onDispose(() => {
+    retrievalCapability?.dispose();
+    view.dispose();
+  });
 }

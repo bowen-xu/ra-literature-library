@@ -53,7 +53,7 @@ const wordDraft = {
 };
 
 try {
-  // Phase 1: adopt all 130 literature + 34 writing tables together and run every operation it declares.
+  // Phase 1: adopt all literature + 35 writing tables together and run every operation it declares.
   {
     const runtime = await openRuntime(profile);
     const {dataService, store, context, litKey} = runtime;
@@ -62,7 +62,7 @@ try {
         const litCount = Number((await db.get<{c: number | bigint}>("select count(*) as c from plugin_data_adoptions where plugin_id='literature_library'"))?.c);
         const writingCount = Number((await db.get<{c: number | bigint}>("select count(*) as c from plugin_data_adoptions where plugin_id='writing_projects'"))?.c);
         assert.equal(litCount, LITERATURE_ADOPTED_TABLES.length);
-        assert.equal(writingCount, 34);
+        assert.equal(writingCount, 35);
       });
       for (const op of LITERATURE_BACKEND_OPERATIONS) {
         assert.equal(await dataService.serves(litKey, op.capability, op.name), true, `serves(${op.name})`);
@@ -71,6 +71,16 @@ try {
       await checkReadingAndEvidence(runtime);
       await checkKnowledgeWrites(runtime);
       await checkConceptIdentity(runtime);
+      const retrievalPreview = await callOp(context, litKey, 'literature.concepts', 'preview_runtime_concept_retrieval', {
+        draft: {clientRequestId: 'req-retrieval-preview-1', paperId: null, query: 'transformer attention'},
+      }, 'req-retrieval-preview-1');
+      assert.equal(retrievalPreview.ok, true, 'preview_runtime_concept_retrieval should succeed');
+      const previewValue = retrievalPreview.value as {traceId: string; semanticStatus: string; items: unknown[]; sources: unknown[]; contextSha256: string};
+      assert.match(previewValue.traceId, /^[0-9a-f-]{36}$/u);
+      assert.equal(previewValue.semanticStatus, 'unavailable');
+      assert.equal(Array.isArray(previewValue.items), true);
+      assert.equal(Array.isArray(previewValue.sources), true);
+      assert.match(previewValue.contextSha256, /^[0-9a-f]{64}$/u);
       await checkCatalogAndOperations(runtime, profile);
       // Last: the algorithms seed two papers of their own, which the library listing above does not expect.
       await checkConceptAlgorithms(runtime);

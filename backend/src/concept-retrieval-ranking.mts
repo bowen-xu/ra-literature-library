@@ -1,5 +1,5 @@
 /** Original RRF fusion, revision filtering, tie order and eight-seed limit. */
-import type {CandidateRankV1, ConceptIdentityV1, ConceptRetrievalSeed, LexicalHitV1, VectorObservationV1} from '@research-assistant/workbench-backend-sdk/concept-retrieval';
+import type {CandidateRankV1, ConceptIdentityV1, ConceptRetrievalSeed, LexicalHitV1, VectorObservationV1} from './concept-retrieval-types.mts';
 import {compareUnicode} from '@research-assistant/workbench-backend-sdk/rust-values';
 
 type Rank = {-readonly [K in keyof CandidateRankV1]: CandidateRankV1[K]};

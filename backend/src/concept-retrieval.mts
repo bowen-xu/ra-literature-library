@@ -1,5 +1,5 @@
 /** Original retrieval query and source policies, independent of storage and providers. */
-import type {ConceptRetrievalEdge, ConceptRetrievalPreviewDraft, ConceptRetrievalSeed, ConceptRetrievalSource} from '@research-assistant/workbench-backend-sdk/concept-retrieval';
+import type {ConceptRetrievalEdge, ConceptRetrievalPreviewDraft, ConceptRetrievalSeed, ConceptRetrievalSource} from './concept-retrieval-types.mts';
 import {encodeJsonValue} from '@research-assistant/workbench-backend-sdk/json-wire';
 import {compareUnicode, rustTrim, utf8Length} from '@research-assistant/workbench-backend-sdk/rust-values';
 export const SOURCE_LIMIT = 12;

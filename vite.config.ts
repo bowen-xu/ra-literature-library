@@ -4,7 +4,7 @@ import {fileURLToPath} from "node:url";
 
 const sdk = "@research-assistant/workbench-sdk";
 const sdkLeaves = new Set([
-  "agent-context", "agent-ui", "ai-assistance", "annotation-notes", "block-controls", "concept-retrieval",
+  "agent-context", "agent-ui", "ai-assistance", "annotation-notes", "block-controls", "source-retrieval",
   "configuration-hooks", "dictionary", "docling", "document-recovery", "documents", "environment", "feedback",
   "hbs", "host-ports", "layout", "library-capture", "model-route-picker", "note-resources",
   "overlay", "pdf", "pdf-geometry", "platform", "reorder", "settings", "shortcuts", "source-navigation", "storage",

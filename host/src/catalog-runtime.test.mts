@@ -38,7 +38,6 @@ test('catalog output adapter covers every retained operation tag', () => {
     selectUnreviewedFields: 'unreviewedFields',
     validateEditableTemplate: 'editableTemplate',
     preparePaperContext: 'paperContext',
-    prepareConceptRetrieval: 'conceptRetrieval',
     projectContextMetadata: 'contextMetadata',
     projectAnalysisHistory: 'analysisHistory',
     decideAnalysisWorkflow: 'analysisWorkflow',

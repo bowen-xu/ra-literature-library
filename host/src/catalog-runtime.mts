@@ -32,7 +32,6 @@ export function catalogOutput(operation: string, input: unknown, result: unknown
       case 'selectUnreviewedFields': return {kind: 'unreviewedFields', selection: result};
       case 'validateEditableTemplate': return {kind: 'editableTemplate', outcome: result};
       case 'preparePaperContext': return {kind: 'paperContext', outcome: result};
-      case 'prepareConceptRetrieval': return {kind: 'conceptRetrieval', outcome: result};
       case 'projectContextMetadata': return {kind: 'contextMetadata', outcome: result};
       case 'projectAnalysisHistory': return {kind: 'analysisHistory', outcome: result};
       case 'decideAnalysisWorkflow': return {kind: 'analysisWorkflow', outcome: result};

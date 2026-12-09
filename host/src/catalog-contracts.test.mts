@@ -7,7 +7,6 @@ import path from 'node:path';
 import {FileBackedCatalogRuntime} from './catalog-runtime.mts';
 import {CatalogInputSerde, type CatalogInput} from '@research-assistant/workbench-backend-sdk/catalog';
 import {CatalogOutputSerde, type CatalogOutput} from '@research-assistant/workbench-backend-sdk/catalog';
-import {ConceptRetrievalDecisionV1Serde, ConceptRetrievalInputV1Serde, type ConceptRetrievalDecisionV1, type ConceptRetrievalInputV1} from '@research-assistant/workbench-backend-sdk/concept-retrieval';
 import {ContextMetadataInputV1Serde, type ContextMetadataInputV1} from '@research-assistant/workbench-backend-sdk/context-metadata';
 import {decodePayload, encodePayload} from '@research-assistant/workbench-backend-sdk/paper-context-wire';
 
@@ -33,32 +32,6 @@ test('context metadata projection binds its CBOR request and emits the original 
   assert.deepEqual(await project({title: '题录', year: 9007199254740993n, a: {z: 1n, b: 0.5}}), {status: 'projected', bodyJson: `{"a":{"b":0.5,"z":1},${tail},"title":"题录","year":9007199254740993}`});
   assert.deepEqual(await project(null), {status: 'projected', bodyJson: `{${tail}}`});
   assert.deepEqual(await project([]), {status: 'rejected', reason: 'invalidBase'});
-});
-
-async function retrieve(input: ConceptRetrievalInputV1): Promise<ConceptRetrievalDecisionV1> {
-  const cborBase64 = encodePayload(input, ConceptRetrievalInputV1Serde), {outcome} = await exchange({kind: 'prepareConceptRetrieval', input: {cborBase64}}, 'conceptRetrieval');
-  assert.equal(outcome.input.cborBase64, cborBase64); return decodePayload(outcome.decisionCborBase64, ConceptRetrievalDecisionV1Serde);
-}
-
-test('concept retrieval runs every stage over the Core wire payload', async () => {
-  const query = await retrieve({stage: 'validateDraft', draft: {clientRequestId: 'request', paperId: null, query: ' graph OR 网络 Ω '}});
-  assert.equal(query.stage, 'query'); if (query.stage === 'query') {assert.equal(query.query, 'graph OR 网络 Ω'); assert.equal(query.fts_query, '"graph" OR "OR" OR "网络" OR "Ω"'); assert.match(query.query_sha256, /^[0-9a-f]{64}$/u);}
-  assert.equal((await retrieve({stage: 'validateDraft', draft: {clientRequestId: 'request', paperId: null, query: '网'.repeat(2667)}})).stage, 'rejected');
-  assert.equal((await retrieve({stage: 'validatePaper', exists: true})).stage, 'paperValidated'); assert.equal((await retrieve({stage: 'validatePaper', exists: false})).stage, 'rejected');
-  const ranked = await retrieve({stage: 'rankCandidates', lexical_ids: ['b', 'mixed', 'B'], vector_hits: [{conceptId: 'ignored', subjectRevision: 1n, distanceBits: 0, valid: false}, {conceptId: 'mixed', subjectRevision: 1n, distanceBits: 0x3f000000, valid: true}, {conceptId: 'mixed', subjectRevision: 2n, distanceBits: 0x3f800000, valid: true}]});
-  if (ranked.stage !== 'candidates') return assert.fail(ranked.stage);
-  assert.deepEqual(ranked.candidates.map(value => [value.conceptId, value.lexicalRank, value.vectorRank, value.vectorRevision]), [['B', 3n, null, null], ['b', 1n, null, null], ['mixed', 2n, 3n, 2n]]);
-  const seeds = await retrieve({stage: 'selectSeeds', candidates: ranked.candidates.map(candidate => [candidate, candidate.conceptId === 'mixed' ? {revision: 2n, label: 'Mixed', preferredTerm: 'mixed'} : null] as const)});
-  if (seeds.stage !== 'seeds') return assert.fail(seeds.stage);
-  assert.deepEqual(seeds.seeds, [{conceptId: 'mixed', conceptRevision: 2n, label: 'Mixed', preferredTerm: 'mixed', matchedBy: ['lexical', 'vector'], lexicalRank: 2n, vectorRank: 3n, vectorDistance: 1, rrfScore: 1 / 62 + 1 / 63}]);
-  const edge = {relationAssertionId: 'r', relationRevision: 1n, subjectConceptId: 'mixed', subjectLabel: 'Mixed', predicateKind: 'related_to', objectConceptId: 'Z', objectLabel: 'Z'};
-  const graph = await retrieve({stage: 'projectGraph', seed_ids: ['mixed'], edges: [edge]}); if (graph.stage !== 'graph') return assert.fail(graph.stage);
-  assert.deepEqual(graph.concept_ids, ['Z', 'mixed']); assert.equal(graph.edges[0]?.hop, 1n);
-  const row = {anchorId: 'a', conceptId: 'mixed', conceptLabel: 'Mixed', paperId: 'paper', paperTitle: 'Paper', sourceSubjectId: 's', sourceSubjectRevision: 1n, pageIndex: 0n, pageLabel: null, quoteExact: '原文', text: '定义', detail: '范围'};
-  const trace = await retrieve({stage: 'projectSources', paper_id: 'paper', seeds: seeds.seeds, edges: graph.edges, definitions: [row], usages: [{...row, anchorId: 'b', paperId: 'other'}]});
-  if (trace.stage !== 'trace') return assert.fail(trace.stage);
-  assert.equal(trace.selected_source_count, 2n); assert.equal(trace.external_paper_count, 1n); assert.match(trace.context_text, /\[CN-S1\] 论文：Paper；概念：Mixed；页码：1；来源类型：definition_claim/u);
-  assert.equal(trace.config_json, '{"edgeLimit":16,"lexicalLimit":24,"rrfK":60.0,"seedLimit":8,"semanticStatus":"used","sourceLimit":12,"version":"concept-retrieval-v1"}');
 });
 
 test('structured validation returns declared rejections and checks portrait quotes', async () => {

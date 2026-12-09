@@ -4,7 +4,7 @@ export const CATALOG_CAPABILITY_VERSION = 1;
 
 export const CATALOG_OPERATIONS = [
   'validateStructured', 'selectUnreviewedFields', 'validateEditableTemplate',
-  'preparePaperContext', 'prepareConceptRetrieval', 'projectContextMetadata',
+  'preparePaperContext', 'projectContextMetadata',
   'projectAnalysisHistory', 'decideAnalysisWorkflow',
 ] as const;
 

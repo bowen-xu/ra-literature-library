@@ -14,6 +14,7 @@ import {LITERATURE_KNOWLEDGE_STATEMENTS} from './plugin-data-knowledge-statement
 import {LITERATURE_MERGE_CAPTURE_STATEMENTS} from './plugin-data-merge-statements.mts';
 import {LITERATURE_METADATA_STATEMENTS} from './plugin-data-metadata-statements.mts';
 import {LITERATURE_NAL_STATEMENTS} from './plugin-data-nal-statements.mts';
+import {LITERATURE_RETRIEVAL_STATEMENTS} from './plugin-data-retrieval-statements.mts';
 import {LITERATURE_SESSION_STATEMENTS} from './plugin-data-session-statements.mts';
 import {DOI_WORK_STATEMENTS} from './plugin-data-doi-work.mts';
 import {
@@ -373,6 +374,7 @@ export const LITERATURE_STATEMENTS: readonly StatementSpec[] = [
   ...LITERATURE_ALGORITHM_STATEMENTS,
   ...LITERATURE_EXPORT_STATEMENTS,
   ...LITERATURE_AI_CANDIDATE_STATEMENTS,
+  ...LITERATURE_RETRIEVAL_STATEMENTS,
 ];
 
 export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
@@ -456,6 +458,7 @@ export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
   {name: 'analyze_runtime_concept_evolution', capability: LITERATURE_CONCEPTS_CAPABILITY, access: 'write'},
   {name: 'analyze_runtime_shared_foundations', capability: LITERATURE_CONCEPTS_CAPABILITY, access: 'write'},
   {name: 'get_runtime_concept_algorithm_run', capability: LITERATURE_CONCEPTS_CAPABILITY, access: 'read'},
+  {name: 'preview_runtime_concept_retrieval', capability: LITERATURE_CONCEPTS_CAPABILITY, access: 'write'},
   {name: 'export_runtime_research_knowledge', capability: LITERATURE_RESEARCH_EXPORT_CAPABILITY, access: 'read'},
   {name: 'merge_runtime_duplicate_candidate', capability: LITERATURE_DUPLICATE_MERGE_CAPABILITY, access: 'write'},
   {name: 'undo_runtime_merge_operation', capability: LITERATURE_DUPLICATE_UNDO_CAPABILITY, access: 'write'},
@@ -485,7 +488,7 @@ export const LITERATURE_PLUGIN_DATA = {
     'core_ai_run_stages_v1', 'core_ai_evidence_bundles_v1', 'core_ai_candidates_v1', 'core_ai_candidate_revisions_v1',
     'core_ai_candidate_summary_versions_v1'] as readonly string[],
   participants: ['core.tags', 'core.project-members', 'core.notes', 'core.content-objects', 'core.docling', 'core.ai', 'core.ai-artifacts', 'core.os', 'core.http',
-    'core.external-files', 'core.agent-sessions'] as readonly string[],
+    'core.external-files', 'core.agent-sessions', 'core.semantic-search'] as readonly string[],
   migrations: [{version: 1, path: 'data/0001-doi-background.v1.sql'}] as readonly {readonly version: number; readonly path: string}[],
   statements: LITERATURE_STATEMENTS,
   operations: LITERATURE_BACKEND_OPERATIONS,

@@ -23,7 +23,7 @@ await buildFrontendPlugin({
     "literature.editable-template-validation", "literature.paper-context",
     "literature.paper-context-preview", "literature.paper-context-prepare",
     "literature.context-metadata", "literature.paper-retrieval-trace",
-    "literature.concept-retrieval", "literature.analysis-history",
+    "literature.analysis-history",
     "literature.analysis-workflow", "literature.evidence-matrix", "literature.evidence-read",
     "literature.derived-views", "literature.evidence-write", "literature.research-export",
     "literature.browser-capture", "connector.capture", "literature.reading-history", "literature.paper-confirmation",

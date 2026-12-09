@@ -32,6 +32,7 @@ import {createLiteratureMetadataHandlers} from './plugin-backend-metadata.mts';
 import {createLiteratureNalAndConceptHandlers} from './plugin-backend-nal-concepts.mts';
 import {createLiteratureResearchHandlers} from './plugin-backend-research.mts';
 import {createLiteratureResearchExportHandlers} from './plugin-backend-research-export.mts';
+import {createLiteratureRetrievalHandlers} from './plugin-backend-retrieval.mts';
 import {createLiteratureSessionHandlers} from './plugin-backend-session.mts';
 import {createLiteratureSubmissionHandlers} from './plugin-backend-submission.mts';
 
@@ -146,6 +147,7 @@ export function createLiteratureBackendHandlers(): Readonly<Record<string, Opera
     ...createLiteratureIdentityHandlers(),
     ...createLiteratureAlgorithmHandlers(),
     ...createLiteratureResearchExportHandlers(),
+    ...createLiteratureRetrievalHandlers(),
     ...createLiteratureSessionHandlers(),
     ...createLiteratureSubmissionHandlers(),
     async rename_runtime_literature_attachment(context) {
