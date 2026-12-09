@@ -1,0 +1,1 @@
+delete from word_explanations where id=?1 and attachment_id=?2 and content_sha256=?3

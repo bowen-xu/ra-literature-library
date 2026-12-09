@@ -1,0 +1,1 @@
+insert into word_explanations(id, attachment_id, content_sha256, payload_json, updated_at) values(?1,?2,?3,?4,strftime('%Y-%m-%dT%H:%M:%fZ','now')) on conflict(id) do update set payload_json=excluded.payload_json, updated_at=excluded.updated_at

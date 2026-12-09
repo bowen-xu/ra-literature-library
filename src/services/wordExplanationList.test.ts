@@ -1,8 +1,8 @@
-import {afterEach, expect, it} from "vitest";
+import {afterEach, expect, it, vi} from "vitest";
 import type {WordExplanationStore} from "@research-assistant/core/dictionary";
 import {configureLiteratureServices, runtimeWordExplanationStore} from "./configureLiteratureServices";
 import {createRuntimeLiteraturePort} from "./literatureRuntime";
-import {createRuntimeWordExplanationList} from "./wordExplanationList";
+import {createRuntimeWordExplanationList, createRuntimeWordExplanationStore} from "./wordExplanationList";
 import {wordListTransport, wordRecord} from "./wordExplanationList.testSupport";
 
 const releases: (() => void)[] = [];
@@ -92,4 +92,57 @@ it("keeps the old path when the current activation has no explicit word-list ove
   releases.push(configureLiteratureServices(createRuntimeLiteraturePort(fixture.transport)));
   const legacy: WordExplanationStore = {list: async () => [], save: async () => wordRecord, remove: async () => undefined};
   expect(runtimeWordExplanationStore(legacy)).toBeUndefined();
+});
+
+it("createRuntimeWordExplanationStore routes save and remove via requestExact with requestId and validates delete inputs", async () => {
+  const fixture = wordListTransport();
+  const store = createRuntimeWordExplanationStore(fixture.transport);
+  expect(store).toBeDefined();
+  if (!store) return;
+
+  fixture.requestExact.mockResolvedValueOnce(wordRecord);
+  const {id: _id, updatedAt: _updatedAt, ...draft} = wordRecord;
+  const saved = await store.save(draft);
+  expect(saved).toEqual(wordRecord);
+  expect(fixture.requestExact).toHaveBeenCalledWith({
+    capability: "dictionary.word-explanations",
+    operation: "save_runtime_word_explanation_exact",
+    payload: {draft},
+    requestId: expect.any(String),
+  });
+
+  await expect(store.remove({...wordRecord, id: "too-short"})).rejects.toEqual({
+    code: "invalid_input",
+    message: "词义解释身份无效。",
+  });
+  expect(fixture.requestExact).toHaveBeenCalledTimes(1);
+
+  fixture.requestExact.mockResolvedValueOnce(null);
+  const validId = "b".repeat(64);
+  await store.remove({...wordRecord, id: validId});
+  expect(fixture.requestExact).toHaveBeenNthCalledWith(2, {
+    capability: "dictionary.word-explanations",
+    operation: "delete_runtime_word_explanation_exact",
+    payload: {id: validId, attachmentId: wordRecord.attachmentId, contentSha256: wordRecord.contentSha256},
+    requestId: expect.any(String),
+  });
+});
+
+it("configureLiteratureServices wires runtime save/remove when provided and falls back to legacy otherwise", async () => {
+  const fixture = wordListTransport();
+  const store = createRuntimeWordExplanationStore(fixture.transport)!;
+  const legacySave = vi.fn(async () => wordRecord);
+  const legacyRemove = vi.fn(async () => undefined);
+  const legacy: WordExplanationStore = {list: async () => [], save: legacySave, remove: legacyRemove};
+
+  releases.push(configureLiteratureServices({...createRuntimeLiteraturePort(fixture.transport), wordExplanations: store}));
+  const wired = runtimeWordExplanationStore(legacy)!;
+  fixture.requestExact.mockResolvedValueOnce(wordRecord);
+  fixture.requestExact.mockResolvedValueOnce(null);
+  const {id: _id, updatedAt: _updatedAt, ...draft} = wordRecord;
+  await wired.save(draft);
+  await wired.remove({...wordRecord, id: "b".repeat(64)});
+  expect(legacySave).not.toHaveBeenCalled();
+  expect(legacyRemove).not.toHaveBeenCalled();
+  expect(fixture.requestExact).toHaveBeenCalledTimes(2);
 });

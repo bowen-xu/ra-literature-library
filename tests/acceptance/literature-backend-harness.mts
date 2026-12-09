@@ -227,6 +227,8 @@ export async function openRuntime(profile: Profile, options: {readonly compose?:
       ...sources(),
       noteProjectionRuntime: projection,
       pluginData: [litData, writingData],
+      pluginDataSelectionComplete: true,
+      pluginDataSelectionConflicts: [],
     }),
   );
   dataService.attach(store);

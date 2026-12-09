@@ -11,7 +11,7 @@ import {ReadingNoteResearchActions} from "./public/research";
 import {ReadingTemplateDialog, requestPortraitDetail, libraryNavigationRestore} from "./public/navigation";
 import {configureLiteratureServices} from "./services/configureLiteratureServices";
 import {createRuntimeLiteraturePort} from "./services/literatureRuntime";
-import {createRuntimeWordExplanationList} from "./services/wordExplanationList";
+import {createRuntimeWordExplanationStore} from "./services/wordExplanationList";
 import {getLiteratureGateway} from "./services/literatureGateway";
 
 export {LiteratureWorkspace};
@@ -41,7 +41,7 @@ export function activate(context: PluginActivationContext): void {
   // Without a packaged host, browser and preview ports keep their own resolution.
   const {transport} = context;
   const desktop = isDesktopRuntime();
-  const wordExplanations = desktop && transport.requestExact ? createRuntimeWordExplanationList(transport) : undefined;
+  const wordExplanations = desktop && transport.requestExact ? createRuntimeWordExplanationStore(transport) : undefined;
   const port = transport.packageKey === undefined ? undefined : {
     ...createRuntimeLiteraturePort(transport, {exact: desktop}),
     ...(wordExplanations !== undefined ? {wordExplanations} : {}),

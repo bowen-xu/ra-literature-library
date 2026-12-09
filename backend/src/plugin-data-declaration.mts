@@ -10,7 +10,16 @@ import {LITERATURE_METADATA_STATEMENTS} from './plugin-data-metadata-statements.
 import {LITERATURE_NAL_STATEMENTS} from './plugin-data-nal-statements.mts';
 import {LITERATURE_SESSION_STATEMENTS} from './plugin-data-session-statements.mts';
 import {DOI_WORK_STATEMENTS} from './plugin-data-doi-work.mts';
-import {WORD_LIST_FILE_RESULT, WORD_LIST_OPERATION, WORD_LIST_STATEMENT} from './plugin-backend-word-records.mts';
+import {
+  WORD_ATTACHMENT_HASH_STATEMENT,
+  WORD_DELETE_OPERATION,
+  WORD_DELETE_STATEMENT,
+  WORD_LIST_FILE_RESULT,
+  WORD_LIST_OPERATION,
+  WORD_LIST_STATEMENT,
+  WORD_SAVE_OPERATION,
+  WORD_SAVE_STATEMENT,
+} from './plugin-backend-word-records.mts';
 
 export interface StatementFieldSpec {
   readonly dataType: 'integer' | 'real' | 'text' | 'blob';
@@ -70,6 +79,9 @@ export {LITERATURE_ADOPTED_TABLES, LITERATURE_FOREIGN_KEY_TARGETS, LITERATURE_TR
 export const LITERATURE_STATEMENTS: readonly StatementSpec[] = [
   ...DOI_WORK_STATEMENTS,
   WORD_LIST_STATEMENT,
+  WORD_ATTACHMENT_HASH_STATEMENT,
+  WORD_SAVE_STATEMENT,
+  WORD_DELETE_STATEMENT,
   {
     id: 'attachment-rename',
     path: 'data/attachment-rename.v1.sql',
@@ -443,6 +455,8 @@ export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
   {name: 'lookup_reading_submission', capability: LITERATURE_READING_SESSIONS_CAPABILITY, access: 'read'},
   {name: 'prepare_reading_submission', capability: LITERATURE_READING_SESSIONS_CAPABILITY, access: 'write'},
   WORD_LIST_OPERATION,
+  WORD_SAVE_OPERATION,
+  WORD_DELETE_OPERATION,
 ];
 
 export const LITERATURE_PLUGIN_DATA = {

@@ -15,7 +15,7 @@ import {decodeDerivedResearchView, decodeDerivedResearchViews} from "./derivedVi
 interface RuntimeBinding {
   active: boolean;
   readonly configured: boolean;
-  readonly wordExplanations?: Pick<WordExplanationStore, "list">;
+  readonly wordExplanations?: Pick<WordExplanationStore, "list"> & Partial<Pick<WordExplanationStore, "save" | "remove">>;
   wordExplanationStore?: WordExplanationStore;
   legacy?: () => LiteratureGateway;
   readonly literature: LiteratureGateway;
@@ -329,7 +329,7 @@ export function runtimeLiteratureGateway(legacy?: () => LiteratureGateway): Lite
   if (selected && legacy) selected.legacy = legacy;
   return selected?.literature;
 }
-/** Capture this activation's list and the original save/remove owner once. */
+/** Capture this activation's list (and optional save/remove) once. */
 export function runtimeWordExplanationStore(legacy: WordExplanationStore): WordExplanationStore | undefined {
   const binding = selected, list = binding?.wordExplanations;
   if (!binding || !list) return undefined;
@@ -338,8 +338,20 @@ export function runtimeWordExplanationStore(legacy: WordExplanationStore): WordE
       if (!binding.active) unavailable("wordExplanations.list");
       return list.list(attachmentId, contentSha256);
     },
-    save: draft => legacy.save(draft),
-    remove: record => legacy.remove(record),
+    save: draft => {
+      if (list.save) {
+        if (!binding.active) return Promise.resolve().then(() => unavailable("wordExplanations.save"));
+        return list.save(draft);
+      }
+      return legacy.save(draft);
+    },
+    remove: record => {
+      if (list.remove) {
+        if (!binding.active) return Promise.resolve().then(() => unavailable("wordExplanations.remove"));
+        return list.remove(record);
+      }
+      return legacy.remove(record);
+    },
   };
 }
 export function runtimeNalGateway(): NalGateway | undefined {return selected?.configured ? selected.nal : undefined;}

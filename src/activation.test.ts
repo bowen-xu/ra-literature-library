@@ -77,22 +77,43 @@ it("wires runtimeWordExplanationStore on desktop when requestExact is provided a
   expect(runtimeWordExplanationStore(legacy)).toBeUndefined();
 
   (window as {raDesktop?: unknown}).raDesktop = {};
-  const requestExact = vi.fn(async () => []);
-  start({...fixtureTransport(key, [], () => undefined), requestExact});
-  const activeStore = runtimeWordExplanationStore(legacy);
-  expect(activeStore).toBeDefined();
-  await expect(activeStore!.list("att-1", hash)).resolves.toEqual([]);
-  expect(requestExact).toHaveBeenCalledExactlyOnceWith({
-    capability: "dictionary.word-explanations",
-    operation: "list_runtime_word_explanations_exact",
-    payload: {attachmentId: "att-1", contentSha256: hash},
-  });
-  await activeStore!.save({
+  const draft = {
     attachmentId: "att-1",
     contentSha256: hash,
     context: {word: "sample", before: "", after: ""},
     explanation: {translation: "样本", explanation: "解释", providerId: "p", modelId: "m"},
     segments: [{pageIndex: 0, text: "sample", prefix: "", suffix: "", rects: [{x: 0, y: 0, width: 0.1, height: 0.1}]}],
+  };
+  const storedId = "b".repeat(64);
+  const stored = {...draft, id: storedId};
+  const requestExact = vi.fn(async (req: {operation: string}) => {
+    if (req.operation === "list_runtime_word_explanations_exact") return [];
+    if (req.operation === "save_runtime_word_explanation_exact") return stored;
+    return null;
   });
-  expect(legacy.save).toHaveBeenCalledOnce();
+  start({...fixtureTransport(key, [], () => undefined), requestExact});
+  const activeStore = runtimeWordExplanationStore(legacy);
+  expect(activeStore).toBeDefined();
+  await expect(activeStore!.list("att-1", hash)).resolves.toEqual([]);
+  expect(requestExact).toHaveBeenNthCalledWith(1, {
+    capability: "dictionary.word-explanations",
+    operation: "list_runtime_word_explanations_exact",
+    payload: {attachmentId: "att-1", contentSha256: hash},
+  });
+  await expect(activeStore!.save(draft)).resolves.toEqual(stored);
+  expect(requestExact).toHaveBeenNthCalledWith(2, {
+    capability: "dictionary.word-explanations",
+    operation: "save_runtime_word_explanation_exact",
+    payload: {draft},
+    requestId: expect.any(String),
+  });
+  await activeStore!.remove(stored);
+  expect(requestExact).toHaveBeenNthCalledWith(3, {
+    capability: "dictionary.word-explanations",
+    operation: "delete_runtime_word_explanation_exact",
+    payload: {id: storedId, attachmentId: "att-1", contentSha256: hash},
+    requestId: expect.any(String),
+  });
+  expect(legacy.save).not.toHaveBeenCalled();
+  expect(legacy.remove).not.toHaveBeenCalled();
 });

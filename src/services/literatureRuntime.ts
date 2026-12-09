@@ -14,8 +14,8 @@ import {attachmentBytes, readingState, readingStateArguments, type AttachmentByt
 /** Existing methods needed by the production literature workspace. The plugin
  * owns this port; the host only sees capability requests. */
 export interface RuntimeLiteraturePort {
-  /** Explicitly selected word-list path; save/remove keep their existing owner. */
-  readonly wordExplanations?: Pick<WordExplanationStore, "list">;
+  /** Packaged word-explanation store (full store or read-only list with legacy save/remove fallback). */
+  readonly wordExplanations?: Pick<WordExplanationStore, "list"> & Partial<Pick<WordExplanationStore, "save" | "remove">>;
   readonly literature: Pick<LiteratureGateway,
     "list" | "get" | "save" | "updateMetadataField" | "confirmMetadataFields" | "importBibtex" |
     "listDuplicates" | "listMergeOperations" | "decideDuplicate" | "mergeDuplicate" | "undoMerge" |

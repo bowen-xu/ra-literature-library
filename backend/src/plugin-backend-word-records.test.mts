@@ -4,7 +4,17 @@ import {test} from 'node:test';
 import {BackendFailure, type ExactJsonValue, type OperationContext, type PluginFileResultContext} from '@research-assistant/workbench-backend-sdk/plugin-backend';
 import {decodeJsonValue, encodeCanonicalJsonValue, encodeJsonValue, isJsonObject} from '@research-assistant/workbench-backend-sdk/json-wire';
 import {createExactLiteratureBackendHandlers} from './plugin-backend-exact.mts';
-import {WORD_LIST_FILE_RESULT, WORD_LIST_OPERATION, WORD_LIST_STATEMENT} from './plugin-backend-word-records.mts';
+import {createHash} from 'node:crypto';
+import {
+  WORD_ATTACHMENT_HASH_STATEMENT,
+  WORD_DELETE_OPERATION,
+  WORD_DELETE_STATEMENT,
+  WORD_LIST_FILE_RESULT,
+  WORD_LIST_OPERATION,
+  WORD_LIST_STATEMENT,
+  WORD_SAVE_OPERATION,
+  WORD_SAVE_STATEMENT,
+} from './plugin-backend-word-records.mts';
 import {LITERATURE_PLUGIN_DATA} from './plugin-data-declaration.mts';
 
 const hash = 'a'.repeat(64);
@@ -43,13 +53,23 @@ function refusal(code: string, message: string) {
   return (cause: unknown): boolean => cause instanceof BackendFailure && cause.code === code && cause.message === message;
 }
 
-test('production data declaration enables the fixed word-list SQL statement, operation, and fileResult', () => {
+test('production data declaration enables the fixed word-list, save, and delete SQL statements and operations', () => {
   assert.equal(readFileSync(new URL('../data/word-explanations-list.v1.sql', import.meta.url), 'utf8'),
     'select payload_json from word_explanations where attachment_id=?1 and content_sha256=?2 order by updated_at,id');
+  assert.equal(readFileSync(new URL('../data/word-explanations-attachment-hash.v1.sql', import.meta.url), 'utf8'),
+    'select content_sha256 from attachments where id = ?1');
+  assert.equal(readFileSync(new URL('../data/word-explanations-save.v1.sql', import.meta.url), 'utf8'),
+    "insert into word_explanations(id, attachment_id, content_sha256, payload_json, updated_at) values(?1,?2,?3,?4,strftime('%Y-%m-%dT%H:%M:%fZ','now')) on conflict(id) do update set payload_json=excluded.payload_json, updated_at=excluded.updated_at");
+  assert.equal(readFileSync(new URL('../data/word-explanations-delete.v1.sql', import.meta.url), 'utf8'),
+    'delete from word_explanations where id=?1 and attachment_id=?2 and content_sha256=?3');
   assert.deepEqual(WORD_LIST_FILE_RESULT, {name: 'dictionary_word_records', capability: 'dictionary.word-explanations',
     operation: 'list_runtime_word_explanations_exact', statement: 'word-explanations-list'});
-  assert.ok(LITERATURE_PLUGIN_DATA.statements.some(statement => statement.id === WORD_LIST_STATEMENT.id));
-  assert.ok(LITERATURE_PLUGIN_DATA.operations.some(operation => operation.name === WORD_LIST_OPERATION.name));
+  for (const statement of [WORD_LIST_STATEMENT, WORD_ATTACHMENT_HASH_STATEMENT, WORD_SAVE_STATEMENT, WORD_DELETE_STATEMENT]) {
+    assert.ok(LITERATURE_PLUGIN_DATA.statements.some(item => item.id === statement.id), `missing statement ${statement.id}`);
+  }
+  for (const operation of [WORD_LIST_OPERATION, WORD_SAVE_OPERATION, WORD_DELETE_OPERATION]) {
+    assert.ok(LITERATURE_PLUGIN_DATA.operations.some(item => item.name === operation.name), `missing operation ${operation.name}`);
+  }
   assert.deepEqual(LITERATURE_PLUGIN_DATA.fileResults, [WORD_LIST_FILE_RESULT]);
 });
 
@@ -169,5 +189,117 @@ test('other resources, identities, outcomes and lifecycle failures retain the ex
     const f = fixture(Buffer.alloc(0), undefined, 137, original);
     await assert.rejects(f.run(), cause => {assert.strictEqual(cause, original, label); return true;}, label);
     assert.deepEqual(f.calls, ['open'], label); assert.equal(f.output.length, 0, label);
+  }
+});
+
+test('word save checks attachment hash, derives canonical sha256 id, and writes canonical payload JSON', async () => {
+  const reads: {statement: string; args: unknown}[] = [];
+  const writes: {statement: string; args: unknown}[] = [];
+  const base = record();
+  assert.ok(isJsonObject(base));
+  const {id: _ignoredId, ...draftWithoutId} = base;
+  const draft: ExactJsonValue = {
+    ...draftWithoutId,
+    attachmentId: 'att-1',
+    extra: {z: 1, a: 2},
+  };
+  const expectedSegmentsJson = Buffer.from(encodeCanonicalJsonValue(base.segments!)).toString();
+  const expectedId = createHash('sha256').update(`att-1:${hash}:${expectedSegmentsJson}`).digest('hex');
+  const handler = createExactLiteratureBackendHandlers({})[WORD_SAVE_OPERATION.name];
+  assert.ok(handler);
+
+  const saved = await handler({
+    operation: WORD_SAVE_OPERATION.name,
+    access: 'write',
+    payload: {draft},
+    read: async (statement, args = []) => {
+      reads.push({statement, args});
+      return [[{kind: 'text', value: hash}]];
+    },
+    write: async (statement, args = []) => {
+      writes.push({statement, args});
+      return 1n;
+    },
+    notifyDelete: async () => 0n,
+    callParticipant: async () => {assert.fail('unexpected participant call');},
+  });
+
+  assert.deepEqual(reads, [{statement: WORD_ATTACHMENT_HASH_STATEMENT.id, args: [{kind: 'text', value: 'att-1'}]}]);
+  assert.deepEqual(saved, {...draft, id: expectedId});
+  assert.deepEqual(writes, [{
+    statement: WORD_SAVE_STATEMENT.id,
+    args: [
+      {kind: 'text', value: expectedId},
+      {kind: 'text', value: 'att-1'},
+      {kind: 'text', value: hash},
+      {kind: 'text', value: Buffer.from(encodeCanonicalJsonValue({...draft, id: expectedId})).toString()},
+    ],
+  }]);
+
+  await assert.rejects(
+    handler({
+      operation: WORD_SAVE_OPERATION.name,
+      access: 'write',
+      payload: {draft},
+      read: async () => [[{kind: 'text', value: 'b'.repeat(64)}]],
+      write: async () => {assert.fail('must not write on hash mismatch');},
+      notifyDelete: async () => 0n,
+      callParticipant: async () => {assert.fail('unexpected participant call');},
+    }),
+    refusal('invalid_input', 'PDF 版本已改变，未将解释保存到其他附件。'),
+  );
+
+  await assert.rejects(
+    handler({
+      operation: WORD_SAVE_OPERATION.name,
+      access: 'write',
+      payload: {draft: {attachmentId: 'att-1'}},
+      read: async () => {assert.fail('must validate before read');},
+      write: async () => {assert.fail('must validate before write');},
+      notifyDelete: async () => 0n,
+      callParticipant: async () => {assert.fail('unexpected participant call');},
+    }),
+    refusal('invalid_input', '词义解释或来源位置无效。'),
+  );
+});
+
+test('word delete validates identity fields before running delete SQL', async () => {
+  const writes: {statement: string; args: unknown}[] = [];
+  const handler = createExactLiteratureBackendHandlers({})[WORD_DELETE_OPERATION.name];
+  assert.ok(handler);
+  const validId = 'c'.repeat(64);
+  const res = await handler({
+    operation: WORD_DELETE_OPERATION.name,
+    access: 'write',
+    payload: {id: validId, attachmentId: 'att-1', contentSha256: hash},
+    read: async () => {assert.fail('delete must not read');},
+    write: async (statement, args = []) => {writes.push({statement, args}); return 1n;},
+    notifyDelete: async () => 0n,
+    callParticipant: async () => {assert.fail('unexpected participant call');},
+  });
+  assert.equal(res, null);
+  assert.deepEqual(writes, [{
+    statement: WORD_DELETE_STATEMENT.id,
+    args: [{kind: 'text', value: validId}, {kind: 'text', value: 'att-1'}, {kind: 'text', value: hash}],
+  }]);
+
+  for (const invalid of [
+    {id: 'short', attachmentId: 'att-1', contentSha256: hash},
+    {id: validId, attachmentId: '', contentSha256: hash},
+    {id: validId, attachmentId: '汉'.repeat(43), contentSha256: hash},
+    {id: validId, attachmentId: 'att-1', contentSha256: 'bad'},
+  ]) {
+    await assert.rejects(
+      handler({
+        operation: WORD_DELETE_OPERATION.name,
+        access: 'write',
+        payload: invalid,
+        read: async () => [],
+        write: async () => {assert.fail('must reject invalid identity before write');},
+        notifyDelete: async () => 0n,
+        callParticipant: async () => {assert.fail('unexpected participant call');},
+      }),
+      refusal('invalid_input', '词义解释身份无效。'),
+    );
   }
 });

@@ -19,7 +19,8 @@ import {
   LITERATURE_NAL_QUERY_CAPABILITY,
   LITERATURE_REFERENCE_RECORDS_CAPABILITY,
 } from '../../backend/src/plugin-data-declaration.mts';
-import {algorithmRuns, checkConceptAlgorithms} from './literature-backend-algorithms.mts';
+import {checkConceptAlgorithms} from './literature-backend-algorithms.mts';
+import {algorithmRuns} from './literature-backend-algorithms.mts';
 import {checkCatalogAndOperations} from './literature-backend-catalog.mts';
 import {checkResearchExport, checkResearchExportAfterReopen, type ExportCounts} from './literature-backend-export.mts';
 import {
@@ -27,6 +28,7 @@ import {
   attachmentId,
   callOp,
   conceptId,
+  contentSha,
   createProfile,
   dupCandidateId,
   itemLeftId,
@@ -41,6 +43,14 @@ import {checkReadingAndEvidence} from './literature-backend-reading.mts';
 
 const profile = await createProfile();
 let exportCounts: ExportCounts | undefined;
+let savedWordRecordId: string | undefined;
+const wordDraft = {
+  attachmentId,
+  contentSha256: contentSha,
+  context: {word: 'entanglement', before: 'Quantum ', after: ' persists.'},
+  explanation: {translation: '纠缠', explanation: '量子态之间的非局域关联。', providerId: 'synthetic', modelId: 'fixture'},
+  segments: [{pageIndex: 0n, text: 'entanglement', prefix: 'Quantum ', suffix: ' persists.', rects: [{x: 0.1, y: 0.2, width: 0.3, height: 0.05}]}],
+};
 
 try {
   // Phase 1: adopt all 130 literature + 34 writing tables together and run every operation it declares.
@@ -64,6 +74,17 @@ try {
       await checkCatalogAndOperations(runtime, profile);
       // Last: the algorithms seed two papers of their own, which the library listing above does not expect.
       await checkConceptAlgorithms(runtime);
+      const savedWord = await dataService.run({
+        packageKey: litKey,
+        capability: 'dictionary.word-explanations',
+        operation: 'save_runtime_word_explanation_exact',
+        payload: {draft: wordDraft},
+        requestId: 'req-word-save-1',
+        valueFormat: 'exact-json',
+      }) as {id: string; context: {word: string}};
+      assert.equal(savedWord.context.word, 'entanglement');
+      assert.match(savedWord.id, /^[0-9a-f]{64}$/u);
+      savedWordRecordId = savedWord.id;
       exportCounts = await checkResearchExport(runtime);
     } finally {
       await runtime.close();
@@ -150,6 +171,48 @@ try {
 
       // The whole-library export reads the reopened store with the same counts as before the reopen.
       await checkResearchExportAfterReopen(runtime, exportCounts!);
+
+      // Word explanations persist across cold reopen, replay save idempotently, and delete cleanly.
+      assert.ok(savedWordRecordId, 'phase 1 saved a word explanation');
+      const listedWords = await runtime.dataService.run({
+        packageKey: litKey,
+        capability: 'dictionary.word-explanations',
+        operation: 'list_runtime_word_explanations_exact',
+        payload: {attachmentId, contentSha256: contentSha},
+        valueFormat: 'exact-json',
+      }) as {id: string; context: {word: string}}[];
+      assert.equal(listedWords.length, 1);
+      assert.equal(listedWords[0]?.id, savedWordRecordId);
+      assert.equal(listedWords[0]?.context.word, 'entanglement');
+
+      const replayedWordSave = await runtime.dataService.run({
+        packageKey: litKey,
+        capability: 'dictionary.word-explanations',
+        operation: 'save_runtime_word_explanation_exact',
+        payload: {draft: wordDraft},
+        requestId: 'req-word-save-1',
+        valueFormat: 'exact-json',
+      }) as {id: string};
+      assert.equal(replayedWordSave.id, savedWordRecordId);
+
+      const deletedWord = await runtime.dataService.run({
+        packageKey: litKey,
+        capability: 'dictionary.word-explanations',
+        operation: 'delete_runtime_word_explanation_exact',
+        payload: {id: savedWordRecordId, attachmentId, contentSha256: contentSha},
+        requestId: 'req-word-delete-1',
+        valueFormat: 'exact-json',
+      });
+      assert.equal(deletedWord, null);
+
+      const wordsAfterDelete = await runtime.dataService.run({
+        packageKey: litKey,
+        capability: 'dictionary.word-explanations',
+        operation: 'list_runtime_word_explanations_exact',
+        payload: {attachmentId, contentSha256: contentSha},
+        valueFormat: 'exact-json',
+      }) as unknown[];
+      assert.deepEqual(wordsAfterDelete, []);
     } finally {
       await runtime.close();
     }
