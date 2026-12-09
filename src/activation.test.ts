@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import {afterEach, expect, it, vi} from "vitest";
-import type {PluginActivationContext, PluginCapabilityContribution} from "@research-assistant/workbench-sdk/activation";
+import type {PluginActivationContext, PluginCapabilityContribution, PluginViewContribution} from "@research-assistant/workbench-sdk/activation";
 import type {LiteratureInteroperability} from "./public/contracts/literatureGateway";
 import {activate} from "./index";
 import {literatureLibraryManifest} from "./public/manifest";
@@ -18,17 +18,20 @@ afterEach(async () => {
   delete (window as {raDesktop?: unknown}).raDesktop;
 });
 function start(transport: PluginActivationContext["transport"]) {
-  const provided: PluginCapabilityContribution[] = [], dispose = vi.fn(async () => undefined);
+  const provided: PluginCapabilityContribution[] = [], views: PluginViewContribution[] = [], dispose = vi.fn(async () => undefined);
   activate({pluginId: "literature_library", apiVersion: 1, transport,
     provideCapability(value) {provided.push(value); return {dispose() {}};},
-    registerView: () => ({open: async () => undefined, dispose}),
+    registerView(view) {views.push(view); return {open: async () => undefined, dispose};},
     onDispose(value) {disposers.push(value);}});
-  return {provided, dispose};
+  return {provided, views, dispose};
 }
 
 it("serves the workspace and the citation capability through the host transport", async () => {
   const invoke = vi.fn(async (operation: string): Promise<unknown> => operation === "list_runtime_literature" ? [] : {kind: "item", item: {id: "paper"}});
-  const {provided} = start(fixtureTransport(key, [{id: "literature.catalog-read", version: 1}, {id: "literature.metadata", version: 1}], () => undefined, invoke));
+  const {provided, views} = start(fixtureTransport(key, [{id: "literature.catalog-read", version: 1}, {id: "literature.metadata", version: 1}], () => undefined, invoke));
+  expect(views).toHaveLength(1);
+  expect(views[0]?.reading).toBeUndefined();
+  expect(Object.keys(views[0]?.sourceActions ?? {}).sort()).toEqual(["ObjectActions", "TemplateDialog", "openDetail"]);
   await expect(getLiteratureGateway().list("query")).resolves.toEqual([]);
   expect(provided.map(value => value.id).sort()).toEqual(["source.citations"]);
   for (const {id, version} of provided) expect(literatureLibraryManifest.provides).toContainEqual({id, version});

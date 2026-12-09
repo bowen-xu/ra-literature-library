@@ -57,7 +57,7 @@ export function activate(context: PluginActivationContext): void {
   const view = context.registerView({
     id: "library", title: "文献", sourceRole: "reader", icon: LibraryBig, priority: 300, restore: libraryNavigationRestore,
     agent: literatureAgentExtensions(),
-    reading: {ReadingActions: ReadingNoteResearchActions, ReadingTemplateDialog, requestPortraitDetail},
+    sourceActions: {ObjectActions: ReadingNoteResearchActions, TemplateDialog: ReadingTemplateDialog, openDetail: requestPortraitDetail},
     render({active, workspace}) {
       if (!workspace) throw new Error("plugin_workspace_host_unavailable:literature_library/library");
       return createElement(LiteratureWorkspace, {...workspace, active});
