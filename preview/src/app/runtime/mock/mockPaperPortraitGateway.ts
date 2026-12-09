@@ -66,7 +66,6 @@ export function mockPaperPortraitGateway(storage: Storage): Partial<AiAssistance
       return candidates.filter(candidate => scope === undefined || candidate.evidenceBundle.items.length > 0 &&
         candidate.evidenceBundle.items.every(source => source.paperId === scope.paperId));
     },
-    listRuns: async () => [...runs.values()],
     startRun: async draft => {
       const scope = previews.get(draft.confirmedScopeHash ?? "");
       if (scope === undefined) throw new Error("请先预览画像范围");
@@ -134,37 +133,6 @@ export function mockPaperPortraitGateway(storage: Storage): Partial<AiAssistance
       const candidate = find(id);
       if (candidate.currentRevision !== revision || !candidate.evidenceBundle.items.some(value => value.id === evidenceId)) throw new Error("来源版本冲突");
       update({ ...candidate, inspectedEvidenceItemIds: [...new Set([...(candidate.inspectedEvidenceItemIds ?? []), evidenceId])] }); return true;
-    },
-    recordCitationAssessment: async draft => {
-      const candidate = find(draft.candidateId);
-      if (["accepted_unchanged", "accepted_after_edit", "rejected"].includes(candidate.reviewState)) throw new Error("历史画像只读");
-      if (candidate.currentRevision !== draft.candidateRevision) throw new Error("画像版本冲突");
-      const prior = candidate.citationAssessments.filter(value => value.candidateRevision === draft.candidateRevision
-        && value.statementId === draft.statementId && value.evidenceItemId === draft.evidenceItemId);
-      if (prior.some(value => value.idempotencyKey === draft.idempotencyKey)) return candidate;
-      if (Math.max(0, ...prior.map(value => value.assessmentRevision)) !== draft.expectedAssessmentRevision) throw new Error("引用审查版本冲突");
-      const { expectedAssessmentRevision, ...assessment } = draft;
-      return update({ ...candidate, citationAssessments: [...candidate.citationAssessments, { ...assessment, id: crypto.randomUUID(), assessmentRevision: expectedAssessmentRevision + 1, assessedAt: new Date().toISOString() }] });
-    },
-    decideCandidate: async draft => {
-      const candidate = find(draft.candidateId);
-      const repeated = candidate.decisions.find(value => value.idempotencyKey === draft.idempotencyKey);
-      if (repeated !== undefined) {
-        if (repeated.candidateRevision !== draft.candidateRevision || repeated.action !== draft.action || repeated.rationale !== draft.rationale) throw new Error("审查幂等键冲突");
-        return candidate;
-      }
-      if (candidate.currentRevision !== draft.candidateRevision) throw new Error("画像版本冲突");
-      if (["accepted_unchanged", "accepted_after_edit", "rejected"].includes(candidate.reviewState)) throw new Error("历史画像只读");
-      if (draft.action.startsWith("accept_")) {
-        const revision = candidate.revisions.find(value => value.revision === candidate.currentRevision);
-        if (revision?.payload.kind !== "paper_portrait_v1") throw new Error("画像结构错误");
-        if (draft.action === "accept_after_edit" && revision.editorKind !== "human"
-          || draft.action === "accept_unchanged" && revision.editorKind === "human") throw new Error("采纳方式与当前版本不匹配");
-        validatePortraitQuotes(revision.payload, candidate.evidenceBundle.items);
-      }
-      return update({ ...candidate, reviewState: draft.action === "reject" ? "rejected" : draft.action === "accept_after_edit" ? "accepted_after_edit" : draft.action === "defer" ? "deferred" : draft.action === "request_more_evidence" ? "needs_more_evidence" : "accepted_unchanged",
-        decisions: [...candidate.decisions, { id: crypto.randomUUID(), candidateId: candidate.id, candidateRevision: draft.candidateRevision, action: draft.action, rationale: draft.rationale, idempotencyKey: draft.idempotencyKey, createdAt: new Date().toISOString(),
-          ...(draft.action.startsWith("accept_") ? { targetObjectKind: "paper_portrait" as const, targetObjectId: candidate.id, targetObjectRevision: candidate.currentRevision } : {}) }] });
     },
   };
 }

@@ -10,9 +10,7 @@ import {CatalogOutputSerde, type CatalogOutput} from '@research-assistant/workbe
 import {ConceptRetrievalDecisionV1Serde, ConceptRetrievalInputV1Serde, type ConceptRetrievalDecisionV1, type ConceptRetrievalInputV1} from '@research-assistant/workbench-backend-sdk/concept-retrieval';
 import {ContextMetadataInputV1Serde, type ContextMetadataInputV1} from '@research-assistant/workbench-backend-sdk/context-metadata';
 import {decodePayload, encodePayload} from '@research-assistant/workbench-backend-sdk/paper-context-wire';
-import {savePlanEncode, type Content, type Pattern, type SavePlan} from '@research-assistant/workbench-backend-sdk/nal-query';
 import {IndexDecisionV1Serde, IndexInputV1Serde} from '@research-assistant/workbench-backend-sdk/semantic-index/rules';
-import type {ReferenceRecordDraft} from '@research-assistant/workbench-backend-sdk/reference-records';
 
 /** One Core catalog request: inputs and results cross only the SDK codecs. */
 async function exchange<K extends CatalogOutput['kind']>(input: CatalogInput, kind: K): Promise<Extract<CatalogOutput, {readonly kind: K}>> {
@@ -26,40 +24,6 @@ async function exchange<K extends CatalogOutput['kind']>(input: CatalogInput, ki
     return output as Extract<CatalogOutput, {readonly kind: K}>;
   } finally {await rm(root, {recursive: true, force: true});}
 }
-
-const variable: Pattern = {kind: 'variable', name: 'x'}, concept: Pattern = {kind: 'concept', id: 'domain'};
-const queryContent = (outputs: readonly string[] | null = ['x']): Content => ({definitions: [{id: 'q', name: '查询', parentId: null, outputVariables: outputs, outputMode: null,
-  conditions: [{copula: 'inheritance', subject: variable, predicate: concept}, {kind: 'group', connector: 'disjunction', children: [{copula: 'implication', subject: variable, predicate: concept}]}]}],
-  cache: {some: null}, legacyImported: true});
-
-test('NAL query read returns the stored row unchanged and reports structural damage', async () => {
-  const read = async (definitionsJson: string, cacheJson: string | null) => (await exchange({kind: 'readNalQueries', row: {revision: 9007199254740993n, definitionsJson, cacheJson, legacyImported: false}}, 'nalQueries')).outcome;
-  const definitionsJson = ` \n${savePlanEncode(queryContent()).definitionsJson}\t`;
-  assert.deepEqual(await read(definitionsJson, ' {"version":0} '), {status: 'success', row: {revision: 9007199254740993n, definitionsJson, cacheJson: ' {"version":0} ', legacyImported: false}});
-  for (const [definitions, cache] of [['[', null], ['{}', null], ['[{"id":"q"}]', null], ['[]', '{']] as const) assert.deepEqual(await read(definitions, cache), {status: 'rejected', reason: {kind: 'invalidStructure'}});
-});
-
-test('NAL query save plans the Core bindings and keeps the original rejection order', async () => {
-  const save = async (content: SavePlan) => (await exchange({kind: 'prepareNalQuerySave', content}, 'nalQuerySavePlan')).outcome;
-  const plan = savePlanEncode(queryContent()); assert.equal(plan.cacheJson, 'null');
-  assert.deepEqual(await save(plan), {status: 'planned', plan});
-  assert.deepEqual(await save(savePlanEncode(queryContent(['missing']))), {status: 'rejected', reason: {kind: 'invalidOutputVariables'}});
-  assert.deepEqual(await save({...plan, definitionsJson: '['}), {status: 'rejected', reason: {kind: 'invalidStructure'}});
-  const base = queryContent().definitions[0]!;
-  assert.deepEqual(await save(savePlanEncode({...queryContent(), definitions: [{...base, parentId: 'absent'}]})), {status: 'rejected', reason: {kind: 'missingParent'}});
-  assert.deepEqual(await save(savePlanEncode({...queryContent(), definitions: [{...base, conditions: []}]})), {status: 'rejected', reason: {kind: 'invalidDefinition'}});
-});
-
-test('reference record preparation reads the Core draft envelope and keeps its exact snapshot', async () => {
-  const draft: ReferenceRecordDraft = {id: 'record', citingPaperId: 'paper', sourceAnchorId: 'anchor', rawText: ' Raw ', fields: [{name: 'title', value: 'Title', sourceKind: 'human', confirmedByUser: true}],
-    parseState: 'parsed', identityState: 'unverified', matchedItemId: null, semanticState: 'unreviewed', usageKind: null, usageSummary: '', usageAnchorId: null, expectedRevision: 9007199254740993n, changeReason: ' edit '};
-  const {outcome} = await exchange({kind: 'prepareReferenceRecord', input: {draft}}, 'referenceRecordPreparation');
-  if (outcome.status !== 'ready') return assert.fail(JSON.stringify(outcome));
-  assert.deepEqual(outcome.plan.draft, draft); assert.equal(outcome.plan.rawText, 'Raw'); assert.equal(outcome.plan.changeReason, 'edit');
-  assert.equal(outcome.plan.fieldsJson, '[{"name":"title","value":"Title","sourceKind":"human","confirmedByUser":true}]');
-  assert.match(outcome.plan.snapshotJson, /^\{"id":"record","citingPaperId":"paper".*"matchedItemId":null.*"expectedRevision":9007199254740993,"changeReason":" edit "\}$/u);
-  assert.deepEqual((await exchange({kind: 'prepareReferenceRecord', input: {draft: {...draft, rawText: ' '}}}, 'referenceRecordPreparation')).outcome, {status: 'rejected', reason: 'invalidFields'});
-});
 
 test('context metadata projection binds its CBOR request and emits the original sorted body', async () => {
   const project = async (base: ContextMetadataInputV1['base']) => {
@@ -109,13 +73,6 @@ test('structured validation returns declared rejections and checks portrait quot
   const quote = await validate('portrait', portrait('altered')); if (quote.status !== 'rejected' || quote.error.kind !== 'validation') return assert.fail(JSON.stringify(quote));
   assert.equal(quote.error.detail.path, '$.claims[0].evidence[0].quote');
   const unknown = await validate('overview', {kind: 'unknown'}); if (unknown.status !== 'rejected') return assert.fail(); assert.equal(unknown.error.kind, 'invalidInput');
-});
-
-test('reading debug records keep exact captured JSON and report damaged text', async () => {
-  const read = async (rawRequestJson: string | null, rawResponseJson: string | null) => {const {decision} = await exchange({kind: 'projectReadingHistory', input: {kind: 'debugRecord', row: {turnId: 'turn', rawRequestJson, rawResponseJson}}}, 'readingHistory'); return decision;};
-  assert.deepEqual(await read('{"tokens":9007199254740993,"temperature":0.5}', '"text"'), {kind: 'debugRecord', data: {turnId: 'turn', rawRequest: {some: {tokens: 9007199254740993n, temperature: 0.5}}, rawResponse: {some: 'text'}}});
-  assert.deepEqual(await read(null, null), {kind: 'debugRecord', data: {turnId: 'turn', rawRequest: null, rawResponse: null}});
-  assert.deepEqual(await read('{', null), {kind: 'rejected', message: 'AI 阅读原始请求记录损坏'}); assert.deepEqual(await read(null, 'bad'), {kind: 'rejected', message: 'AI 阅读原始返回记录损坏'});
 });
 
 test('semantic index reconciliation completes from the stored vector row', async () => {

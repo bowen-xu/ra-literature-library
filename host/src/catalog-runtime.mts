@@ -28,52 +28,17 @@ export class CatalogRuntimeError extends Error {
 export function catalogOutput(operation: string, input: unknown, result: unknown): {readonly kind: string; readonly [key: string]: unknown} {
   const output = (() => {
     switch (operation as CatalogOperation) {
-      case 'bibliographySearch': return {kind: 'bibliographySearch', decision: result};
-      case 'planBibliographyCandidates': return {kind: 'bibliographyCandidates', plan: result};
-      case 'plan': return {kind: 'plan', plan: result};
-      case 'select': return {kind: 'selection', ids: result};
-      case 'project': return {kind: 'projection', outcome: result};
-      case 'prepareSave': return {kind: 'savePlan', outcome: result};
-      case 'readNalQueries': return {kind: 'nalQueries', outcome: result};
-      case 'prepareNalQuerySave': return {kind: 'nalQuerySavePlan', outcome: result};
-      case 'prepareNalBootstrapProbes': return {kind: 'nalBootstrapProbes', outcome: result};
-      case 'prepareNalBootstrap': return {kind: 'nalBootstrapPlan', outcome: result};
-      case 'validateNalAnnotation': return {kind: 'nalAnnotationValidation', outcome: result};
-      case 'prepareNalAnnotation': return {kind: 'nalAnnotationPreparation', outcome: result};
-      case 'prepareNalMutation': return {kind: 'nalMutationPreparation', outcome: result};
-      case 'projectDuplicateCandidates': return {kind: 'duplicateCandidates', items: result};
-      case 'projectMergeOperations': return {kind: 'mergeOperations', items: result};
-      case 'prepareDuplicateDecision': return {kind: 'duplicateDecisionPreparation', outcome: result};
-      case 'finishDuplicateDecision': return {kind: 'duplicateDecisionCompletion', outcome: result};
-      case 'prepareDuplicateUndo': return {kind: 'duplicateUndoPreparation', outcome: result};
-      case 'prepareDuplicateMerge': return {kind: 'duplicateMergePreparation', outcome: result};
-      case 'prepareLiteratureLifecycle': return {kind: 'literatureLifecyclePreparation', outcome: result};
-      case 'prepareTrashCleanup': return {kind: 'trashCleanupPreparation', outcome: result};
-      case 'prepareMetadata': return {kind: 'metadataPreparation', outcome: result};
-      case 'prepareBibtex': return {kind: 'bibtexPreparation', outcome: result};
-      case 'projectImportJobs': return {kind: 'importJobsProjection', outcome: result};
-      case 'doiPreview': return {kind: 'doiPreview', outcome: result};
-      case 'prepareReferenceRecord': return {kind: 'referenceRecordPreparation', outcome: result};
-      case 'validateEvidenceMatrix': return {kind: 'evidenceMatrixValidation', decision: result};
-      case 'decideDerivedView': return {kind: 'derivedViewDecision', decision: result};
-      case 'validateEvidenceWrite': return {kind: 'evidenceWriteDecision', decision: result};
       case 'prepareLiteratureAttachment': return {kind: 'literatureAttachmentPreparation', outcome: result};
-      case 'preparePdfImportHeader': return {kind: 'pdfImportHeaderPreparation', outcome: result};
-      case 'decodePdfImportCandidate': return {kind: 'pdfImportCandidateDecoded', outcome: result};
-      case 'prepareResearchConcept': return {kind: 'researchConceptPreparation', outcome: result};
-      case 'prepareReadingUnit': return {kind: 'readingUnitPreparation', outcome: result};
       case 'validateStructured': return {kind: 'structuredValidation', outcome: result};
       case 'selectUnreviewedFields': return {kind: 'unreviewedFields', selection: result};
       case 'validateEditableTemplate': return {kind: 'editableTemplate', outcome: result};
       case 'preparePaperContext': return {kind: 'paperContext', outcome: result};
-      case 'decidePaperRetrievalTrace': return {kind: 'paperRetrievalTrace', outcome: result};
       case 'prepareConceptRetrieval': return {kind: 'conceptRetrieval', outcome: result};
       case 'prepareSemanticIndex': return {kind: 'semanticIndex', outcome: result};
       case 'projectContextMetadata': return {kind: 'contextMetadata', outcome: result};
       case 'projectAnalysisHistory': return {kind: 'analysisHistory', outcome: result};
       case 'decideAnalysisWorkflow': return {kind: 'analysisWorkflow', outcome: result};
       case 'prepareBrowserCapture': return {kind: 'browserCapture', input, preparation: result};
-      case 'projectReadingHistory': return {kind: 'readingHistory', input, decision: result};
       case 'preparePaperConfirmation': return {kind: 'paperConfirmation', outcome: result};
       default: throw new CatalogRuntimeError('dispatch', `literature_catalog_output_operation_invalid:${operation}`);
     }
@@ -136,22 +101,7 @@ export class FileBackedCatalogRuntime {
 /** The wire `CatalogInput` is a tagged envelope. The pure backend dispatcher
  * consumes the operation payload itself, so unwrap that envelope only here. */
 function dispatchInput(value: CatalogInput): unknown {
-  switch (value.kind) {
-    case 'select': return value.selection;
-    case 'readNalQueries': return value.row;
-    case 'prepareNalQuerySave': return value.content;
-    case 'prepareNalBootstrapProbes': return value.source;
-    case 'projectDuplicateCandidates':
-    case 'projectMergeOperations': return value.rows;
-    case 'preparePdfImportHeader': return {candidates: value.candidates};
-    case 'decodePdfImportCandidate': return {rawInput: value.rawInput};
-    case 'prepareTrashCleanup': return {};
-    case 'plan':
-    case 'validateNalAnnotation':
-    case 'prepareLiteratureLifecycle':
-    case 'prepareDuplicateDecision': return value.request;
-    default: return value.input;
-  }
+  return value.input;
 }
 
 function digest(bytes: Uint8Array): string {return createHash('sha256').update(bytes).digest('hex');}

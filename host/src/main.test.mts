@@ -7,7 +7,6 @@ import os from 'node:os';
 import path from 'node:path';
 import {CatalogInputSerde, type CatalogInput} from '@research-assistant/workbench-backend-sdk/catalog';
 import {CatalogOutputSerde, type CatalogOutput} from '@research-assistant/workbench-backend-sdk/catalog';
-import type {BootstrapSourceV1} from '@research-assistant/workbench-backend-sdk/nal-bootstrap';
 
 const base = {protocolVersion: 2, pluginId: 'literature_library', packageKey: 'a'.repeat(64), instanceId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'};
 interface Frame {readonly requestId: string; readonly body: {readonly kind: string; readonly payload?: {readonly relativeHandle: string; readonly byteSize: number; readonly sha256: string}}}
@@ -47,71 +46,23 @@ async function startHost(t: TestContext) {
   return {send, stage, reply, settled, catalog, exited, stderr: () => stderr};
 }
 
-const available = <T,>(value: T) => ({state: 'available', value} as const), skipped = {state: 'skipped'} as const;
-/** Exactly what Core captures from a database that has not run the NAL bootstrap. */
-const freshSource: BootstrapSourceV1 = {legacyImported: available(false), collections: available([]), relationTypes: skipped, relatedFieldUsed: skipped,
-  relations: skipped, memberships: skipped, assignments: skipped, repairVersion: available(0n), repairRecords: available([]), cleanupExists: available(false),
-  rawState: available({revision: 1n, concepts: [], statements: [], annotations: [], relationConceptIds: []}), occupiedNameKeys: skipped, configuredEmbedding: skipped};
-const BOOTSTRAP_DEADLINE = {timeout: 20_000};
+const DEADLINE = {timeout: 20_000};
 
-test('standalone host answers both NAL bootstrap stages from Core wire payloads', BOOTSTRAP_DEADLINE, async t => {
+test('standalone host serves sequential retained catalog operations and shuts down cleanly', DEADLINE, async t => {
   const host = await startHost(t);
-  const prepared = await host.catalog({kind: 'prepareNalBootstrapProbes', source: freshSource}); assert.equal(prepared.kind, 'nalBootstrapProbes');
-  if (prepared.kind !== 'nalBootstrapProbes') return;
-  assert.deepEqual(prepared.outcome.terminal, null); assert.equal(prepared.outcome.statementCount, 0n);
-  const planned = await host.catalog({kind: 'prepareNalBootstrap', input: {source: freshSource, probes: prepared.outcome,
-    facts: {terms: [], generation: skipped, nextGeneration: skipped, concepts: []}, identities: {generationId: 'generation', statementIds: [], concepts: []}}});
-  assert.equal(planned.kind, 'nalBootstrapPlan'); if (planned.kind !== 'nalBootstrapPlan') return;
-  assert.equal(planned.outcome.terminal, null); assert.equal(planned.outcome.finalProjection.kind, 'prepared');
-  // The same instance keeps serving the next request.
-  assert.equal((await host.catalog({kind: 'plan', request: {kind: 'list', query: ''}})).kind, 'plan');
+  const selected = await host.catalog({kind: 'selectUnreviewedFields', input: {resourceId: 'res-1', resourceRevision: 1n, pendingFieldIds: ['a', 'b'], protectedFieldIds: ['b'], reviewedFieldIds: []}});
+  assert.equal(selected.kind, 'unreviewedFields');
+  if (selected.kind === 'unreviewedFields') assert.deepEqual(selected.selection.selectedFieldIds, ['a']);
+  const validated = await host.catalog({kind: 'validateStructured', input: {target: 'overview', candidateJson: JSON.stringify({kind: 'unknown'}), evidence: []}});
+  assert.equal(validated.kind, 'structuredValidation');
   host.send({kind: 'shutdown'}); assert.equal((await host.reply()).body.kind, 'shutdownComplete'); assert.equal(await host.exited, 0);
 });
 
-test('standalone host plans a legacy collection import and a mutation from Core wire payloads', BOOTSTRAP_DEADLINE, async t => {
-  const host = await startHost(t);
-  const source: BootstrapSourceV1 = {...freshSource, collections: available([{id: 'collection', name: 'Collection', description: 'Synthetic', conceptId: null}]),
-    relationTypes: available([{id: 'cites', name: 'cites', inverseName: 'cited by', directed: true}]), relations: available([]),
-    memberships: available([{itemId: 'paper', collectionId: 'collection'}]), assignments: available([]), occupiedNameKeys: available([]),
-    configuredEmbedding: available({region: 'cn', modelId: 'embedding'})};
-  const prepared = await host.catalog({kind: 'prepareNalBootstrapProbes', source}); if (prepared.kind !== 'nalBootstrapProbes') return assert.fail(prepared.kind);
-  const probes = prepared.outcome; assert.equal(probes.terminal, null); assert.equal(probes.statementCount, 1n); assert.equal(probes.concepts.length, 4);
-  const bootstrap = {source, probes, identities: {generationId: 'generation', statementIds: ['statement'], concepts: probes.concepts.map((intent, index) => ({key: intent.key, termId: `term-${index}`,
-    termRevisionId: `term-revision-${index}`, conceptId: `concept-${index}`, conceptRevisionId: `concept-revision-${index}`, representationId: `representation-${index}`, recordId: `record-${index}`, jobId: `job-${index}`}))},
-  facts: {terms: probes.termKeys.map(key => ({key, result: available(null), failurePhase: null})), generation: available(null), nextGeneration: available(1n),
-    concepts: probes.concepts.map(intent => ({key: intent.key, representation: available(null), queueJob: available(null)}))}};
-  const planned = await host.catalog({kind: 'prepareNalBootstrap', input: bootstrap}); if (planned.kind !== 'nalBootstrapPlan') return assert.fail(planned.kind);
-  assert.equal(planned.outcome.terminal, null); assert.equal(planned.outcome.concepts.length, 4);
-  assert.equal(planned.outcome.import.kind, 'prepared'); if (planned.outcome.import.kind === 'prepared') assert.equal(planned.outcome.import.membershipStatements.length, 1);
-  const mutated = await host.catalog({kind: 'prepareNalMutation', input: {bootstrap, mutationJson: JSON.stringify({kind: 'delete_statement', id: 'statement'})}});
-  if (mutated.kind !== 'nalMutationPreparation') return assert.fail(mutated.kind);
-  assert.equal(mutated.outcome.bootstrap.terminal, null); assert.equal(mutated.outcome.decision.kind, 'prepared');
-});
-
-test('standalone host prepares an annotation over the Core bootstrap input', BOOTSTRAP_DEADLINE, async t => {
-  const host = await startHost(t);
-  const concept = {id: 'concept', label: 'Concept', explanation: '', revision: 1n, conceptKind: 'ordinary'};
-  const existing = {id: 'existing', targetKind: 'concept', targetId: 'annotated', notePageId: 'page'};
-  const source: BootstrapSourceV1 = {...freshSource, legacyImported: available(true), collections: skipped, repairVersion: available(1n), repairRecords: skipped,
-    rawState: available({revision: 1n, concepts: [concept], statements: [], annotations: [existing], relationConceptIds: []})};
-  const prepared = await host.catalog({kind: 'prepareNalBootstrapProbes', source}); if (prepared.kind !== 'nalBootstrapProbes') return assert.fail(prepared.kind);
-  const bootstrap = {source, probes: prepared.outcome, facts: {terms: [], generation: skipped, nextGeneration: skipped, concepts: []},
-    identities: {generationId: 'generation', statementIds: [], concepts: []}};
-  const prepare = async (targetId: string) => {
-    const output = await host.catalog({kind: 'prepareNalAnnotation', input: {bootstrap, request: {targetKind: 'concept', targetId, title: ' Title '}, identities: {pageId: 'new-page', annotationId: 'new'}}});
-    if (output.kind !== 'nalAnnotationPreparation') return assert.fail(output.kind); assert.equal(output.outcome.bootstrap.terminal, null); return output.outcome.decision;
-  };
-  assert.deepEqual(await prepare('annotated'), {kind: 'existing', annotation: existing});
-  assert.deepEqual(await prepare('missing'), {kind: 'targetMissing'});
-  const annotation = {id: 'new', targetKind: 'concept', targetId: 'concept', notePageId: 'new-page'};
-  assert.deepEqual(await prepare('concept'), {kind: 'create', annotation, rawTitle: ' Title ', link: {kind: 'readActive', annotations: [existing], target: {kind: 'concept', id: 'concept'}}});
-});
-
-test('standalone host terminates after a failed request instead of holding it open', BOOTSTRAP_DEADLINE, async t => {
+test('standalone host terminates after a failed request instead of holding it open', DEADLINE, async t => {
   // A host that keeps stdin open without answering costs Core the full 60s
   // request deadline while it owns the only literature instance.
   const host = await startHost(t);
-  await host.stage('prepareNalBootstrapProbes', new TextEncoder().encode('{"kind":"prepareNalBootstrapProbes","source":{}}'));
+  await host.stage('selectUnreviewedFields', new TextEncoder().encode('{"kind":"selectUnreviewedFields","input":{}}'));
   assert.deepEqual(await host.settled(), {exitCode: 2}); assert.notEqual(host.stderr(), '');
 });
 

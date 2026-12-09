@@ -3,17 +3,9 @@ export const CATALOG_CAPABILITY_ID = 'literature.catalog-read';
 export const CATALOG_CAPABILITY_VERSION = 1;
 
 export const CATALOG_OPERATIONS = [
-  'bibliographySearch', 'planBibliographyCandidates', 'plan', 'select', 'project', 'prepareSave',
-  'readNalQueries', 'prepareNalQuerySave', 'prepareNalBootstrapProbes', 'prepareNalBootstrap',
-  'validateNalAnnotation', 'prepareNalAnnotation', 'prepareNalMutation', 'projectDuplicateCandidates',
-  'projectMergeOperations', 'prepareDuplicateDecision', 'finishDuplicateDecision', 'prepareDuplicateUndo',
-  'prepareDuplicateMerge', 'prepareLiteratureLifecycle', 'prepareTrashCleanup', 'prepareMetadata',
-  'prepareBibtex', 'projectImportJobs', 'doiPreview', 'prepareReferenceRecord', 'validateEvidenceMatrix',
-  'decideDerivedView', 'validateEvidenceWrite', 'prepareLiteratureAttachment', 'preparePdfImportHeader',
-  'decodePdfImportCandidate', 'prepareResearchConcept', 'prepareReadingUnit', 'validateStructured',
-  'selectUnreviewedFields', 'validateEditableTemplate', 'preparePaperContext', 'decidePaperRetrievalTrace',
-  'prepareConceptRetrieval', 'prepareSemanticIndex', 'projectContextMetadata', 'projectAnalysisHistory',
-  'decideAnalysisWorkflow', 'prepareBrowserCapture', 'projectReadingHistory', 'preparePaperConfirmation',
+  'prepareLiteratureAttachment', 'validateStructured', 'selectUnreviewedFields', 'validateEditableTemplate',
+  'preparePaperContext', 'prepareConceptRetrieval', 'prepareSemanticIndex', 'projectContextMetadata',
+  'projectAnalysisHistory', 'decideAnalysisWorkflow', 'prepareBrowserCapture', 'preparePaperConfirmation',
 ] as const;
 
 export type CatalogOperation = typeof CATALOG_OPERATIONS[number];
