@@ -1,7 +1,7 @@
 import type { NalDisplayVocabulary } from "./nalPaperCitation";
 import { Check, Minus } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
-import type { NalPattern } from "@research-assistant/core/nal";
+import type { NalPattern } from "../../domain/nal/index";
 import { NoteActionMenu, NoteActionMenuItem } from "@research-assistant/workbench-sdk/block-controls";
 import { NalAtomicSearch } from "./NalAtomicSearch";
 import { useNalEditorPolicy } from "./NalEditorPolicy";

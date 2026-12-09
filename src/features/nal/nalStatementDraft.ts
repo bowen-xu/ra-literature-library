@@ -1,4 +1,4 @@
-import { isNalQueryGroup, nalQueryVariables, validateNalTerm, type NalPattern, type NalQuery, type NalQueryBlock, type NalTerm } from "@research-assistant/core/nal";
+import { isNalQueryGroup, nalQueryVariables, validateNalTerm, type NalPattern, type NalQuery, type NalQueryBlock, type NalTerm } from "../../domain/nal/index";
 import { newStatementDraft } from "./nalQueryBuilderModel";
 
 /** Local template identity only; resolved before crossing the source-fact gateway. */

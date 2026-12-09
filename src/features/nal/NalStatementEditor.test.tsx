@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { emptyNalState, type NalMutation } from "@research-assistant/core/nal";
+import { emptyNalState, type NalMutation } from "../../domain/nal/index";
 import { NalStatementEditor } from "./NalStatementEditor";
 
 it("keeps source drafts and undo on failed save, resets only after success and guards stale revisions",async()=>{

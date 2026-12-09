@@ -1,6 +1,6 @@
 import { notify } from "@research-assistant/workbench-sdk/feedback";
 import { useEffect, useMemo, useState } from "react";
-import type { SourceAnchorSummary } from "@research-assistant/core/evidence";
+import type { SourceAnchorSummary } from "../../domain/evidence";
 import {
   STRUCTURED_READING_UNIT_KINDS,
   type KnowledgeEpistemicRole,

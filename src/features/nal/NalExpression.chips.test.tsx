@@ -1,7 +1,7 @@
 /** @vitest-environment happy-dom */
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import type { NalQuery, NalVocabulary } from "@research-assistant/core/nal";
+import type { NalQuery, NalVocabulary } from "../../domain/nal/index";
 import { NalExpression, NalTransitivityExpression } from "./NalExpression";
 import { nalPaperCitation, type NalDisplayVocabulary } from "./nalPaperCitation";
 

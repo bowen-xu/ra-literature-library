@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { emptyNalState, nalQueryVariables, type NalMutation, type NalQueryBlock, type NalState, type NalQueryCollection, type NalQueryCollections } from "@research-assistant/core/nal";
+import { emptyNalState, nalQueryVariables, type NalMutation, type NalQueryBlock, type NalState, type NalQueryCollection, type NalQueryCollections } from "../../domain/nal/index";
 import type { LiteratureItem } from "@research-assistant/core/literature";
 import { getNalGateway } from "../../services/nalGateway";
 import { getLiteratureGateway } from "../../services/literatureGateway";

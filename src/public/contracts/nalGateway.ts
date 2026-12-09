@@ -1,4 +1,4 @@
-import type { NalState, NalMutation, NalAnnotation } from "@research-assistant/core/nal";
+import type { NalState, NalMutation, NalAnnotation } from "../../domain/nal/index";
 export interface NalAnnotationRequest {
   readonly targetKind: "concept" | "statement";
   readonly targetId: string;
@@ -13,7 +13,7 @@ export interface NalGateway {
 
 export interface NalQueryStore {
   readonly revision: number;
-  readonly definitions: readonly import("@research-assistant/core/nal").NalQueryCollection[];
+  readonly definitions: readonly import("../../domain/nal/index").NalQueryCollection[];
   readonly cache: unknown;
   readonly legacyImported: boolean;
 }

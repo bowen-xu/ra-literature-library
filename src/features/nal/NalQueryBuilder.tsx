@@ -3,7 +3,7 @@ import { nalBlockDragDom } from "./nalBlockDragDom";
 import type { NalDisplayVocabulary } from "./nalPaperCitation";
 import { useId,useRef,useState,useLayoutEffect,useMemo } from "react";
 import { X } from "lucide-react";
-import { isNalQueryGroup,nalQueryLeaves,nalConceptKind,type NalQueryBlock,type NalQueryGroup,type NalState } from "@research-assistant/core/nal";
+import { isNalQueryGroup,nalQueryLeaves,nalConceptKind,type NalQueryBlock,type NalQueryGroup,type NalState } from "../../domain/nal/index";
 import { NoteActionMenu as ActionMenu,NoteActionMenuItem as ActionMenuItem } from "@research-assistant/workbench-sdk/block-controls";
 import { ControlHint } from "@research-assistant/workbench-sdk/overlay";
 import { BlockAddButton, BlockDragButton } from "@research-assistant/workbench-sdk/block-controls";

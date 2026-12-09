@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { emptyNalState, type NalStatement, type NalVocabulary } from "@research-assistant/core/nal";
+import { emptyNalState, type NalStatement, type NalVocabulary } from "../../domain/nal/index";
 import { NalStatements } from "./NalStatements";
 
 it("updates visible concept names after a rename and keeps annotation/deletion targets on their IDs", async () => {

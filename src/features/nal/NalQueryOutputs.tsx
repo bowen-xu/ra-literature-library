@@ -1,5 +1,5 @@
 import { Plus,X } from "lucide-react";
-import { nalQueryVariables,type NalQueryBlock } from "@research-assistant/core/nal";
+import { nalQueryVariables,type NalQueryBlock } from "../../domain/nal/index";
 
 /** All variables stay visible; the per-tag action changes only the output projection. */
 export function NalQueryOutputs({conditions,value,onChange,disabled=false}:{readonly conditions:readonly NalQueryBlock[];readonly value:readonly string[]|undefined;readonly onChange:(names:readonly string[]|undefined)=>void;readonly disabled?:boolean}) {

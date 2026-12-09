@@ -1,6 +1,6 @@
 import { notify } from "@research-assistant/workbench-sdk/feedback";
 import { useEffect, useMemo, useState } from "react";
-import type { SourceAnchorSummary } from "@research-assistant/core/evidence";
+import type { SourceAnchorSummary } from "../../domain/evidence";
 import {
   RELATION_PREDICATE_KINDS,
   type RelationAssertion,

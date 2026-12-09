@@ -3,7 +3,7 @@ import type {
   EvidenceLink,
   EvidenceStance,
   SourceAnchorSummary,
-} from "@research-assistant/core/evidence";
+} from "../domain/evidence";
 import type { SourceRect } from "@research-assistant/core/literature";
 
 type JsonObject = Readonly<Record<string, unknown>>;

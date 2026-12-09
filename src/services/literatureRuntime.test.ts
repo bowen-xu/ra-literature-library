@@ -1,7 +1,7 @@
 import {expect, it, vi} from "vitest";
 import type {ImportJob, LiteratureItem, MetadataPreview} from "@research-assistant/core/literature";
 import type {ReferenceRecord, ReferenceRecordDraft} from "@research-assistant/core/synthesis";
-import {emptyNalState} from "@research-assistant/core/nal";
+import {emptyNalState} from "../domain/nal/index";
 import type {BuiltinCapabilityContract} from "@research-assistant/workbench-sdk";
 import type {RuntimeLiteraturePort} from "./literatureRuntime";
 import {createRuntimeLiteraturePort} from "./literatureRuntime.testSupport";

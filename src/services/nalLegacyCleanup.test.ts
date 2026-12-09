@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { emptyNalState, type NalState } from "@research-assistant/core/nal";
+import { emptyNalState, type NalState } from "../domain/nal/index";
 import { obsoleteNalConceptIds, nalPreviewDefinition, repairPreviewFieldStatement, retiredNalPreviewConceptIds } from "./nalLegacyCleanup";
 
 const placeholder = {

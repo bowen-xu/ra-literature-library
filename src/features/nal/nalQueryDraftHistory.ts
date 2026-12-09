@@ -1,4 +1,4 @@
-import type { NalQueryBlock } from "@research-assistant/core/nal";
+import type { NalQueryBlock } from "../../domain/nal/index";
 import { normalizeQueryDraftGroups } from "./nalQueryBuilderModel";
 
 export interface NalQueryDraft {

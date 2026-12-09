@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { assertAvailableConceptName, type Concept } from "@research-assistant/core/knowledge";
-import type { NalConceptKind } from "@research-assistant/core/nal";
+import type { NalConceptKind } from "../../domain/nal/index";
 import { getResearchKnowledgeGateway, researchKnowledgeErrorMessage } from "../../services/knowledgeGateway";
 import { notify } from "@research-assistant/workbench-sdk/feedback";
 import { getNalGateway } from "../../services/nalGateway";

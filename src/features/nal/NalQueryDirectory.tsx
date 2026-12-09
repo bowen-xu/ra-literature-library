@@ -4,7 +4,7 @@ import { confirm } from "@research-assistant/workbench-sdk/platform";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { ActionMenu, ActionMenuItem } from "@research-assistant/workbench-sdk/overlay";
-import { nalQueryVariables, nalQueryLeaves, type NalQueryCollection, type NalQueryBlock } from "@research-assistant/core/nal";
+import { nalQueryVariables, nalQueryLeaves, type NalQueryCollection, type NalQueryBlock } from "../../domain/nal/index";
 import type { NalController } from "./useNal";
 import { NalDialog } from "./NalDialog";
 import { NalQueryEditorContent } from "./NalQueryEditorContent";

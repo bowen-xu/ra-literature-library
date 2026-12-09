@@ -1,6 +1,6 @@
 import { Check } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import type { NalPattern } from "@research-assistant/core/nal";
+import type { NalPattern } from "../../domain/nal/index";
 import type { NalDisplayVocabulary } from "./nalPaperCitation";
 import { NoteActionMenuItem } from "@research-assistant/workbench-sdk/block-controls";
 

@@ -1,5 +1,5 @@
 import type { LiteratureItem } from "@research-assistant/core/literature";
-import type { NalConceptKind, NalVocabulary } from "@research-assistant/core/nal";
+import type { NalConceptKind, NalVocabulary } from "../../domain/nal/index";
 
 /** Presentation metadata leaves title-based syntax lookup and stable IDs unchanged. */
 export interface NalDisplayVocabulary extends NalVocabulary {

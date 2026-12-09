@@ -1,6 +1,6 @@
 import { expect,it } from "vitest";
 import { describeQueryCondition,newStatementDraft,simpleQueryCondition,validQueryConditions } from "./nalQueryBuilderModel";
-import { parseNalConditions,type NalQuery,type NalVocabulary } from "@research-assistant/core/nal";
+import { parseNalConditions,type NalQuery,type NalVocabulary } from "../../domain/nal/index";
 const vocabulary:readonly NalVocabulary[]=["domain","relation"].map(id=>({atom:{kind:"concept",id},label:id==="domain" ? "AI领域" : "所属领域"}));
 it("keeps legacy query identities and parameter directions in directory descriptions",()=>{
   for(const expression of ["(?后续文献 × AI领域) → 所属领域","(AI领域 × ?后续文献) → 所属领域","?后续文献 → AI领域","AI领域 → ?后续文献"]){

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { nalAtoms } from "@research-assistant/core/nal";
+import { nalAtoms } from "../../domain/nal/index";
 import { NalDialog } from "./NalDialog";
 import { NalQueryEditorContent } from "./NalQueryEditorContent";
 import { NalStatements, type NalAnnotationTarget } from "./NalStatements";

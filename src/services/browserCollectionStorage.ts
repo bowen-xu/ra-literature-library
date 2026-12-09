@@ -1,5 +1,5 @@
 import { getAppStorage } from "@research-assistant/workbench-sdk/storage";
-import { decodeCollectionState, emptyCollectionState, type CollectionState } from "@research-assistant/core/collections";
+import { decodeCollectionState, emptyCollectionState, type CollectionState } from "../domain/collections/index";
 export const COLLECTION_STORAGE_KEY = "research-assistant.collections.v1";
 export function readBrowserCollections(): CollectionState {
   const raw = getAppStorage().getItem(COLLECTION_STORAGE_KEY);

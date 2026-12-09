@@ -2,7 +2,7 @@ import { Popover } from "@research-assistant/workbench-sdk/overlay";
 import { PopoverDisclosure, usePopoverStore, useStoreState } from "@ariakit/react";
 import { useRef, useState } from "react";
 import { Filter, X } from "lucide-react";
-import { nalQueryVariables } from "@research-assistant/core/nal";
+import { nalQueryVariables } from "../../domain/nal/index";
 import { ControlHint } from "@research-assistant/workbench-sdk/overlay";
 import type { NalController } from "./useNal";
 import { NalQueryEditorContent } from "./NalQueryEditorContent";

@@ -1,5 +1,5 @@
 import {expect, it, vi} from "vitest";
-import {emptyNalState} from "@research-assistant/core/nal";
+import {emptyNalState} from "../domain/nal/index";
 import type {Concept, ConceptDraft} from "@research-assistant/core/knowledge";
 import type {RuntimeLiteraturePort} from "./literatureRuntime";
 import type {BuiltinCapabilityContract} from "@research-assistant/workbench-sdk";

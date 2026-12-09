@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import type { SourceAnchorSummary } from "@research-assistant/core/evidence";
+import type { SourceAnchorSummary } from "../../domain/evidence";
 import type { ResearchProject } from "@research-assistant/core/project";
 
 import { getResearchKnowledgeGateway } from "../../services/knowledgeGateway";

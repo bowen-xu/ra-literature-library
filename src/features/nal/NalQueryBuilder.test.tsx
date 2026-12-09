@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it } from "vitest";
-import { emptyNalState, type NalQuery, type NalState, type NalVocabulary } from "@research-assistant/core/nal";
+import { emptyNalState, type NalQuery, type NalState, type NalVocabulary } from "../../domain/nal/index";
 import { NalQueryBuilder } from "./NalQueryBuilder";
 import { nalPreviewDefinition } from "../../services/nalLegacyCleanup";
 import { newStatementDraft } from "./nalQueryBuilderModel";

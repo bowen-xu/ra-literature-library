@@ -1,6 +1,6 @@
 import { notify } from "@research-assistant/workbench-sdk/feedback";
 import { useEffect, useState } from "react";
-import type { SourceAnchorSummary } from "@research-assistant/core/evidence";
+import type { SourceAnchorSummary } from "../../domain/evidence";
 import type { LiteratureItem } from "@research-assistant/core/literature";
 import type {
   EvidenceMatrix,

@@ -1,4 +1,4 @@
-import type { NalState } from "@research-assistant/core/nal";
+import type { NalState } from "../domain/nal/index";
 import { importedConceptName } from "@research-assistant/core/knowledge";
 import { getAppStorage } from "@research-assistant/workbench-sdk/storage";
 import { getResearchKnowledgeGateway } from "./knowledgeGateway";

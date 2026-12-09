@@ -1,7 +1,7 @@
 import {afterEach, expect, it, vi} from "vitest";
 import type {ImportJob, LiteratureItem, MergeOperation, MetadataPreview} from "@research-assistant/core/literature";
 import type {ReferenceRecord, ReferenceRecordDraft} from "@research-assistant/core/synthesis";
-import {emptyNalState} from "@research-assistant/core/nal";
+import {emptyNalState} from "../domain/nal/index";
 import type {RuntimeLiteraturePort} from "./literatureRuntime";
 import type {LiteratureGateway, ResearchKnowledgeGateway} from "../public/contracts/domainGateways";
 import type {ReaderViewStateV2} from "@research-assistant/core/reader";

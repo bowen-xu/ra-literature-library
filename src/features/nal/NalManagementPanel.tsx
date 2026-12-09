@@ -5,7 +5,7 @@ import { useEffect,useId,useMemo,useRef,useState } from "react";
 import { Tab,TabList,TabPanel,TabProvider } from "@ariakit/react";
 import { NotebookPen,Pencil,Plus,Search,Trash2 } from "lucide-react";
 import { ConceptName } from "../knowledge/ConceptName";
-import { nalAtoms,nalConceptKind,type NalConceptKind } from "@research-assistant/core/nal";
+import { nalAtoms,nalConceptKind,type NalConceptKind } from "../../domain/nal/index";
 import { NalDialog } from "./NalDialog";
 import { NalExistingConceptEditor } from "./NalExistingConceptEditor";
 import { NalConceptEditor } from "./NalConceptEditor";

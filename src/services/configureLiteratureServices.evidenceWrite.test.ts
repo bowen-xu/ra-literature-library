@@ -1,6 +1,6 @@
 import {afterEach, expect, it, vi} from "vitest";
 import type {RuntimeLiteraturePort} from "./literatureRuntime";
-import type {Claim, ClaimDraft, EvidenceLink, SourceAnchorSummary} from "@research-assistant/core/evidence";
+import type {Claim, ClaimDraft, EvidenceLink, SourceAnchorSummary} from "../domain/evidence";
 import {configureLiteratureServices} from "./configureLiteratureServices";
 import {getEvidenceGateway} from "./evidenceGateway";
 

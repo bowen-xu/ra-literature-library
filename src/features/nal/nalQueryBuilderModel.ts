@@ -1,4 +1,4 @@
-import { validateNalQueryBlocks, isNalQueryGroup, type NalPattern, type NalQuery, type NalQueryBlock, type NalQueryGroup, type NalVocabulary } from "@research-assistant/core/nal";
+import { validateNalQueryBlocks, isNalQueryGroup, type NalPattern, type NalQuery, type NalQueryBlock, type NalQueryGroup, type NalVocabulary } from "../../domain/nal/index";
 
 const INHERITANCE = "builtin:inheritance";
 export function newStatementDraft():NalQuery {

@@ -3,7 +3,7 @@ import type { NalDisplayVocabulary } from "./nalPaperCitation";
 import { Fragment, useId, useRef, useState, useLayoutEffect, type ReactNode } from "react";
 import { Minus, Plus } from "lucide-react";
 import { NoteActionMenu, NoteActionMenuItem } from "@research-assistant/workbench-sdk/block-controls";
-import type { NalCopula, NalPattern, NalQuery, NalState } from "@research-assistant/core/nal";
+import type { NalCopula, NalPattern, NalQuery, NalState } from "../../domain/nal/index";
 import { NalTerm } from "./NalExpression";
 import { NalInlineTermMenu } from "./NalInlineTermMenu";
 import { NalInlineChoice } from "./NalInlineChoice";

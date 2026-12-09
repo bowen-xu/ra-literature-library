@@ -1,4 +1,4 @@
-import { nalAtoms, type NalState } from "@research-assistant/core/nal";
+import { nalAtoms, type NalState } from "../domain/nal/index";
 
 const unusedLegacyExplanations = new Set([
   "旧集合关系。反向显示：related-field；有向：false。",

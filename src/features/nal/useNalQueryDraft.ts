@@ -1,5 +1,5 @@
 import { useReducer } from "react";
-import type { NalQueryBlock } from "@research-assistant/core/nal";
+import type { NalQueryBlock } from "../../domain/nal/index";
 import { createNalQueryDraftHistory, reduceNalQueryDraftHistory, type NalQueryDraft } from "./nalQueryDraftHistory";
 
 export interface NalQueryDraftUndo {

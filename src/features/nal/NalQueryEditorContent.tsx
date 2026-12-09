@@ -1,4 +1,4 @@
-import type { NalQueryBlock, NalState, NalVocabulary } from "@research-assistant/core/nal";
+import type { NalQueryBlock, NalState, NalVocabulary } from "../../domain/nal/index";
 import { NalQueryBuilder } from "./NalQueryBuilder";
 import { NalQueryOutputs } from "./NalQueryOutputs";
 import { Undo2, Redo2 } from "lucide-react";

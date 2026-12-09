@@ -2,7 +2,7 @@ import {resolveCollectionPort} from "./literatureHostPorts";
 import {isDesktopRuntime} from "@research-assistant/workbench-sdk/environment";
 import {collectionCommandError as safeError} from "./transportValidation";
 import { getAppStorage } from "@research-assistant/workbench-sdk/storage";
-import { applyCollectionMutation, type CollectionMutation, type CollectionState } from "@research-assistant/core/collections";
+import { applyCollectionMutation, type CollectionMutation, type CollectionState } from "../domain/collections/index";
 import type { CollectionGateway } from "../public/contracts/collectionGateway";
 import { getLiteratureGateway } from "./literatureGateway";
 import { getResearchKnowledgeGateway } from "./knowledgeGateway";

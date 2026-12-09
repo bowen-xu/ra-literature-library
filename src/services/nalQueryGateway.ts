@@ -2,7 +2,7 @@ import {resolveNalQueryPort} from "./literatureHostPorts";
 import {runtimeNalQueryGateway} from "./configureLiteratureServices";
 import {isDesktopRuntime} from "@research-assistant/workbench-sdk/environment";
 import {decodeNalQueryStore as decode} from "./transportValidation";
-import { decodeNalQueryDefinitions } from "@research-assistant/core/nal";
+import { decodeNalQueryDefinitions } from "../domain/nal/index";
 import type { NalQueryGateway, NalQueryStore } from "../public/contracts/nalGateway";
 import { getAppStorage } from "@research-assistant/workbench-sdk/storage";
 export const NAL_QUERY_STORE_KEY = "research-assistant:nal-query-collections:v1";

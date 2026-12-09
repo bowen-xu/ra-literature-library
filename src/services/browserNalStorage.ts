@@ -1,5 +1,5 @@
 import { CONCEPT_DELETION_KEY, deletedBrowserConceptIds } from "./browserConceptDeletion";
-import { applyNalMutation, decodeNalState, emptyNalState, nalAtoms, nalConceptKind, type NalMutation, type NalState } from "@research-assistant/core/nal";
+import { applyNalMutation, decodeNalState, emptyNalState, nalAtoms, nalConceptKind, type NalMutation, type NalState } from "../domain/nal/index";
 import { getAppStorage } from "@research-assistant/workbench-sdk/storage";
 import { getResearchKnowledgeGateway } from "./knowledgeGateway";
 import { importedConceptName } from "@research-assistant/core/knowledge";

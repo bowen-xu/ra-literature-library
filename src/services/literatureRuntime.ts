@@ -1,9 +1,9 @@
-import type {Claim, SourceAnchorSummary, EvidenceLink} from "@research-assistant/core/evidence";
+import type {Claim, SourceAnchorSummary, EvidenceLink} from "../domain/evidence";
 import type {WordExplanationStore} from "@research-assistant/core/dictionary";
 import type {AttachmentRemovalResult, AttachmentSummary, ImportJob, LiteratureItem, MergeOperation, MetadataPreview} from "@research-assistant/core/literature";
 import type {DerivedResearchView, EvidenceMatrix, EvidenceMatrixCell, ReferenceRecord} from "@research-assistant/core/synthesis";
 import type {ConceptAlgorithmRun, Concept, ConceptIdentityEvent, ConceptMergeDraft, ConceptMergeImpact, ConceptSplitDraft, ConceptCaptureResult, DefinitionClaim, RelationAssertion, RelationNodeSummary, ResearchObjectRevision, StructuredReadingUnit} from "@research-assistant/core/knowledge";
-import {decodeNalQueryDefinitions, decodeNalState} from "@research-assistant/core/nal";
+import {decodeNalQueryDefinitions, decodeNalState} from "../domain/nal/index";
 import type {PluginExactJsonValue, PluginTransport, PluginTransportSettlement} from "@research-assistant/workbench-sdk/transport";
 import type {NalQueryStore, NalGateway, NalQueryGateway} from "../public/contracts/nalGateway";
 import type {DerivedResearchViewGateway, EvidenceGateway, EvidenceMatrixGateway, LiteratureGateway, ReferenceRecordGateway, ResearchExportGateway, ResearchKnowledgeGateway} from "../public/contracts/domainGateways";

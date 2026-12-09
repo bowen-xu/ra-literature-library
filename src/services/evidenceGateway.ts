@@ -3,7 +3,7 @@ import {resolveEvidencePort} from "./literatureHostPorts";
 import type { EvidenceGateway } from "../public/contracts/evidenceGateway";
 export type { EvidenceGateway } from "../public/contracts/evidenceGateway";
 import { getAppStorage } from "@research-assistant/workbench-sdk/storage";
-import type { Claim } from "@research-assistant/core/evidence";
+import type { Claim } from "../domain/evidence";
 
 import { appendBrowserResearchRevision } from "./browserResearchRevisionStore";
 import {decodeEvidenceList, decodeLegacyBrowserClaim} from "./evidenceDecoders";

@@ -1,6 +1,6 @@
 import { ControlHint } from "@research-assistant/workbench-sdk/overlay";
 import { Fragment } from "react";
-import { formatNalTerm, type NalPattern, type NalQuery, type NalVocabulary } from "@research-assistant/core/nal";
+import { formatNalTerm, type NalPattern, type NalQuery, type NalVocabulary } from "../../domain/nal/index";
 import { ConceptName } from "../knowledge/ConceptName";
 import type { NalDisplayVocabulary } from "./nalPaperCitation";
 import "./NalExpression.css";

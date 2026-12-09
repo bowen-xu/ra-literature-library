@@ -1,5 +1,5 @@
 import {expect, it, vi} from "vitest";
-import type {ClaimDraft, EvidenceLinkDraft, NewEvidenceDraft} from "@research-assistant/core/evidence";
+import type {ClaimDraft, EvidenceLinkDraft, NewEvidenceDraft} from "../domain/evidence";
 import {createRuntimeLiteraturePort} from "./literatureRuntime.testSupport";
 
 const key = "e".repeat(64);

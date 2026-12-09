@@ -1,5 +1,5 @@
 import { NalQueryCollections, decodeNalQueryCache, decodeNalQueryDefinitions, parseNalConditions,
-  type NalQueryCollection, type NalState, type NalVocabulary } from "@research-assistant/core/nal";
+  type NalQueryCollection, type NalState, type NalVocabulary } from "../domain/nal/index";
 import { getNalQueryGateway } from "./nalQueryGateway";
 import { getAppStorage } from "@research-assistant/workbench-sdk/storage";
 

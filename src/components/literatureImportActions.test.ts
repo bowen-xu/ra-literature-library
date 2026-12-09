@@ -5,7 +5,7 @@ import type { LiteratureGateway } from "../services/literatureGateway";
 import { createLiteratureCreatorInput } from "./literatureCreatorInput";
 import { createLiteratureImportActions } from "./literatureImportActions";
 import { DoiPreviewRequest } from "./doiPreviewRequest";
-import {emptyNalState} from "@research-assistant/core/nal";
+import {emptyNalState} from "../domain/nal/index";
 import type {RuntimeLiteraturePort} from "../services/literatureRuntime";
 import {configureLiteratureServices} from "../services/configureLiteratureServices";
 import {getLiteratureGateway} from "../services/literatureGateway";

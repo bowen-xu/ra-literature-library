@@ -6,16 +6,16 @@ const sdk = "@research-assistant/workbench-sdk";
 const sdkLeaves = new Set([
   "agent-context", "agent-ui", "ai-assistance", "annotation-notes", "block-controls", "concept-retrieval",
   "configuration-hooks", "dictionary", "docling", "document-recovery", "documents", "environment", "feedback",
-  "hbs", "host-ports", "layout", "library-capture", "literature-notes", "model-route-picker", "note-resources",
+  "hbs", "host-ports", "layout", "library-capture", "model-route-picker", "note-resources",
   "overlay", "pdf", "pdf-geometry", "platform", "reorder", "settings", "shortcuts", "source-navigation", "storage",
   "structured-field-colors", "structured-resources", "text-documents", "ui", "workbench", "workspace-state",
 ]);
 const bareModules: Readonly<Record<string, string>> = {
   "@research-assistant/core/agent": "core-agent", "@research-assistant/core/ai": "core-ai",
-  "@research-assistant/core/citation": "core-citation", "@research-assistant/core/collections": "core-collections",
+  "@research-assistant/core/citation": "core-citation",
   "@research-assistant/core/content-trust": "core-content-trust", "@research-assistant/core/dictionary": "core-dictionary",
   "@research-assistant/core/hbs": "core-hbs", "@research-assistant/core/knowledge": "core-knowledge",
-  "@research-assistant/core/literature": "core-literature", "@research-assistant/core/nal": "core-nal",
+  "@research-assistant/core/literature": "core-literature",
   "@research-assistant/core/notes": "core-notes", "@research-assistant/core/reader": "core-reader",
   "@research-assistant/core/source": "core-source", "@research-assistant/core/structured-resources": "core-structured-resources",
   "@research-assistant/core/synthesis": "core-synthesis", "@research-assistant/data/hbs": "data-hbs",

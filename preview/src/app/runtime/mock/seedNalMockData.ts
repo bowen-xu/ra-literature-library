@@ -1,5 +1,5 @@
 import type { NalGateway, NalQueryGateway } from "../../../../../src/public/contracts/nalGateway.ts";
-import { nalAtoms } from "@research-assistant/core/nal";
+import { nalAtoms } from "../../../../../src/domain/nal/index";
 import type { ResearchKnowledgeGateway } from "../../../../../src/public/knowledgeGateway.ts";
 import { getResearchKnowledgeGateway } from "../../../../../src/public/knowledgeGateway.ts";
 import { getNalGateway } from "../../../../../src/services/nalGateway";

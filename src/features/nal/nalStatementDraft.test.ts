@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { NalPattern, NalQuery } from "@research-assistant/core/nal";
+import type { NalPattern, NalQuery } from "../../domain/nal/index";
 import { factsFromDraft, newFactDraft, SELECTED_PAPER_VARIABLE } from "./nalStatementDraft";
 const concept = (id:string) => ({kind:"concept" as const,id});
 const paper = (id:string) => ({kind:"paper" as const,id});

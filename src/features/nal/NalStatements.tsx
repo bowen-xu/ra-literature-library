@@ -3,7 +3,7 @@ import { notify } from "@research-assistant/workbench-sdk/feedback";
 import { confirm } from "@research-assistant/workbench-sdk/platform";
 import { useRef,useState } from "react";
 import { NotebookPen,Trash2 } from "lucide-react";
-import { formatNalStatement,type NalStatement } from "@research-assistant/core/nal";
+import { formatNalStatement,type NalStatement } from "../../domain/nal/index";
 import type { NalController } from "./useNal";
 import { NalExpression } from "./NalExpression";
 export interface NalAnnotationTarget {readonly kind:"concept"|"statement";readonly id:string;readonly label:string}

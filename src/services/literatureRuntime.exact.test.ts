@@ -1,6 +1,6 @@
 import {afterEach, expect, it, vi} from "vitest";
 import type {PluginExactJsonValue, PluginTransport} from "@research-assistant/workbench-sdk/transport";
-import type {NalState} from "@research-assistant/core/nal";
+import type {NalState} from "../domain/nal/index";
 import {configureLiteratureServices} from "./configureLiteratureServices";
 import {createRuntimeLiteraturePort} from "./literatureRuntime";
 import {fixtureTransport} from "./literatureRuntime.testSupport";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { NalQueryBlock } from "@research-assistant/core/nal";
+import type { NalQueryBlock } from "../../domain/nal/index";
 import { newStatementDraft } from "./nalQueryBuilderModel";
 import { createNalQueryDraftHistory, reduceNalQueryDraftHistory as reduce } from "./nalQueryDraftHistory";
 

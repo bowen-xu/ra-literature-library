@@ -1,4 +1,4 @@
-import type { NalState, NalQueryCollection } from "@research-assistant/core/nal";
+import type { NalState, NalQueryCollection } from "../../../../../src/domain/nal/index";
 import type { NalQueryGateway } from "../../../../../src/public/contracts/nalGateway.ts";
 import { nalPreviewDefinitionKey } from "../../../../../src/services/nalLegacyCleanup";
 

@@ -2,7 +2,7 @@ import {resolveNalPort} from "./literatureHostPorts";
 import {runtimeNalGateway} from "./configureLiteratureServices";
 import {isDesktopRuntime} from "@research-assistant/workbench-sdk/environment";
 import {validateNalAnnotationRequest} from "./transportValidation";
-import { type NalAnnotation } from "@research-assistant/core/nal";
+import { type NalAnnotation } from "../domain/nal/index";
 import { ensureBrowserAnnotationNote } from "@research-assistant/workbench-sdk/annotation-notes";
 import type { NalGateway } from "../public/contracts/nalGateway";
 import { NAL_STORAGE_KEY,readBrowserNal,mutateBrowserNal } from "./browserNalStorage";

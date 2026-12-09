@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { emptyNalState } from "@research-assistant/core/nal";
+import { emptyNalState } from "../../domain/nal/index";
 import { NalRelationRule } from "./NalRelationRule";
 
 it("shows only saved rules and preserves the saved state when add or delete fails",async()=>{
