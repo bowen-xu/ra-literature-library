@@ -47,7 +47,6 @@ export function activate(context: PluginActivationContext): void {
     updateMetadataField: (itemId: string, patch: LiteratureMetadataPatch) => getLiteratureGateway().updateMetadataField(itemId, patch),
   } satisfies LiteratureInteroperability;
   context.provideCapability({id: "source.citations", version: 1, service: citations});
-  context.provideCapability({id: "literature.citations", version: 1, service: citations});
   const view = context.registerView({
     id: "library", title: "文献", sourceRole: "reader", icon: LibraryBig, priority: 300, restore: libraryNavigationRestore,
     agent: literatureAgentExtensions(),

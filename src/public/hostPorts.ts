@@ -12,5 +12,5 @@ export const LITERATURE_HOST_PORTS = {
   referenceRecords: "literature.reference-records",
   researchExport: "literature.research-export",
   /** Read by other plugins through the capability of the same name. */
-  citations: "literature.citations",
+  citations: "source.citations",
 } as const;

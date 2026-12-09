@@ -25,7 +25,7 @@ it("serves the workspace and the citation capability through the host transport"
   const invoke = vi.fn(async (operation: string): Promise<unknown> => operation === "list_runtime_literature" ? [] : {kind: "item", item: {id: "paper"}});
   const {provided} = start(fixtureTransport(key, [{id: "literature.catalog-read", version: 1}, {id: "literature.metadata", version: 1}], () => undefined, invoke));
   await expect(getLiteratureGateway().list("query")).resolves.toEqual([]);
-  expect(provided.map(value => value.id).sort()).toEqual(["literature.citations", "source.citations"]);
+  expect(provided.map(value => value.id).sort()).toEqual(["source.citations"]);
   for (const {id, version} of provided) expect(literatureLibraryManifest.provides).toContainEqual({id, version});
   const service = provided.find(value => value.id === "source.citations")!.service;
   const citations = service as LiteratureInteroperability;
