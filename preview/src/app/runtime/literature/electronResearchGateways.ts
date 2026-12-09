@@ -4,7 +4,11 @@ import type {EvidenceGateway} from "../../../../../src/public/contracts/evidence
 import type {EvidenceMatrixGateway} from "../../../../../src/public/contracts/evidenceMatrixGateway.ts";
 import type {DerivedResearchViewGateway} from "../../../../../src/public/contracts/derivedViewGateway.ts";
 import type {ReferenceRecordGateway} from "../../../../../src/public/contracts/referenceRecordGateway.ts";
-import {decodeConcept, decodeConceptCaptureResult, decodeConceptIdentityEvent, decodeConceptMergeImpact, decodeDefinitionClaim, decodeList, decodePaperReadingProfileSelection, decodeReadingProfile, decodeRelationAssertion, decodeRelationNode, decodeReadingUnit, decodeResearchObjectRevision, decodeConceptAlgorithmRun, decodeClaim, decodeEvidenceLink, decodeEvidenceList, decodeSourceAnchorSummary, decodeEvidenceMatrices, decodeEvidenceMatrix, decodeEvidenceMatrixCell, decodeEvidenceMatrixCells, decodeDerivedResearchView, decodeDerivedResearchViews, decodeReferenceRecord, decodeReferenceRecords} from "../../../../../src/public/transportDecoders.ts";
+import {decodeConcept, decodeList, decodePaperReadingProfileSelection, decodeReadingProfile, decodeReadingUnit, decodeClaim, decodeEvidenceLink, decodeEvidenceList, decodeSourceAnchorSummary, decodeEvidenceMatrices, decodeEvidenceMatrix, decodeEvidenceMatrixCell, decodeEvidenceMatrixCells, decodeDerivedResearchView, decodeDerivedResearchViews, decodeReferenceRecord, decodeReferenceRecords} from "../../../../../src/public/transportDecoders.ts";
+
+function retiredCoreCommand(command: string): Promise<never> {
+  return Promise.reject(new Error(`旧 Core 知识命令 ${command} 已退场；生产路径请通过文献插件 request_plugin_operation 执行。`));
+}
 
 async function invokeDecoded<T>(
   command: string,
@@ -51,81 +55,50 @@ export const electronKnowledgeGateway: ResearchKnowledgeGateway = {
   async searchConcepts(query) {
     return invokeDecoded("search_concepts", { query }, (value) => decodeList(value, decodeConcept));
   },
-  async previewConceptMerge(draft) {
-    return invokeDecoded("preview_concept_merge", { draft }, decodeConceptMergeImpact);
+  async previewConceptMerge() {
+    return retiredCoreCommand("preview_concept_merge");
   },
-  async mergeConcepts(draft) {
-    return invokeDecoded("merge_concepts", { draft }, decodeConceptIdentityEvent);
+  async mergeConcepts() {
+    return retiredCoreCommand("merge_concepts");
   },
-  async splitConcepts(draft) {
-    return invokeDecoded("split_concepts", { draft }, decodeConceptIdentityEvent);
+  async splitConcepts() {
+    return retiredCoreCommand("split_concepts");
   },
   async listConceptIdentityEvents() {
-    return invokeDecoded(
-      "list_concept_identity_events", {},
-      (value) => decodeList(value, decodeConceptIdentityEvent),
-    );
+    return retiredCoreCommand("list_concept_identity_events");
   },
   async saveConcept(draft) {
     return invokeDecoded("save_concept", { draft }, decodeConcept);
   },
-  async captureConceptUsage(draft) {
-    return invokeDecoded("capture_concept_usage", { draft }, decodeConceptCaptureResult);
+  async captureConceptUsage() {
+    return retiredCoreCommand("capture_concept_usage");
   },
-  async listDefinitionClaims(conceptId) {
-    return invokeDecoded(
-      "list_definition_claims",
-      { conceptId },
-      (value) => decodeList(value, decodeDefinitionClaim),
-    );
+  async listDefinitionClaims() {
+    return retiredCoreCommand("list_definition_claims");
   },
-  async saveDefinitionClaim(draft) {
-    return invokeDecoded("save_definition_claim", { draft }, decodeDefinitionClaim);
+  async saveDefinitionClaim() {
+    return retiredCoreCommand("save_definition_claim");
   },
-  async searchRelationNodes(query) {
-    return invokeDecoded(
-      "search_relation_nodes",
-      { query },
-      (value) => decodeList(value, decodeRelationNode),
-    );
+  async searchRelationNodes() {
+    return retiredCoreCommand("search_relation_nodes");
   },
-  async saveRelationAssertion(draft) {
-    return invokeDecoded("save_relation_assertion", { draft }, decodeRelationAssertion);
+  async saveRelationAssertion() {
+    return retiredCoreCommand("save_relation_assertion");
   },
-  async listRelationAssertions(projectId) {
-    return invokeDecoded(
-      "list_relation_assertions",
-      { projectId },
-      (value) => decodeList(value, decodeRelationAssertion),
-    );
+  async listRelationAssertions() {
+    return retiredCoreCommand("list_relation_assertions");
   },
-  async listRevisions(objectKind, objectId) {
-    return invokeDecoded(
-      "list_research_object_revisions",
-      { objectKind, objectId },
-      (value) => decodeList(value, decodeResearchObjectRevision),
-    );
+  async listRevisions() {
+    return retiredCoreCommand("list_research_object_revisions");
   },
-  async analyzeConceptEvolution(conceptId) {
-    return invokeDecoded(
-      "analyze_concept_evolution",
-      { conceptId },
-      decodeConceptAlgorithmRun,
-    );
+  async analyzeConceptEvolution() {
+    return retiredCoreCommand("analyze_concept_evolution");
   },
-  async analyzeSharedFoundations(draft) {
-    return invokeDecoded(
-      "analyze_shared_foundations",
-      { draft },
-      decodeConceptAlgorithmRun,
-    );
+  async analyzeSharedFoundations() {
+    return retiredCoreCommand("analyze_shared_foundations");
   },
-  async getConceptAlgorithmRun(runId) {
-    return invokeDecoded(
-      "get_concept_algorithm_run",
-      { runId },
-      decodeConceptAlgorithmRun,
-    );
+  async getConceptAlgorithmRun() {
+    return retiredCoreCommand("get_concept_algorithm_run");
   },
 };
 
