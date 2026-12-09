@@ -33,7 +33,6 @@ export function catalogOutput(operation: string, input: unknown, result: unknown
       case 'validateEditableTemplate': return {kind: 'editableTemplate', outcome: result};
       case 'preparePaperContext': return {kind: 'paperContext', outcome: result};
       case 'projectContextMetadata': return {kind: 'contextMetadata', outcome: result};
-      case 'projectAnalysisHistory': return {kind: 'analysisHistory', outcome: result};
       case 'decideAnalysisWorkflow': return {kind: 'analysisWorkflow', outcome: result};
       default: throw new CatalogRuntimeError('dispatch', `literature_catalog_output_operation_invalid:${operation}`);
     }

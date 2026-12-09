@@ -3,8 +3,6 @@
 import {requireCatalogOperation, type CatalogOperation} from './catalog-protocol.mts';
 import {projectContextMetadataWire} from './context-metadata.mts';
 import type {ContextMetadataRequestV1} from '@research-assistant/workbench-backend-sdk/context-metadata';
-import {projectAnalysisHistory, projectAnalysisHistoryWire, type AnalysisHistoryInput} from './analysis-history.mts';
-import type {HistoryWireInputV1} from '@research-assistant/workbench-backend-sdk/analysis-history';
 import {validateStructured} from './structured-validation.mts';
 import type {StructuredValidationInputV1} from '@research-assistant/workbench-backend-sdk/structured-validation';
 import {validateEditableTemplate, type EditableTemplateInput} from './editable-template.mts';
@@ -23,11 +21,6 @@ export function dispatchCatalog(request: CatalogDispatchRequest): CatalogDispatc
   switch (operation) {
     case 'decideAnalysisWorkflow': result = decideAnalysisWorkflow(request.input as WorkflowWireInputV1); break;
     case 'projectContextMetadata': result = projectContextMetadataWire(request.input as ContextMetadataRequestV1); break;
-    case 'projectAnalysisHistory': {
-      const input = request.input as AnalysisHistoryInput | HistoryWireInputV1;
-      result = 'cborBase64' in input ? projectAnalysisHistoryWire(input) : projectAnalysisHistory(input);
-      break;
-    }
     case 'validateStructured': result = validateStructured(request.input as StructuredValidationInputV1); break;
     case 'selectUnreviewedFields': {const input = request.input as {readonly resourceId: string; readonly resourceRevision: number; readonly pendingFieldIds: readonly string[]; readonly protectedFieldIds: readonly string[]; readonly reviewedFieldIds: readonly string[]}; result = {input, selectedFieldIds: selectUnreviewedFields(input.pendingFieldIds, input.protectedFieldIds, input.reviewedFieldIds)}; break;}
     case 'validateEditableTemplate': result = {input: request.input, decision: validateEditableTemplate(request.input as EditableTemplateInput)}; break;

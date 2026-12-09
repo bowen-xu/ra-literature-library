@@ -39,7 +39,6 @@ test('catalog output adapter covers every retained operation tag', () => {
     validateEditableTemplate: 'editableTemplate',
     preparePaperContext: 'paperContext',
     projectContextMetadata: 'contextMetadata',
-    projectAnalysisHistory: 'analysisHistory',
     decideAnalysisWorkflow: 'analysisWorkflow',
   } as const;
   for (const [operation, kind] of Object.entries(expected)) assert.equal(catalogOutput(operation, {operation}, {result: operation}).kind, kind, operation);

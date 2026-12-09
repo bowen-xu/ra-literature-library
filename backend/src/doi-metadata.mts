@@ -1,5 +1,21 @@
 import type {CatalogDraft, CatalogCreator} from './catalog-save.mts';
-import type {DoiHttpErrorV1, DoiTranslationV1} from '@research-assistant/workbench-backend-sdk/doi-metadata';
+
+export type DoiHttpErrorV1 =
+  | {readonly kind: 'invalidResolver'; readonly cause: string}
+  | {readonly kind: 'client'; readonly cause: string}
+  | {readonly kind: 'send'; readonly cause: string}
+  | {readonly kind: 'notFound'}
+  | {readonly kind: 'status'; readonly status: number; readonly cause: string}
+  | {readonly kind: 'tooLarge'; readonly status: number}
+  | {readonly kind: 'read'; readonly status: number; readonly cause: string}
+  | {readonly kind: 'utf8'; readonly status: number; readonly cause: string};
+
+export interface DoiTranslationV1 {
+  readonly draft: CatalogDraft;
+  readonly rawPayload: string;
+  readonly sourceKind: string;
+  readonly warnings: readonly string[];
+}
 
 export const DOI_ACCEPT = 'application/vnd.datacite.datacite+json, application/vnd.crossref.unixref+xml, application/vnd.citationstyles.csl+json';
 export const DOI_RESPONSE_LIMIT = 4 * 1024 * 1024;
