@@ -1,14 +1,11 @@
 import { notePageId, noteBlockId } from "@research-assistant/core/notes";
-import { decodeAgentReadingNoteContextPreview, decodeAgentNoteContextPreview, decodeAgentPaperContextPreview, type AgentNoteContextRequest, type AgentPaperContextPrepareRequest, type AgentPaperContextPreview, type AgentPaperContextRequest, type AgentReadingNoteContextRequest } from "@research-assistant/core/agent";
-import type {AgentNoteContextGateway, AgentPaperContextGateway, AgentReadingNoteContextGateway} from "@research-assistant/data/agent";
+import { decodeAgentReadingNoteContextPreview, decodeAgentNoteContextPreview, type AgentNoteContextRequest, type AgentReadingNoteContextRequest } from "@research-assistant/core/agent";
+import type {AgentNoteContextGateway, AgentReadingNoteContextGateway} from "@research-assistant/data/agent";
 import type { AppGateways } from "@research-assistant/workbench-preview/app-gateway-types";
 import { getNotesGateway } from "@research-assistant/workbench-preview/gateways-gateway";
-import { getLiteratureGateway } from "../../../../../src/public/literatureGateway.ts";
-import { getDoclingGateway } from "@research-assistant/workbench-preview/docling-gateway";
 import {hashPreviewBytes as writingDiffDemoHash} from "@research-assistant/workbench-preview/preview-assets";
 
-export function createMockResearchContexts(storage: Storage): {readonly note: AgentNoteContextGateway; readonly reading: AgentReadingNoteContextGateway; readonly paper: AgentPaperContextGateway} {
-  const papers = new Map<string, AgentPaperContextPreview>(JSON.parse(storage.getItem("paper-contexts") ?? "[]") as [string, AgentPaperContextPreview][]);
+export function createMockResearchContexts(_storage: Storage): {readonly note: AgentNoteContextGateway; readonly reading: AgentReadingNoteContextGateway} {
   const note: AppGateways["agentNoteContextGateway"] = { preview: async (request: AgentNoteContextRequest) => {
     const snapshot = await getNotesGateway().loadDocument(notePageId(request.pageId));
     if (snapshot.page.revision !== request.expectedRevision) throw new Error("笔记已更新，请重新预览上下文");
@@ -29,21 +26,5 @@ export function createMockResearchContexts(storage: Storage): {readonly note: Ag
     const anchor = JSON.stringify({ schemaVersion: 1, readingNoteId: value.id, noteRevision: value.revision, sourceAnchorId: source.anchorId, paperId: source.paperId, attachmentId: source.attachmentId, contentSha256: source.contentSha256, pageIndex: source.pageIndex, locatorVersion: source.locatorVersion });
     return decodeAgentReadingNoteContextPreview({ schemaVersion: 1, source: { kind: "note", resourceId: value.id, sourceId: `reading-note:${value.id}`, revision: `revision:${value.revision}:sha256:${hash}`, anchor, text } }, request);
   } };
-  const paper: AppGateways["agentPaperContextGateway"] = {
-    prepare: async (request: AgentPaperContextPrepareRequest) => {
-      const item = await getLiteratureGateway().get(request.paperId);
-      const selected = item.attachments.filter(attachment => request.attachmentIds.includes(attachment.id));
-      const attachments = await Promise.all(selected.map(async (attachment, ordinal) => {
-        const runs = await getDoclingGateway().listParseRuns(item.id);
-        const run = runs.find(value => value.attachmentId === attachment.id) ?? await getDoclingGateway().parseAttachment(item.id, attachment.id);
-        return { attachmentId: attachment.id, contentSha256: attachment.contentSha256, parseRunId: run.id, ordinal };
-      }));
-      const text = `${item.title}\n${item.abstractText}`, hash = await writingDiffDemoHash(JSON.stringify({ item, attachments }));
-      const value: AgentPaperContextPreview = { schemaVersion: 1, paperId: item.id, snapshotId: `paper-context-${hash}`, contextHash: hash, attachments, items: await Promise.all(attachments.map(async ({ ordinal: _ordinal, ...attachment }) => ({ sourceId: `paper-source:${await writingDiffDemoHash(JSON.stringify(attachment))}`, id: "preview-text", ...attachment, rawRef: "#/texts/0", kind: "text" as const, label: "text", pageIndex: 0, regions: [{ pageIndex: 0, rect: { x: 0.1, y: 0.05, width: 0.5, height: 0.04 } }], charspan: null, sourceTextHash: await writingDiffDemoHash(text), text, tableJson: null, imageContentSha256: null }))) };
-      papers.set(value.snapshotId, value); storage.setItem("paper-contexts", JSON.stringify([...papers]));
-      return { schemaVersion: 1, paperId: item.id, snapshotId: value.snapshotId, contextHash: hash };
-    },
-    preview: async (request: AgentPaperContextRequest) => { const value = papers.get(request.snapshotId); if (!value) throw new Error("模拟文献上下文不存在"); return decodeAgentPaperContextPreview(value, request); },
-  };
-  return { note, reading, paper };
+  return { note, reading };
 }
