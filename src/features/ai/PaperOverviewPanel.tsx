@@ -10,7 +10,8 @@ import { TemplateReadingRecords } from "./TemplateReadingRecords";
 import { PaperPortraitPanel, type PortraitTemplateState } from "./PaperPortraitPanel";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Sparkles, Trash2, RefreshCw, Square } from "lucide-react";
-import type { AiCandidate, AiTaskSpecDraft, LlmModelSelection, PaperAnalysisWorkflow } from "@research-assistant/core/ai";
+import type { AiCandidate, AiTaskSpecDraft, LlmModelSelection } from "@research-assistant/core/ai";
+import type { PaperAnalysisWorkflow } from "../../services/paperReadingTypes";
 import type { LiteratureItem } from "@research-assistant/core/literature";
 import type {
   KnowledgeEpistemicRole,
@@ -218,7 +219,7 @@ function ScopedPaperOverviewPanel({
   const clearButtonRef = useRef<HTMLButtonElement>(null);
   const [generationHovered, setGenerationHovered] = useState(false);
   const [mutationBusy, setBusy] = useState(false);
-  const analysisActivity = useMemo(() => getPaperAnalysisActivity(aiGateway, item.id), [aiGateway, item.id]);
+  const analysisActivity = useMemo(() => getPaperAnalysisActivity(candidateGateway, item.id), [candidateGateway, item.id]);
   const activity = useSyncExternalStore(analysisActivity.subscribe, analysisActivity.getSnapshot);
   const busy = mutationBusy || activity.phase !== "idle";
   const cancelRequested = activity.cancelRequested;
@@ -273,24 +274,24 @@ function ScopedPaperOverviewPanel({
       if (active) notify.error(researchKnowledgeErrorMessage(reason));
     });
     const candidates = loadAnalysisCandidates().catch(() => undefined);
-    const workflow = aiGateway.getLatestPaperAnalysisWorkflow(item.id).then((workflow) => {
+    const workflow = (candidateGateway.getLatestPaperAnalysisWorkflow?.(item.id) ?? Promise.resolve(undefined)).then((workflow) => {
       if (active) { setAnalysisWorkflow(workflow); analysisActivity.adopt(workflow); }
     }).catch(() => undefined);
     void Promise.allSettled([manual, candidates, workflow]).then(() => {
       if (active) setInitialRequestsSettled(true);
     });
     return () => { active = false; candidateRequest.current++; };
-  }, [aiGateway, item.id, knowledgeGateway, unified.available]);
+  }, [candidateGateway, item.id, knowledgeGateway, unified.available]);
 
   useEffect(() => subscribePaperReadingChanged(item.id, () => {
     if (!unified.available) setPresentation(readReadingPresentation(item.id));
     void loadAnalysisCandidates().catch(() => undefined);
     void loadManualOverview().catch(reason => notify.error(researchKnowledgeErrorMessage(reason)));
-    void aiGateway.getLatestPaperAnalysisWorkflow(item.id).then(workflow => {
+    void (candidateGateway.getLatestPaperAnalysisWorkflow?.(item.id) ?? Promise.resolve(undefined)).then(workflow => {
       if (currentPaperId.current === item.id) setAnalysisWorkflow(workflow);
       analysisActivity.adopt(workflow);
     }).catch(() => undefined);
-  }, draftResourceId.current), [aiGateway, item.id, knowledgeGateway, unified.available]);
+  }, draftResourceId.current), [candidateGateway, item.id, knowledgeGateway, unified.available]);
   async function readingSaved(): Promise<void> {
     invalidatePaperCandidateRequest(candidateGateway, item.id);
     await Promise.all([loadManualOverview(), loadAnalysisCandidates()]); publishPaperReadingChanged(item.id, draftResourceId.current);
@@ -370,7 +371,7 @@ function ScopedPaperOverviewPanel({
         ?await prepareInitialReadingTemplate(unified.gateway,item.id):paperTemplate;
       if(analysisActivity.isCanceled(clientRequestId))return;
       const imageAssets = await preparePaperAnalysisAssets({
-        aiGateway,
+        aiGateway: candidateGateway,
         attachmentIds,
         doclingGateway,
         isCanceled: () => analysisActivity.isCanceled(clientRequestId),
@@ -380,7 +381,10 @@ function ScopedPaperOverviewPanel({
       });
       if (imageAssets === undefined) return;
       analysisActivity.phase(clientRequestId, "extracting");
-      const workflow = await aiGateway.startPaperAnalysis({
+      if (typeof candidateGateway.startPaperAnalysis !== "function") {
+        throw new Error("当前文献运行时尚未接入论文分析工作流服务。");
+      }
+      const workflow = await candidateGateway.startPaperAnalysis({
         clientRequestId,
         ...(analysisCandidates.length === 0 ? {} : { regenerate: true }),
         paperId: item.id,

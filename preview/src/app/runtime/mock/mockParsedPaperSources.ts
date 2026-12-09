@@ -1,4 +1,5 @@
-import type { PaperAiReadingAttachmentStatus, PaperAiReadingContextItem, PaperAiReadingPrepareResult } from "@research-assistant/core/ai";
+import type { PaperAiReadingContextItem } from "@research-assistant/core/ai";
+import type { PaperAiReadingAttachmentStatus, PaperAiReadingPrepareResult } from "../../../../../src/services/paperReadingTypes";
 import type { DoclingParseRunDetail } from "@research-assistant/workbench-preview/docling-gateway";
 import { getLiteratureGateway } from "../../../../../src/public/literatureGateway.ts";
 

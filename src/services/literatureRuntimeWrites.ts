@@ -39,4 +39,8 @@ export const BACKEND_WRITE_OPERATIONS = new Set<string>([
   "revise_runtime_ai_candidate",
   "confirm_runtime_ai_overview_fields",
   "undo_runtime_ai_overview_confirmation",
+  "create_runtime_literature_note",
+  "create_runtime_paper_analysis_workflow",
+  "complete_runtime_paper_analysis_workflow",
+  "fail_runtime_paper_analysis_workflow",
 ]);

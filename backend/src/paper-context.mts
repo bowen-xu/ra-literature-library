@@ -57,7 +57,7 @@ function buildItems(paperId:string, attachmentId:string, contentSha256:string, r
   }
   return result;
 }
-function build(input:PaperContextBuildInputV1) {
+export function buildPaperContext(input:PaperContextBuildInputV1) {
   const attachmentStatuses:any[]=[]; const contextItems:PaperAiReadingContextItem[]=[];
   for (const [index,attachment] of input.attachments.entries()) {
     const parse=attachment.parse;
@@ -67,6 +67,7 @@ function build(input:PaperContextBuildInputV1) {
   const imageRequests=contextItems.filter(item=>item.kind==='picture'&&item.pageIndex!==null).map(item=>({contextItemId:item.id,attachmentId:item.attachmentId,pageIndex:item.pageIndex!,regions:item.regions,label:item.label}));
   return {attachmentStatuses,contextItems,imageRequests,textItemCount:BigInt(contextItems.filter(item=>item.kind==='text').length),tableItemCount:BigInt(contextItems.filter(item=>item.kind==='table').length),pictureItemCount:BigInt(contextItems.filter(item=>item.kind==='picture').length)};
 }
+const build = buildPaperContext;
 const nestedPreparation=(input:PaperPreparationInputV1):PaperPreparationInput => 'analysisSources' in input ? {kind:'analysisSources',statuses:input.analysisSources.statuses,pictureCount:input.analysisSources.pictureCount} : 'session' in input ? {kind:'session',row:input.session.row===null?null:{...input.session.row,attachmentIdsJson:input.session.row.attachmentIdsJson,parseRunIdsJson:input.session.row.parseRunIdsJson}} : 'snapshotReady' in input ? {kind:'snapshotReady',attachmentStatuses:input.snapshotReady.attachmentStatuses} : 'imageIdentity' in input ? {kind:'imageIdentity',contextItemId:input.imageIdentity.contextItemId,existingIds:input.imageIdentity.existingIds} : {kind:'imageSet',requestedIds:input.imageSet.requestedIds,availableIds:input.imageSet.availableIds};
 const nestedPreview=(input:PaperContextPreviewInputV1):PaperContextPreviewInput => 'header' in input ? {kind:'header',request:input.header.request,header:input.header.header} : 'preflight' in input ? {kind:'preflight',itemCount:input.preflight.itemCount,itemBytes:input.preflight.itemBytes,invalidPageCount:input.preflight.invalidPageCount,attachmentCount:input.preflight.attachmentCount,attachmentBytes:input.preflight.attachmentBytes} : {kind:'snapshot',request:input.snapshot.request,snapshot:input.snapshot.snapshot};
 function wireDecision(input:PaperContextInputV1):PaperContextDecisionV1 {

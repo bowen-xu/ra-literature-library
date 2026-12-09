@@ -11,6 +11,12 @@ import {diagnosticError, nativeTerminationMessage} from "./literatureRuntimeDiag
 import {BACKEND_WRITE_OPERATIONS} from "./literatureRuntimeWrites";
 import {attachmentBytes, readingState, readingStateArguments, type AttachmentByteResponse, type ReadingPositionResponse} from "./literatureAttachmentTransport";
 import type {LiteratureAiCandidateGateway} from "./aiCandidateGateway";
+import type {PaperAiReadingPrepareResult, PaperAnalysisStartDraft, PaperAnalysisWorkflow} from "./paperReadingTypes";
+import {decodePaperAnalysisWorkflow} from "./paperAnalysisDecoders";
+import {getAiAssistanceGateway} from "@research-assistant/workbench-sdk/ai-assistance";
+import type {AiRun, AiTaskSpecDraft} from "@research-assistant/core/ai";
+import type {LiteratureNotesGateway, LiteratureNoteSummary} from "./literatureNotesGateway";
+import type {NoteDocumentSnapshot} from "@research-assistant/data/notes";
 import {decodeAiCandidate, decodeAiCandidateListBestEffort, decodeAiOverviewConfirmationResult} from "./aiCandidateDecoders";
 
 /** Existing methods needed by the production literature workspace. The plugin
@@ -38,6 +44,7 @@ export interface RuntimeLiteraturePort {
   /** Startup synchronizes the original query cache through its existing CAS. */
   readonly queries: NalQueryGateway;
   readonly aiCandidates?: LiteratureAiCandidateGateway;
+  readonly literatureNotes?: LiteratureNotesGateway;
 }
 function record(value: unknown): Record<string, unknown> | undefined {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
@@ -618,6 +625,151 @@ export function createRuntimeLiteraturePort(transport: PluginTransport, options:
         if (typeof value !== "boolean") return mismatch();
         return value;
       },
+      preparePaperReadingContext: (paperId, attachmentIds) => call<PaperAiReadingPrepareResult>(
+        "literature.ai-candidates",
+        "prepare_runtime_paper_reading_context",
+        {paperId, attachmentIds: [...attachmentIds]},
+      ),
+      ...(() => {
+        const activeByPaper = new Map<string, string>();
+        const activeControllers = new Map<string, {cancel: () => Promise<void>}>();
+        const terminalRunStatuses = new Set(["needs_review", "partial", "failed", "canceled"]);
+        const decodeWorkflow = (raw: unknown): PaperAnalysisWorkflow => {
+          const decoded = decodePaperAnalysisWorkflow(raw);
+          if (decoded === undefined) return mismatch();
+          return decoded;
+        };
+        const errorInfo = (reason: unknown): {code: string; message: string} => {
+          const code = typeof reason === "object" && reason !== null && "code" in reason && typeof reason.code === "string"
+            ? reason.code : "temporary_unavailable";
+          const message = reason instanceof Error && reason.message.trim().length > 0
+            ? reason.message : "论文分析未完成；请查看错误码后决定是否重试。";
+          return {code, message};
+        };
+        return {
+          async getLatestPaperAnalysisWorkflow(paperId: string): Promise<PaperAnalysisWorkflow | undefined> {
+            const raw = await call<unknown>("literature.ai-candidates", "get_runtime_latest_paper_analysis_workflow", {paperId});
+            if (raw === null || raw === undefined) return undefined;
+            const workflow = decodeWorkflow(raw);
+            const activeClientRequestId = activeByPaper.get(paperId);
+            return activeClientRequestId === undefined ? workflow : {...workflow, activeClientRequestId};
+          },
+          async cancelPaperAnalysis(clientRequestId: string): Promise<boolean> {
+            const controller = activeControllers.get(clientRequestId);
+            if (!controller) return false;
+            await controller.cancel();
+            return true;
+          },
+          async startPaperAnalysis(draft: PaperAnalysisStartDraft): Promise<PaperAnalysisWorkflow> {
+            const clientRequestId = draft.clientRequestId.trim();
+            const paperId = draft.paperId.trim();
+            if (clientRequestId.length === 0 || paperId.length === 0) {
+              throw new Error("论文分析请求参数无效。");
+            }
+            if (activeByPaper.has(paperId)) {
+              throw new Error("本文正在提取结构化阅读，请等待完成或取消当前任务");
+            }
+            let canceled = false;
+            let activeRunId: string | undefined;
+            const aiGateway = getAiAssistanceGateway();
+            activeByPaper.set(paperId, clientRequestId);
+            activeControllers.set(clientRequestId, {
+              async cancel() {
+                canceled = true;
+                if (activeRunId !== undefined) {
+                  await aiGateway.cancelRun(activeRunId).catch(() => undefined);
+                }
+              },
+            });
+            try {
+              const taskDraft: AiTaskSpecDraft = {
+                taskKind: "paper_overview",
+                providerId: draft.modelSelection?.providerId === "deepseek" || draft.modelSelection?.providerId === "openai"
+                  ? draft.modelSelection.providerId : "",
+                ...(draft.modelSelection === undefined ? {} : {modelSelection: draft.modelSelection}),
+                userGoal: "提取结构化论文阅读记录。",
+                pipelineVersion: "paper-overview-v1",
+                promptVersion: "paper-analysis-v1",
+                outputSchemaVersion: 1,
+                maxInputTokens: 32000,
+                maxOutputTokens: 8000,
+                timeoutMs: 180000,
+                scopeItems: draft.attachmentIds.map(attachmentId => ({
+                  itemKind: "attachment" as const,
+                  objectId: attachmentId,
+                  parentObjectId: paperId,
+                })),
+                overviewProfileSelectionRevision: draft.overviewProfileSelectionRevision,
+                ...(draft.paperTemplateRef === undefined ? {} : {paperTemplateRef: draft.paperTemplateRef}),
+              };
+              const preview = await aiGateway.previewTask(taskDraft);
+              const created = decodeWorkflow(await call<unknown>(
+                "literature.ai-candidates",
+                "create_runtime_paper_analysis_workflow",
+                {
+                  paperId,
+                  attachmentIds: [...draft.attachmentIds],
+                  providerId: preview.providerId,
+                  modelId: preview.modelId,
+                  ...(preview.reasoningEffort === undefined ? {} : {reasoningEffort: preview.reasoningEffort}),
+                  ...(draft.regenerate ? {regenerate: true} : {}),
+                },
+              ));
+              if (canceled) {
+                return decodeWorkflow(await call<unknown>("literature.ai-candidates", "fail_runtime_paper_analysis_workflow", {
+                  workflowId: created.id,
+                  errorCode: "canceled",
+                  errorMessage: "论文分析已取消。",
+                }));
+              }
+              try {
+                let run: AiRun = await aiGateway.startRun({
+                  ...taskDraft,
+                  confirmedScopeHash: preview.scopeHash,
+                  ...(preview.requiresCloudConsent ? {cloudConsentVersion: "ai-cloud-consent-v1"} : {}),
+                });
+                activeRunId = run.id;
+                if (canceled && !terminalRunStatuses.has(run.status)) {
+                  await aiGateway.cancelRun(run.id).catch(() => undefined);
+                }
+                while (!terminalRunStatuses.has(run.status)) {
+                  await new Promise(resolve => setTimeout(resolve, 250));
+                  run = await aiGateway.getRun(run.id);
+                  if (canceled && !terminalRunStatuses.has(run.status)) {
+                    await aiGateway.cancelRun(run.id).catch(() => undefined);
+                  }
+                }
+                if (run.status === "needs_review") {
+                  return decodeWorkflow(await call<unknown>("literature.ai-candidates", "complete_runtime_paper_analysis_workflow", {
+                    workflowId: created.id,
+                    aiRunId: run.id,
+                  }));
+                }
+                return decodeWorkflow(await call<unknown>("literature.ai-candidates", "fail_runtime_paper_analysis_workflow", {
+                  workflowId: created.id,
+                  errorCode: run.status === "canceled" ? "canceled" : (run.errorCode ?? "temporary_unavailable"),
+                  errorMessage: run.errorMessage ?? (run.status === "canceled" ? "论文分析已取消。" : "论文分析未完成；请查看错误码后决定是否重试。"),
+                }));
+              } catch (reason) {
+                const {code, message} = errorInfo(reason);
+                if (code === "data_operation_outcome_unknown" || code === "ai_run_terminal_outcome_unknown") throw reason;
+                return decodeWorkflow(await call<unknown>("literature.ai-candidates", "fail_runtime_paper_analysis_workflow", {
+                  workflowId: created.id,
+                  errorCode: canceled ? "canceled" : code,
+                  errorMessage: canceled ? "论文分析已取消。" : message,
+                }));
+              }
+            } finally {
+              activeControllers.delete(clientRequestId);
+              if (activeByPaper.get(paperId) === clientRequestId) activeByPaper.delete(paperId);
+            }
+          },
+        };
+      })(),
     } satisfies NonNullable<RuntimeLiteraturePort["aiCandidates"]>),
+    literatureNotes: Object.freeze({
+      list: paperId => call<readonly LiteratureNoteSummary[]>("literature.catalog-read", "list_runtime_literature_notes", {paperId}),
+      create: paperId => call<NoteDocumentSnapshot>("literature.catalog-save", "create_runtime_literature_note", {paperId}),
+    } satisfies NonNullable<RuntimeLiteraturePort["literatureNotes"]>),
   });
 }

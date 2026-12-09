@@ -40,6 +40,11 @@ export interface AiOverviewConfirmationResult {
 }
 import {runtimeAiCandidateGateway, runtimeLiteratureGateway} from "./configureLiteratureServices";
 import {resolveAiCandidatePort} from "./literatureHostPorts";
+import type {
+  PaperAiReadingPrepareResult,
+  PaperAnalysisStartDraft,
+  PaperAnalysisWorkflow,
+} from "./paperReadingTypes";
 
 export interface LiteratureAiCandidateGateway {
   listCandidates(projectId?: string, scope?: { readonly paperId: string }): Promise<readonly AiCandidate[]>;
@@ -47,6 +52,10 @@ export interface LiteratureAiCandidateGateway {
   confirmOverviewFields(draft: AiOverviewFieldConfirmationDraft): Promise<AiOverviewConfirmationResult>;
   undoOverviewConfirmation(draft: AiOverviewConfirmationUndoDraft): Promise<AiOverviewConfirmationResult>;
   recordEvidenceInspection(candidateId: string, candidateRevision: number, evidenceItemId: string): Promise<boolean>;
+  preparePaperReadingContext?(paperId: string, attachmentIds: readonly string[]): Promise<PaperAiReadingPrepareResult>;
+  startPaperAnalysis?(draft: PaperAnalysisStartDraft): Promise<PaperAnalysisWorkflow>;
+  cancelPaperAnalysis?(clientRequestId: string): Promise<boolean>;
+  getLatestPaperAnalysisWorkflow?(paperId: string): Promise<PaperAnalysisWorkflow | undefined>;
 }
 
 function unavailable(): never {
@@ -59,6 +68,10 @@ const browserAiCandidateGateway: LiteratureAiCandidateGateway = {
   async confirmOverviewFields() { return unavailable(); },
   async undoOverviewConfirmation() { return unavailable(); },
   async recordEvidenceInspection() { return unavailable(); },
+  async preparePaperReadingContext() { return unavailable(); },
+  async startPaperAnalysis() { return unavailable(); },
+  async cancelPaperAnalysis() { return unavailable(); },
+  async getLatestPaperAnalysisWorkflow() { return undefined; },
 };
 
 export function getLiteratureAiCandidateGateway(): LiteratureAiCandidateGateway {
@@ -86,6 +99,10 @@ export function resolveLiteratureAiCandidateGateway(
     || typeof override.confirmOverviewFields === "function"
     || typeof override.undoOverviewConfirmation === "function"
     || typeof override.recordEvidenceInspection === "function"
+    || typeof override.preparePaperReadingContext === "function"
+    || typeof override.startPaperAnalysis === "function"
+    || typeof override.cancelPaperAnalysis === "function"
+    || typeof override.getLatestPaperAnalysisWorkflow === "function"
   )) {
     const base = getLiteratureAiCandidateGateway();
     return {
@@ -94,6 +111,18 @@ export function resolveLiteratureAiCandidateGateway(
       confirmOverviewFields: override.confirmOverviewFields ?? base.confirmOverviewFields,
       undoOverviewConfirmation: override.undoOverviewConfirmation ?? base.undoOverviewConfirmation,
       recordEvidenceInspection: override.recordEvidenceInspection ?? base.recordEvidenceInspection,
+      ...(override.preparePaperReadingContext ?? base.preparePaperReadingContext
+        ? {preparePaperReadingContext: (override.preparePaperReadingContext ?? base.preparePaperReadingContext)!}
+        : {}),
+      ...(override.startPaperAnalysis ?? base.startPaperAnalysis
+        ? {startPaperAnalysis: (override.startPaperAnalysis ?? base.startPaperAnalysis)!}
+        : {}),
+      ...(override.cancelPaperAnalysis ?? base.cancelPaperAnalysis
+        ? {cancelPaperAnalysis: (override.cancelPaperAnalysis ?? base.cancelPaperAnalysis)!}
+        : {}),
+      ...(override.getLatestPaperAnalysisWorkflow ?? base.getLatestPaperAnalysisWorkflow
+        ? {getLatestPaperAnalysisWorkflow: (override.getLatestPaperAnalysisWorkflow ?? base.getLatestPaperAnalysisWorkflow)!}
+        : {}),
     };
   }
   return getLiteratureAiCandidateGateway();

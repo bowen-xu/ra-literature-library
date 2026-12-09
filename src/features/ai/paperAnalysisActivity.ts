@@ -1,6 +1,8 @@
-import type { PaperAnalysisWorkflow } from "@research-assistant/core/ai";
-import type { AiAssistanceGateway } from "@research-assistant/workbench-sdk/ai-assistance";
+import type { PaperAnalysisWorkflow } from "../../services/paperReadingTypes";
+import type { LiteratureAiCandidateGateway } from "../../services/aiCandidateGateway";
 import { publishPaperReadingChanged } from "./readingPanelEvents";
+
+type PaperAnalysisGateway = Pick<LiteratureAiCandidateGateway, "cancelPaperAnalysis" | "getLatestPaperAnalysisWorkflow">;
 
 type Phase = "idle" | "preparing" | "parsing" | "rendering" | "extracting" | "unknown";
 interface Activity {
@@ -19,7 +21,7 @@ class PaperAnalysisActivity {
   private remote = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private remoteRead = false;
-  constructor(private readonly gateway: AiAssistanceGateway, private readonly paperId: string) {}
+  constructor(private readonly gateway: PaperAnalysisGateway, private readonly paperId: string) {}
   readonly getSnapshot = (): Activity => this.snapshot;
   readonly subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -70,7 +72,7 @@ class PaperAnalysisActivity {
     const requestId = this.snapshot.requestId;
     if (requestId === undefined || this.snapshot.cancelRequested || this.snapshot.phase === "unknown") return undefined;
     this.set({ ...this.snapshot, cancelRequested: true });
-    try { return await this.gateway.cancelPaperAnalysis(requestId); }
+    try { return await (this.gateway.cancelPaperAnalysis?.(requestId) ?? Promise.resolve(false)); }
     catch (reason) {
       const current = this.getSnapshot();
       if (current.requestId === requestId && current.phase !== "unknown") this.set({ ...current, cancelRequested: false });
@@ -90,7 +92,7 @@ class PaperAnalysisActivity {
     if (!this.remote || requestId === undefined) return;
     this.remoteRead = true;
     try {
-      const workflow = await this.gateway.getLatestPaperAnalysisWorkflow(this.paperId);
+      const workflow = await (this.gateway.getLatestPaperAnalysisWorkflow?.(this.paperId) ?? Promise.resolve(undefined));
       if (!this.remote || this.snapshot.requestId !== requestId) return;
       if (workflow?.activeClientRequestId === undefined) {
         this.finish(requestId);
@@ -107,8 +109,8 @@ class PaperAnalysisActivity {
   }
 }
 
-const owners = new WeakMap<AiAssistanceGateway, Map<string, PaperAnalysisActivity>>();
-export function getPaperAnalysisActivity(gateway: AiAssistanceGateway, paperId: string): PaperAnalysisActivity {
+const owners = new WeakMap<PaperAnalysisGateway, Map<string, PaperAnalysisActivity>>();
+export function getPaperAnalysisActivity(gateway: PaperAnalysisGateway, paperId: string): PaperAnalysisActivity {
   let papers = owners.get(gateway);
   if (papers === undefined) { papers = new Map(); owners.set(gateway, papers); }
   let owner = papers.get(paperId);

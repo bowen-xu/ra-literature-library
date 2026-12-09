@@ -1,9 +1,9 @@
 import { useNotificationState } from "@research-assistant/workbench-sdk/feedback";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { SquarePen, Trash2 } from "lucide-react";
 import type { LiteratureItem } from "@research-assistant/core/literature";
-import type { LiteratureNoteSummary } from "@research-assistant/data/notes";
-import { useLiteratureNotes, useNoteResourceVersion, requestNotePageTrash } from "@research-assistant/workbench-sdk/note-resources";
+import { useNoteResources, useNoteResourceVersion, requestNotePageTrash } from "@research-assistant/workbench-sdk/note-resources";
+import { getLiteratureNotesGateway, type LiteratureNoteSummary } from "../../services/literatureNotesGateway";
 import { notify } from "@research-assistant/workbench-sdk/feedback";
 import { ControlHint } from "@research-assistant/workbench-sdk/overlay";
 import { usePointerReorder } from "@research-assistant/workbench-sdk/reorder";
@@ -14,7 +14,8 @@ import { moveLiteratureNote, orderedLiteratureNoteIds, readLiteratureNoteOrder, 
 
 /** Notes belong to the bibliographic item, so every PDF of that item shares this list. */
 export function LiteratureNotes({ item, active, heading, feedback }: { readonly item: LiteratureItem; readonly active: boolean; readonly heading?: ReactNode; readonly feedback?: ReactNode }): React.JSX.Element {
-  const client = useLiteratureNotes(), version = useNoteResourceVersion();
+  const noteResources = useNoteResources(), version = useNoteResourceVersion();
+  const client = useMemo(() => getLiteratureNotesGateway(noteResources), [noteResources]);
   const [notes, setNotes] = useState<readonly LiteratureNoteSummary[]>([]);
   const [order, setOrder] = useState(() => readLiteratureNoteOrder(item.id));
   const [creating, setCreating] = useState(false), [error, setError] = useNotificationState("error");
@@ -51,6 +52,7 @@ export function LiteratureNotes({ item, active, heading, feedback }: { readonly 
     setCreating(true);
     try {
       const created = await client.create(item.id);
+      noteResources.notifyChanged({ kind: "all" });
       if (alive.current) { await load(); if (isActive.current) open(created.page.id); }
     } catch (reason) { notify.error(reason instanceof Error ? reason.message : String(reason)); }
     finally { if (alive.current) setCreating(false); }

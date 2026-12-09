@@ -16,6 +16,7 @@ export {getEvidenceMatrixGateway} from "../src/public/evidenceMatrixGateway.ts";
 export {getLiteratureGateway} from "../src/public/literatureGateway.ts";
 export {getLiteratureAiCandidateGateway} from "../src/public/aiCandidateGateway.ts";
 export type {LiteratureAiCandidateGateway} from "../src/public/aiCandidateGateway.ts";
+export type {PaperAnalysisStartDraft, PaperAnalysisWorkflow} from "../src/services/paperReadingTypes.ts";
 export {getNalGateway} from "../src/services/nalGateway";
 export {getNalQueryGateway} from "../src/services/nalQueryGateway";
 export {getReferenceRecordGateway} from "../src/public/referenceRecordGateway.ts";

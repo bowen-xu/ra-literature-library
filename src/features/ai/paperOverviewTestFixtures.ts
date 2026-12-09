@@ -1,4 +1,5 @@
-import type { AiCandidate, PaperAnalysisWorkflow } from "@research-assistant/core/ai";
+import type { AiCandidate } from "@research-assistant/core/ai";
+import type { PaperAnalysisWorkflow } from "../../services/paperReadingTypes";
 import type { LiteratureItem } from "@research-assistant/core/literature";
 import type { ReadingProfile } from "../../domain/knowledge/index";
 

@@ -1,5 +1,6 @@
 import { isVisionByLogicAttachment, visionByLogicReadingFields } from "./visionByLogicFixture";
-import { decodeAiCandidatePayload, overviewFieldTitle, type AiCandidate, type PaperAnalysisWorkflow } from "@research-assistant/core/ai";
+import { decodeAiCandidatePayload, overviewFieldTitle, type AiCandidate } from "@research-assistant/core/ai";
+import type { PaperAnalysisWorkflow } from "../../../../../src/services/paperReadingTypes";
 import type { AiAssistanceGateway } from "@research-assistant/workbench-preview/ai-assistance-gateway";
 import type { AiOverviewConfirmationBatch, LiteratureAiCandidateGateway } from "../../../../../src/services/aiCandidateGateway";
 import { STRUCTURED_READING_UNIT_KINDS, type StructuredReadingUnit } from "../../../../../src/domain/knowledge/index";

@@ -32,7 +32,7 @@ import {SteeringHandoffIntent} from '../../../../ra-workbench/services/core/src/
 import {FinishSteeringHandoff} from '../../../../ra-workbench/services/core/src/data-interface/sql-immediate/steering-handoff-finish.mts';
 import {SqliteConversationCatalog} from '../../../../ra-workbench/services/core/src/agent/repository/catalog.mts';
 import {agentPreviewReadingNoteContext} from '../../../../ra-workbench/services/core/src/notes/reading-agent-context.mts';
-import {createLiteratureNote, listNoteBacklinks, listNoteLinks, upsertNoteLink} from '../../../../ra-workbench/services/core/src/notes/commands.mts';
+import {listNoteBacklinks, listNoteLinks, upsertNoteLink} from '../../../../ra-workbench/services/core/src/notes/commands.mts';
 import {NotesCommandError, NotesError} from '../../../../ra-workbench/services/core/src/notes/error.mts';
 import {digestSnapshot} from '../../backend/src/paper-context-preview.mts';
 import {agentDecideTextPatch} from '../../../../ra-workbench/services/core/src/agent/text-tools/decisions.mts';
@@ -422,10 +422,7 @@ test('general context-session recommendation, configuration, preparation, and to
       assert.equal(listedHostPaper[0].input.target.revision, snapshotHash);
     }
 
-    // 10. `createLiteratureNote`, `upsertNoteLink`, `listNoteLinks`, and `listNoteBacklinks` check `manuscript`, `paper`, `reading_note`, and `claim` targets without Core domain SQL.
-    const litNoteSnap = await createLiteratureNote(store, itemLeftId);
-    assert.equal(litNoteSnap.page.literaturePaperId, itemLeftId);
-    await assert.rejects(createLiteratureNote(store, randomUUID()), cause => cause instanceof NotesCommandError && cause.cause instanceof NotesError && cause.cause.kind === 'NotFound');
+    // 10. `upsertNoteLink`, `listNoteLinks`, and `listNoteBacklinks` check `manuscript`, `paper`, `reading_note`, and `claim` targets without Core domain SQL.
     for (const [kind, targetId] of [
       ['manuscript', manuscriptId],
       ['paper', itemLeftId],

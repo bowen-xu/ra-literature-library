@@ -1,6 +1,5 @@
-import type { PaperAiReadingImageAssetDraft } from "@research-assistant/core/ai";
-
-import type { AiAssistanceGateway } from "@research-assistant/workbench-sdk/ai-assistance";
+import type { PaperAiReadingImageAssetDraft } from "../../services/paperReadingTypes";
+import type { LiteratureAiCandidateGateway } from "../../services/aiCandidateGateway";
 import type { DoclingParserGateway } from "@research-assistant/workbench-sdk/docling";
 import type { LiteratureGateway } from "../../services/literatureGateway";
 import { preparePaperGenerationSources } from "../../services/paperGenerationPreparation";
@@ -9,7 +8,7 @@ import { renderPdfRegionPng } from "../reader/pdf/pdfRegionScreenshot";
 type PreparationPhase = "preparing" | "parsing" | "rendering";
 
 interface PaperAnalysisPreparation {
-  readonly aiGateway: AiAssistanceGateway;
+  readonly aiGateway?: Pick<LiteratureAiCandidateGateway, "preparePaperReadingContext">;
   readonly attachmentIds: readonly string[];
   readonly doclingGateway: DoclingParserGateway;
   readonly isCanceled: () => boolean;
@@ -27,7 +26,7 @@ export async function preparePaperAnalysisAssets({
   paperId,
   setPhase,
 }: PaperAnalysisPreparation): Promise<readonly PaperAiReadingImageAssetDraft[] | undefined> {
-  const prepared = await preparePaperGenerationSources({aiGateway, attachmentIds, doclingGateway, isCanceled, paperId, setPhase});
+  const prepared = await preparePaperGenerationSources({...(aiGateway === undefined ? {} : {aiGateway}), attachmentIds, doclingGateway, isCanceled, paperId, setPhase});
   if (!prepared) return;
 
   setPhase("rendering");

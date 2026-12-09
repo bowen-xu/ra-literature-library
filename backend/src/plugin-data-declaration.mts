@@ -6,6 +6,8 @@ import {
   LITERATURE_BROWSER_CAPTURE_STATEMENTS,
 } from './plugin-backend-browser-capture.mts';
 import {LITERATURE_AI_CANDIDATES_CAPABILITY} from './plugin-backend-ai-candidates.mts';
+import {LITERATURE_PAPER_CONTEXT_STATEMENTS} from './plugin-backend-paper-context.mts';
+import {LITERATURE_ANALYSIS_WORKFLOW_STATEMENTS} from './plugin-backend-analysis-workflow.mts';
 import {LITERATURE_AI_CANDIDATE_STATEMENTS} from './plugin-data-ai-candidate-statements.mts';
 import {LITERATURE_CATALOG_STATEMENTS} from './plugin-data-catalog-statements.mts';
 import {LITERATURE_EVIDENCE_STATEMENTS} from './plugin-data-evidence-statements.mts';
@@ -375,6 +377,10 @@ export const LITERATURE_STATEMENTS: readonly StatementSpec[] = [
   ...LITERATURE_EXPORT_STATEMENTS,
   ...LITERATURE_AI_CANDIDATE_STATEMENTS,
   ...LITERATURE_RETRIEVAL_STATEMENTS,
+  ...LITERATURE_PAPER_CONTEXT_STATEMENTS,
+  ...LITERATURE_ANALYSIS_WORKFLOW_STATEMENTS,
+  {id: 'literature-note-item-title', path: 'data/literature-note-item-title.v1.sql', access: 'read', parameters: [text], columns: [text]},
+  {id: 'literature-note-excluded-reading-pages', path: 'data/literature-note-excluded-reading-pages.v1.sql', access: 'read', parameters: [text], columns: [text]},
 ];
 
 export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
@@ -421,6 +427,7 @@ export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
   {name: 'search_runtime_research_concepts', capability: LITERATURE_CONCEPTS_CAPABILITY, access: 'read'},
   {name: 'save_runtime_research_concept', capability: LITERATURE_CONCEPTS_CAPABILITY, access: 'write'},
   {name: 'list_runtime_literature', capability: LITERATURE_CATALOG_READ_CAPABILITY, access: 'read'},
+  {name: 'list_runtime_literature_notes', capability: LITERATURE_CATALOG_READ_CAPABILITY, access: 'read'},
   {name: 'list_runtime_trashed_literature', capability: LITERATURE_CATALOG_READ_CAPABILITY, access: 'read'},
   {name: 'get_runtime_literature_item', capability: LITERATURE_CATALOG_READ_CAPABILITY, access: 'read'},
   // Read answering the Agent context resource search over the library; Core asks it instead of the item and attachment tables.
@@ -433,6 +440,7 @@ export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
   {name: 'read_context_paper_metadata', capability: LITERATURE_CATALOG_READ_CAPABILITY, access: 'read'},
   {name: 'search_context_papers', capability: LITERATURE_CATALOG_READ_CAPABILITY, access: 'read'},
   {name: 'save_runtime_literature_item', capability: LITERATURE_CATALOG_SAVE_CAPABILITY, access: 'write'},
+  {name: 'create_runtime_literature_note', capability: LITERATURE_CATALOG_SAVE_CAPABILITY, access: 'write'},
   {name: 'apply_runtime_literature_lifecycle', capability: LITERATURE_LIFECYCLE_CAPABILITY, access: 'write'},
   {name: 'apply_runtime_literature_import_jobs', capability: LITERATURE_IMPORT_JOBS_CAPABILITY, access: 'write'},
   {name: 'apply_runtime_literature_metadata', capability: LITERATURE_METADATA_CAPABILITY, access: 'write'},
@@ -471,6 +479,11 @@ export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
   {name: 'revise_runtime_ai_candidate', capability: LITERATURE_AI_CANDIDATES_CAPABILITY, access: 'write'},
   {name: 'confirm_runtime_ai_overview_fields', capability: LITERATURE_AI_CANDIDATES_CAPABILITY, access: 'write'},
   {name: 'undo_runtime_ai_overview_confirmation', capability: LITERATURE_AI_CANDIDATES_CAPABILITY, access: 'write'},
+  {name: 'prepare_runtime_paper_reading_context', capability: LITERATURE_AI_CANDIDATES_CAPABILITY, access: 'read'},
+  {name: 'get_runtime_latest_paper_analysis_workflow', capability: LITERATURE_AI_CANDIDATES_CAPABILITY, access: 'read'},
+  {name: 'create_runtime_paper_analysis_workflow', capability: LITERATURE_AI_CANDIDATES_CAPABILITY, access: 'write'},
+  {name: 'complete_runtime_paper_analysis_workflow', capability: LITERATURE_AI_CANDIDATES_CAPABILITY, access: 'write'},
+  {name: 'fail_runtime_paper_analysis_workflow', capability: LITERATURE_AI_CANDIDATES_CAPABILITY, access: 'write'},
   WORD_LIST_OPERATION,
   WORD_SAVE_OPERATION,
   WORD_DELETE_OPERATION,

@@ -4,6 +4,7 @@ import type {DerivedResearchViewGateway, EvidenceGateway, EvidenceMatrixGateway,
 import type {NalGateway, NalQueryGateway} from "../public/contracts/nalGateway";
 import type {RuntimeLiteraturePort} from "./literatureRuntime";
 import type {LiteratureAiCandidateGateway} from "./aiCandidateGateway";
+import type {LiteratureNotesGateway} from "./literatureNotesGateway";
 import {decodeEvidenceList, decodeClaim, decodeSourceAnchorSummary, decodeEvidenceLink} from "./evidenceDecoders";
 import {decodeEvidenceMatrix, decodeEvidenceMatrices, decodeEvidenceMatrixCell, decodeEvidenceMatrixCells} from "./evidenceMatrixDecoders";
 import {decodeReferenceRecord, decodeReferenceRecords} from "./referenceRecordDecoders";
@@ -29,6 +30,7 @@ interface RuntimeBinding {
   readonly knowledge: ResearchKnowledgeGateway;
   readonly queries: NalQueryGateway;
   readonly aiCandidates?: LiteratureAiCandidateGateway;
+  readonly literatureNotes?: LiteratureNotesGateway;
 }
 let selected: RuntimeBinding | undefined;
 const ownedMethods = new Set<PropertyKey>(["save", "updateMetadataField", "confirmMetadataFields", "importBibtex",
@@ -326,6 +328,34 @@ export function configureLiteratureServices(port: RuntimeLiteraturePort | undefi
           if (!binding.active || !port.aiCandidates) unavailable("aiCandidates.recordEvidenceInspection");
           return port.aiCandidates.recordEvidenceInspection(...args);
         },
+        preparePaperReadingContext: async (paperId, attachmentIds) => {
+          if (!binding.active || !port.aiCandidates?.preparePaperReadingContext) unavailable("aiCandidates.preparePaperReadingContext");
+          return port.aiCandidates.preparePaperReadingContext(paperId, attachmentIds);
+        },
+        startPaperAnalysis: async draft => {
+          if (!binding.active || !port.aiCandidates?.startPaperAnalysis) unavailable("aiCandidates.startPaperAnalysis");
+          return port.aiCandidates.startPaperAnalysis(draft);
+        },
+        cancelPaperAnalysis: async clientRequestId => {
+          if (!binding.active || !port.aiCandidates?.cancelPaperAnalysis) unavailable("aiCandidates.cancelPaperAnalysis");
+          return port.aiCandidates.cancelPaperAnalysis(clientRequestId);
+        },
+        getLatestPaperAnalysisWorkflow: async paperId => {
+          if (!binding.active || !port.aiCandidates?.getLatestPaperAnalysisWorkflow) unavailable("aiCandidates.getLatestPaperAnalysisWorkflow");
+          return port.aiCandidates.getLatestPaperAnalysisWorkflow(paperId);
+        },
+      },
+    } : {}),
+    ...(port?.literatureNotes ? {
+      literatureNotes: {
+        list: async paperId => {
+          if (!binding.active || !port.literatureNotes) unavailable("literatureNotes.list");
+          return port.literatureNotes.list(paperId);
+        },
+        create: async paperId => {
+          if (!binding.active || !port.literatureNotes) unavailable("literatureNotes.create");
+          return port.literatureNotes.create(paperId);
+        },
       },
     } : {}),
     nal: {read: async () => {
@@ -394,3 +424,4 @@ export function runtimeDerivedViewGateway(): DerivedResearchViewGateway | undefi
 export function runtimeResearchExportGateway(): ResearchExportGateway | undefined {return selected?.configured ? selected.researchExport : undefined;}
 
 export function runtimeAiCandidateGateway(): LiteratureAiCandidateGateway | undefined {return selected?.configured ? selected.aiCandidates : undefined;}
+export function runtimeLiteratureNotesGateway(): LiteratureNotesGateway | undefined {return selected?.configured ? selected.literatureNotes : undefined;}

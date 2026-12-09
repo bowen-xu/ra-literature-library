@@ -1,8 +1,8 @@
+import type { LlmModelSelection } from "@research-assistant/core/ai";
 import type {
-  LlmModelSelection,
   PaperAiReadingSessionSummary,
   PaperReadingBootstrapOptions,
-} from "@research-assistant/core/ai";
+} from "../../services/paperReadingTypes";
 
 interface ControlProps {
   readonly checked: boolean;

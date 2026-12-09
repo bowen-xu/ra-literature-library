@@ -1,7 +1,8 @@
 import { getStructuredResourceGateway } from "@research-assistant/workbench-preview/structured-resource-gateway";
 import { decodePaperTemplateSnapshot } from "@research-assistant/core/ai";
-import { PROFILED_OVERVIEW_FIELDS, selectPaperPortraitTemplate, type AiCandidate, type AiEvidenceItem, type PaperAnalysisStartDraft,
+import { PROFILED_OVERVIEW_FIELDS, selectPaperPortraitTemplate, type AiCandidate, type AiEvidenceItem,
   type PaperOverviewUnitCandidateV1 } from "@research-assistant/core/ai";
+import type { PaperAnalysisStartDraft } from "../../../../../src/services/paperReadingTypes";
 import type { LiteratureItem } from "@research-assistant/core/literature";
 import { browserReadingProfiles, getBrowserPaperProfileSelection } from "../../../../../src/services/browserReadingProfiles";
 

@@ -95,6 +95,72 @@ try {
       assert.equal(savedWord.context.word, 'entanglement');
       assert.match(savedWord.id, /^[0-9a-f]{64}$/u);
       savedWordRecordId = savedWord.id;
+      // Waves 11/13/14: literature notes, paper reading context preparation, and paper analysis workflow.
+      const createdLitNote = await callOp(context, litKey, 'literature.catalog-save', 'create_runtime_literature_note', {
+        paperId: itemLeftId,
+      }, 'req-lit-note-1');
+      assert.equal(createdLitNote.ok, true, 'create_runtime_literature_note should succeed');
+      const createdLitNoteId = (createdLitNote.value as {page: {id: string}}).page.id;
+      const listedLitNotes = await callOp(context, litKey, 'literature.catalog-read', 'list_runtime_literature_notes', {
+        paperId: itemLeftId,
+      });
+      assert.equal(listedLitNotes.ok, true);
+      assert.equal((listedLitNotes.value as {page: {id: string}}[]).some(note => note.page.id === createdLitNoteId), true);
+
+      const preparedMissing = await callOp(context, litKey, 'literature.ai-candidates', 'prepare_runtime_paper_reading_context', {
+        paperId: itemLeftId,
+        attachmentIds: [attachmentId],
+      });
+      assert.equal(preparedMissing.ok, true, 'prepare_runtime_paper_reading_context should succeed');
+      assert.equal((preparedMissing.value as {attachmentStatuses: {attachmentId: string; parseStatus: string}[]}).attachmentStatuses[0]?.parseStatus, 'missing');
+
+      const rejectedUnparsed = await callOp(context, litKey, 'literature.ai-candidates', 'create_runtime_paper_analysis_workflow', {
+        paperId: itemLeftId,
+        attachmentIds: [attachmentId],
+        providerId: 'fixture-generation',
+        modelId: 'fixture-v1',
+      }, 'req-analysis-unparsed-1');
+      assert.equal(rejectedUnparsed.ok, false, 'unparsed attachment should reject workflow creation');
+
+      const doclingJson = JSON.stringify({
+        pages: {'1': {page_no: 1, size: {width: 600, height: 800}}},
+        texts: [{self_ref: '#/texts/0', label: 'text', text: 'Quantum entanglement context.', prov: [{page_no: 1, bbox: {l: 10, t: 20, r: 200, b: 60}}]}],
+      });
+      await store.query(db => db.run(
+        "insert into docling_parse_runs (id, item_id, attachment_id, content_sha256, service_base_url, docling_status, parse_status, json_content, raw_response, created_at, finished_at) values (?1, ?2, ?3, ?4, 'http://127.0.0.1:0', 'success', 'success', ?5, '{}', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
+        ['parse-run-e2e-1', itemLeftId, attachmentId, contentSha, doclingJson],
+      ));
+
+      const preparedContext = await callOp(context, litKey, 'literature.ai-candidates', 'prepare_runtime_paper_reading_context', {
+        paperId: itemLeftId,
+        attachmentIds: [attachmentId],
+      });
+      assert.equal(preparedContext.ok, true, 'prepare_runtime_paper_reading_context with parse should succeed');
+      assert.equal((preparedContext.value as {attachmentStatuses: {parseStatus: string}[]; textItemCount: number}).attachmentStatuses[0]?.parseStatus, 'available');
+      assert.equal((preparedContext.value as {textItemCount: number}).textItemCount, 1);
+
+      const initialWorkflow = await callOp(context, litKey, 'literature.ai-candidates', 'get_runtime_latest_paper_analysis_workflow', {
+        paperId: itemLeftId,
+      });
+      assert.equal(initialWorkflow.ok, true);
+      assert.equal(initialWorkflow.value, null);
+      const createdWorkflow = await callOp(context, litKey, 'literature.ai-candidates', 'create_runtime_paper_analysis_workflow', {
+        paperId: itemLeftId,
+        attachmentIds: [attachmentId],
+        providerId: 'fixture-generation',
+        modelId: 'fixture-v1',
+      }, 'req-analysis-create-1');
+      assert.equal(createdWorkflow.ok, true, `create_runtime_paper_analysis_workflow should succeed: ${JSON.stringify(createdWorkflow)}`);
+      const createdWorkflowId = (createdWorkflow.value as {id: string; status: string}).id;
+      assert.equal((createdWorkflow.value as {status: string}).status, 'overview_running');
+      const canceledWorkflow = await callOp(context, litKey, 'literature.ai-candidates', 'fail_runtime_paper_analysis_workflow', {
+        workflowId: createdWorkflowId,
+        errorCode: 'canceled',
+        errorMessage: '验收取消',
+      }, 'req-analysis-fail-1');
+      assert.equal(canceledWorkflow.ok, true);
+      assert.equal((canceledWorkflow.value as {status: string}).status, 'canceled');
+
       exportCounts = await checkResearchExport(runtime);
     } finally {
       await runtime.close();
@@ -223,6 +289,18 @@ try {
         valueFormat: 'exact-json',
       }) as unknown[];
       assert.deepEqual(wordsAfterDelete, []);
+
+      const litNotesAfterReopen = await callOp(context, litKey, 'literature.catalog-read', 'list_runtime_literature_notes', {
+        paperId: itemLeftId,
+      });
+      assert.equal(litNotesAfterReopen.ok, true);
+      assert.equal((litNotesAfterReopen.value as unknown[]).length >= 1, true);
+
+      const workflowAfterReopen = await callOp(context, litKey, 'literature.ai-candidates', 'get_runtime_latest_paper_analysis_workflow', {
+        paperId: itemLeftId,
+      });
+      assert.equal(workflowAfterReopen.ok, true);
+      assert.equal((workflowAfterReopen.value as {status: string}).status, 'canceled');
     } finally {
       await runtime.close();
     }
@@ -231,8 +309,8 @@ try {
   console.log(JSON.stringify({
     status: 'passed',
     literatureTablesAdopted: LITERATURE_ADOPTED_TABLES.length,
-    writingTablesAdopted: 34,
-    totalAdoptedTables: LITERATURE_ADOPTED_TABLES.length + 34,
+    writingTablesAdopted: 35,
+    totalAdoptedTables: LITERATURE_ADOPTED_TABLES.length + 35,
     operationsVerified: LITERATURE_BACKEND_OPERATIONS.length,
     nativeServiceRegistered: false,
     coldReopenVerified: true,

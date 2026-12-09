@@ -6,7 +6,7 @@ import type {
 } from "@research-assistant/core/agent";
 import { agentTurnFailureCategory, agentTurnFailureReason, agentTurnReconnecting, agentTurnUnconfirmedReceipts } from "@research-assistant/core/agent";
 import type { AgentFailureCategory } from "@research-assistant/core/agent";
-import type { PaperAiReadingMessage } from "@research-assistant/core/ai";
+import type { PaperAiReadingMessage } from "../../services/paperReadingTypes";
 
 export interface PaperAgentActivityItem {
   readonly id: string;

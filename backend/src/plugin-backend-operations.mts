@@ -17,6 +17,8 @@ import {
 import {assertNalCacheV1Safe, decodeNalContent, decodeStoredNalRow, prepareNalSavePlan} from './nal-query-backend.mts';
 import {createLiteratureBibliographyHandlers} from './plugin-backend-bibliography.mts';
 import {createLiteratureAiCandidateHandlers} from './plugin-backend-ai-candidates.mts';
+import {createPaperContextOperationHandlers} from './plugin-backend-paper-context.mts';
+import {createLiteratureAnalysisWorkflowHandlers} from './plugin-backend-analysis-workflow.mts';
 import {createLiteratureBrowserCaptureHandlers} from './plugin-backend-browser-capture.mts';
 import {createLiteratureContextSourceHandlers} from './plugin-backend-context-source.mts';
 import {createLiteratureCatalogHandlers} from './plugin-backend-catalog.mts';
@@ -135,6 +137,7 @@ export function createLiteratureBackendHandlers(): Readonly<Record<string, Opera
     ...createLiteratureCatalogHandlers(),
     ...createLiteratureBibliographyHandlers(),
     ...createLiteratureAiCandidateHandlers(),
+    ...createPaperContextOperationHandlers(),
     ...createLiteratureBrowserCaptureHandlers(),
     ...createLiteratureContextSourceHandlers(),
     ...createLiteratureMetadataHandlers(),
@@ -148,6 +151,7 @@ export function createLiteratureBackendHandlers(): Readonly<Record<string, Opera
     ...createLiteratureAlgorithmHandlers(),
     ...createLiteratureResearchExportHandlers(),
     ...createLiteratureRetrievalHandlers(),
+    ...createLiteratureAnalysisWorkflowHandlers(),
     ...createLiteratureSessionHandlers(),
     ...createLiteratureSubmissionHandlers(),
     async rename_runtime_literature_attachment(context) {
@@ -336,6 +340,35 @@ export function createLiteratureBackendHandlers(): Readonly<Record<string, Opera
         throw new BackendFailure(finished.error.code, finished.error.message);
       }
       return null;
+    },
+
+    async list_runtime_literature_notes(context) {
+      const record = requireObject(context.payload, '文献笔记列表请求无效。');
+      const paperId = requireString(record, 'paperId', '文献标识无效。').trim();
+      const excludedRows = await context.read('literature-note-excluded-reading-pages', [textParam(paperId)]);
+      const excludePageIds = excludedRows.map(row => rowText(row, 0, 'literature-note-excluded-reading-pages'));
+      return context.callParticipant('core.notes', 'listDerivedPages', {
+        targetKind: 'paper',
+        targetId: paperId,
+        excludePageIds,
+      });
+    },
+
+    async create_runtime_literature_note(context) {
+      const record = requireObject(context.payload, '创建文献笔记请求无效。');
+      const paperId = requireString(record, 'paperId', '文献标识无效。').trim();
+      const rows = await context.read('literature-note-item-title', [textParam(paperId)]);
+      const row = rows[0];
+      if (row === undefined) {
+        throw new BackendFailure('not_found', '找不到对应的文献条目。');
+      }
+      const title = rowText(row, 0, 'literature-note-item-title');
+      return context.callParticipant('core.notes', 'createDerivedPage', {
+        targetKind: 'paper',
+        targetId: paperId,
+        labelSnapshot: title,
+        title: '文献笔记',
+      });
     },
   };
 }
