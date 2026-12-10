@@ -492,6 +492,7 @@ export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
   {name: 'confirm_runtime_ai_overview_fields', capability: LITERATURE_AI_CANDIDATES_CAPABILITY, access: 'write'},
   {name: 'undo_runtime_ai_overview_confirmation', capability: LITERATURE_AI_CANDIDATES_CAPABILITY, access: 'write'},
   {name: 'prepare_runtime_paper_reading_context', capability: LITERATURE_AI_CANDIDATES_CAPABILITY, access: 'read'},
+  {name: 'read_context_structured_source', capability: LITERATURE_AI_CANDIDATES_CAPABILITY, access: 'read'},
   {name: 'get_runtime_latest_paper_analysis_workflow', capability: LITERATURE_AI_CANDIDATES_CAPABILITY, access: 'read'},
   {name: 'create_runtime_paper_analysis_workflow', capability: LITERATURE_AI_CANDIDATES_CAPABILITY, access: 'write'},
   {name: 'complete_runtime_paper_analysis_workflow', capability: LITERATURE_AI_CANDIDATES_CAPABILITY, access: 'write'},

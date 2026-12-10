@@ -52,3 +52,30 @@ test('prepare_runtime_paper_reading_context reads docling parses and projects it
   assert.equal(result.pictureItemCount, 1);
   assert.equal(result.imageRequests.length, 1);
 });
+
+test('read_context_structured_source returns deterministic snapshotId and filtered evidence', async () => {
+  const handlers = createPaperContextOperationHandlers();
+  const result = await handlers.read_context_structured_source!({
+    access: 'read',
+    operation: 'read_context_structured_source',
+    payload: {request: {paperId: 'paper-1', attachmentId: 'att-1', pageIndex: 0}},
+    read: async () => [[{kind: 'text', value: 'att-1'}, {kind: 'text', value: 'a.pdf'}, {kind: 'text', value: 'a'.repeat(64)}]],
+    write: async () => 0n,
+    notifyDelete: async () => 0n,
+    callParticipant: async () => ({
+      parse: {
+        id: 'run-1',
+        jsonContent: {
+          pages: {'1': {page_no: 1, size: {width: 100, height: 200}}},
+          texts: [{self_ref: '#/texts/0', label: 'text', text: 'Exact quote', prov: [{page_no: 1, bbox: {l: 10, t: 20, r: 90, b: 40}}]}],
+        },
+      },
+      hasStaleParse: false,
+    }),
+  }) as {snapshotId: string; value: {paperId: string; attachmentId: string; evidence: {evidenceItemId: string; quoteExact: string}[]}};
+  assert.match(result.snapshotId, /^[0-9a-f]{64}$/u);
+  assert.equal(result.value.paperId, 'paper-1');
+  assert.equal(result.value.attachmentId, 'att-1');
+  assert.equal(result.value.evidence.length, 1);
+  assert.equal(result.value.evidence[0]?.quoteExact, 'Exact quote');
+});

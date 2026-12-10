@@ -1,3 +1,5 @@
+import {LITERATURE_SYSTEM_DOCUMENTS} from "./system-documents.mts";
+
 /** The kind of submission this package provides sessions of: a conversation bound to one
  * item. Core appends the fragments every host shares (the math format and the source
  * navigation convention) to the preamble declared here, so the instructions a reading
@@ -12,7 +14,7 @@ export const READING_INSTRUCTIONS = "You are a research paper reading assistant.
  * candidates over the library are answered by `search_context_papers`, in place of
  * Core reading the item and attachment tables. */
 export const LITERATURE_AGENT = {
-  contextSources: [{kind: "paper", search: "search_context_papers", label: "label_context_resource", descriptor: "describe_context_paper"},
+  contextSources: [{kind: "paper", search: "search_context_papers", label: "label_context_resource", descriptor: "describe_context_paper", structuredView: "read_context_structured_source"},
     {kind: "paperMetadata", operation: "read_context_paper_metadata"},
     {kind: "paperGroup", search: "search_context_papers", label: "label_context_resource", inventory: "inventory_context_group",
       memberOwner: "check_context_member_owner", noteOwners: "read_context_note_owners", ownerNotes: "read_context_owner_notes"}],
@@ -26,4 +28,5 @@ export const LITERATURE_AGENT = {
     {kind: "reference_extraction", prepare: "prepare_runtime_literature_ai_task", commit: "commit_runtime_literature_ai_task", stages: {prepare: "retrieving", commit: "validating"}},
     {kind: "matrix_synthesis", prepare: "prepare_runtime_literature_ai_task", commit: "commit_runtime_literature_ai_task", stages: {prepare: "retrieving", commit: "validating"}},
   ],
+  systemDocuments: LITERATURE_SYSTEM_DOCUMENTS,
 } as const;

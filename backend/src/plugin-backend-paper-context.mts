@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {BackendFailure, type DataValue, type JsonValue, type OperationContext, type OperationHandler} from '@research-assistant/workbench-backend-sdk/plugin-backend';
 import {buildPaperContext} from './paper-context.mts';
 import type {StatementSpec} from './plugin-data-declaration.mts';
@@ -150,6 +151,61 @@ export function createPaperContextOperationHandlers(): Readonly<Record<string, O
         textItemCount: Number(built.textItemCount),
         tableItemCount: Number(built.tableItemCount),
         pictureItemCount: Number(built.pictureItemCount),
+      } as unknown as JsonValue;
+    },
+    async read_context_structured_source(context: OperationContext): Promise<JsonValue> {
+      const raw = context.payload;
+      const body = raw !== null && typeof raw === 'object' && !Array.isArray(raw) && 'request' in raw
+        ? (raw as Readonly<Record<string, JsonValue>>).request : raw;
+      if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+        throw new BackendFailure('invalid_input', '结构化来源读取请求无效。');
+      }
+      const req = body as Readonly<Record<string, JsonValue>>;
+      const paperId = typeof req.paperId === 'string' ? req.paperId.trim() : '';
+      const attachmentId = typeof req.attachmentId === 'string' ? req.attachmentId.trim() : '';
+      const pageIndex = typeof req.pageIndex === 'number' && Number.isSafeInteger(req.pageIndex) && req.pageIndex >= 0
+        ? req.pageIndex : null;
+      if (!paperId || !attachmentId) throw new BackendFailure('invalid_input', '文献或附件标识无效。');
+      const rows = await context.read('paper-context-attachments-exact', [
+        {kind: 'text', value: attachmentId},
+        {kind: 'text', value: paperId},
+      ]);
+      const row = rows[0];
+      if (row === undefined) throw new BackendFailure('not_found', `找不到文献附件 ${attachmentId}。`);
+      const displayName = rowText(row, 1, 'paper-context-attachments-exact');
+      const contentSha256 = rowText(row, 2, 'paper-context-attachments-exact');
+      const reply = await context.callParticipant('core.docling', 'latestParse', {
+        attachmentId, contentSha256, includeJson: true,
+      });
+      const record = reply !== null && typeof reply === 'object' && !Array.isArray(reply)
+        ? reply as Readonly<Record<string, JsonValue>> : null;
+      const rawParse = record?.parse;
+      const parseRecord = rawParse !== null && rawParse !== undefined && typeof rawParse === 'object' && !Array.isArray(rawParse)
+        ? rawParse as Readonly<Record<string, JsonValue>> : null;
+      if (parseRecord === null || typeof parseRecord.id !== 'string') {
+        throw new BackendFailure('unavailable', '当前 PDF 尚未完成结构化解析。');
+      }
+      const built = buildPaperContext({
+        paperId,
+        attachments: [{id: attachmentId, displayName, contentSha256, parse: {id: parseRecord.id, jsonContent: parseRecord.jsonContent ?? null}, hasStaleParse: record?.hasStaleParse === true}] as never,
+      });
+      const items = built.contextItems.filter(item => pageIndex === null || item.pageIndex === pageIndex);
+      const snapshotId = createHash('sha256').update(`${paperId}\0${attachmentId}\0${parseRecord.id}\0${contentSha256}`).digest('hex');
+      return {
+        snapshotId,
+        value: {
+          paperId,
+          attachmentId,
+          pageIndex,
+          snapshotId,
+          evidence: items.map(item => ({
+            evidenceItemId: item.id,
+            kind: item.kind,
+            ...(item.label === null ? {} : {label: item.label}),
+            ...(item.pageIndex === null ? {} : {pageIndex: item.pageIndex}),
+            quoteExact: item.text ?? '',
+          })),
+        },
       } as unknown as JsonValue;
     },
   };
