@@ -1,0 +1,1 @@
+select exists(select 1 from structured_resource_receipts r join structured_resource_revisions v on v.resource_id=r.resource_id and v.revision=r.revision where r.resource_id=?1 and r.revision=?2 and r.operation in ('write','review') and v.editor_kind in ('human','review'))

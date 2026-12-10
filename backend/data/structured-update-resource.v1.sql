@@ -1,0 +1,1 @@
+update structured_resources set revision=?2,content_json=?3,baseline_json=?4,reviewed_fields_json=?5,protected_fields_json=?6,template_id=?7,template_revision=?8,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') where id=?1

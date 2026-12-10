@@ -13,6 +13,7 @@ export const literatureLibraryManifest = {
     { id: "source.citations", version: 1 },
     { id: "source.retrieval", version: 1 },
     { id: "source.readingNotes", version: 1 },
+    { id: "source.structuredResources", version: 1 },
   ],
   consumes: {
     required: ["core.workbench", "core.workbench.source-workspace-host", "core.sdk.literature-shared", "core.structured-resources.write-diagnostics", "core.notes", "core.notes.guarded-page-actions", "core.editor", "core.hbs", "core.agent", "core.agent.tools", "core.resources", "core.pdf", "core.models", "core.docling", "core.platform", "core.platform.confirmation"]

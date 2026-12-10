@@ -1,0 +1,1 @@
+select exists(select 1 from ai_overview_field_confirmations f left join ai_overview_confirmation_undos u on u.batch_id=f.batch_id left join ai_overview_field_review_resets r on r.field_confirmation_id=f.id where f.target_reading_unit_id=?1 and f.target_applied_revision=?2 and u.id is null and r.id is null)

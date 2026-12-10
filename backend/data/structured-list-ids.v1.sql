@@ -1,0 +1,1 @@
+select r.id from structured_resources r left join structured_paper_template_owners o on o.template_id=r.id left join bibliographic_items p on p.id=coalesce(r.paper_id,o.paper_id) where (?1 is null or coalesce(r.paper_id,o.paper_id)=?1) and (coalesce(r.paper_id,o.paper_id) is null or p.trashed_at is null) order by r.created_at,r.id

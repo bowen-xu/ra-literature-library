@@ -13,6 +13,7 @@ import {configureLiteratureServices} from "./services/configureLiteratureService
 import {createRuntimeLiteraturePort} from "./services/literatureRuntime";
 import {createRuntimeReadingNotesService} from "./services/readingNotesService";
 import {createRuntimeSourceRetrievalService} from "./services/sourceRetrievalService";
+import {createRuntimeStructuredResourcesService} from "./services/structuredResourcesService";
 import {createRuntimeWordExplanationStore} from "./services/wordExplanationList";
 import {getLiteratureGateway} from "./services/literatureGateway";
 
@@ -62,6 +63,9 @@ export function activate(context: PluginActivationContext): void {
   const readingNotesCapability = transport.packageKey === undefined
     ? undefined
     : context.provideCapability({id: "source.readingNotes", version: 1, service: createRuntimeReadingNotesService(transport)});
+  const structuredResourcesCapability = transport.packageKey === undefined
+    ? undefined
+    : context.provideCapability({id: "source.structuredResources", version: 1, service: createRuntimeStructuredResourcesService(transport)});
   const view = context.registerView({
     id: "library", title: "文献", sourceRole: "reader", icon: LibraryBig, priority: 300, restore: libraryNavigationRestore,
     agent: literatureAgentExtensions(),
@@ -72,6 +76,7 @@ export function activate(context: PluginActivationContext): void {
     },
   });
   context.onDispose(() => {
+    structuredResourcesCapability?.dispose();
     readingNotesCapability?.dispose();
     retrievalCapability?.dispose();
     view.dispose();

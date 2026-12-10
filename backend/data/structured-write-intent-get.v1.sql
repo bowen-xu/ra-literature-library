@@ -1,0 +1,1 @@
+select request_hash,draft_id,draft_revision from structured_resource_write_intents where request_id=?1

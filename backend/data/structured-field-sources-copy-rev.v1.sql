@@ -1,0 +1,1 @@
+insert into structured_resource_field_sources(resource_id,revision,field_id,source_snapshot_id) select resource_id,?3,field_id,source_snapshot_id from structured_resource_field_sources where resource_id=?1 and revision=?2

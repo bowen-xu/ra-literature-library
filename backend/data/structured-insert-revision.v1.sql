@@ -1,0 +1,1 @@
+insert into structured_resource_revisions(resource_id,revision,content_json,baseline_json,reviewed_fields_json,protected_fields_json,editor_kind,source_snapshot_id,template_id,template_revision) values(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)

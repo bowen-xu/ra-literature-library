@@ -384,6 +384,87 @@ try {
       }, 'req-reading-note-trash-1');
       assert.equal(trashedReadingNote.ok, true);
       assert.equal((trashedReadingNote.value as {status: string}).status, 'trashed');
+
+      // Structured resources lifecycle through literature plugin backend against real SQLite.
+      const createdTpl = await callOp(context, litKey, 'literature.structured-resources', 'create_runtime_structured_template', {
+        title: '验收阅读模板',
+        requestId: 'req-struct-create-1',
+      }, 'req-struct-create-1');
+      assert.equal(createdTpl.ok, true, JSON.stringify(createdTpl));
+      const tplId = (createdTpl.value as {id: string}).id;
+
+      const tplContent = JSON.stringify({
+        kind: 'reading_template_v1',
+        schemaVersion: 1,
+        name: '验收阅读模板 v1',
+        fields: [
+          {id: 'research_question', title: '研究问题', question: '本文的核心研究问题是什么？'},
+          {id: 'approach', title: '方法', question: '本文的方法是什么？'},
+        ],
+      });
+      const writtenTpl = await callOp(context, litKey, 'literature.structured-resources', 'write_runtime_structured_resource', {
+        draft: {resourceId: tplId, expectedRevision: 0, content: tplContent, requestId: 'req-struct-write-1', editorKind: 'human'},
+      }, 'req-struct-write-1');
+      assert.equal(writtenTpl.ok, true, JSON.stringify(writtenTpl));
+      assert.equal((writtenTpl.value as {status: string}).status, 'applied');
+
+      const listedStruct = await callOp(context, litKey, 'literature.structured-resources', 'list_runtime_structured_resources', {
+        paperId: itemLeftId,
+      }, 'req-struct-list-1');
+      assert.equal(listedStruct.ok, true, JSON.stringify(listedStruct));
+      assert.ok((listedStruct.value as {kind: string}[]).some(r => r.kind === 'structuredReading'));
+
+      // Paper already has legacy reading units/candidates from earlier steps: bind before startup import must fail with legacy_import_required.
+      const blockedBind = await callOp(context, litKey, 'literature.structured-resources', 'bind_runtime_structured_template', {
+        draft: {paperId: itemLeftId, templateId: tplId, templateRevision: 1, expectedRevision: 0, confirmed: true, requestId: 'req-struct-bind-blocked'},
+      }, 'req-struct-bind-blocked');
+      assert.equal(blockedBind.ok, false);
+      assert.equal(blockedBind.error?.code, 'legacy_import_required');
+
+      const startupStruct = await callOp(context, litKey, 'literature.structured-resources', 'import_runtime_structured_startup', {
+        draft: {presentations: [], contexts: []},
+      }, 'req-struct-startup-1');
+      assert.equal(startupStruct.ok, true, JSON.stringify(startupStruct));
+
+      const listedAfterImport = await callOp(context, litKey, 'literature.structured-resources', 'list_runtime_structured_resources', {
+        paperId: itemLeftId,
+      }, 'req-struct-list-2');
+      assert.equal(listedAfterImport.ok, true, JSON.stringify(listedAfterImport));
+      const readingAfterImport = (listedAfterImport.value as {kind: string; revision: number}[]).find(r => r.kind === 'structuredReading')!;
+      assert.ok(readingAfterImport);
+
+      const boundStruct = await callOp(context, litKey, 'literature.structured-resources', 'bind_runtime_structured_template', {
+        draft: {paperId: itemLeftId, templateId: tplId, templateRevision: 1, expectedRevision: readingAfterImport.revision, confirmed: true, requestId: 'req-struct-bind-1'},
+      }, 'req-struct-bind-1');
+      assert.equal(boundStruct.ok, true, JSON.stringify(boundStruct));
+      assert.deepEqual((boundStruct.value as {templateRef: unknown}).templateRef, {resourceId: tplId, revision: 1});
+
+      const agentTplContent = JSON.stringify({
+        kind: 'reading_template_v1',
+        schemaVersion: 1,
+        name: '验收阅读模板 v2',
+        fields: [
+          {id: 'research_question', title: '研究问题', question: '修订后的研究问题？'},
+          {id: 'approach', title: '方法', question: '本文的方法是什么？'},
+        ],
+      });
+      const agentWrite = await callOp(context, litKey, 'literature.structured-resources', 'write_runtime_structured_resource', {
+        draft: {resourceId: tplId, expectedRevision: 1, content: agentTplContent, requestId: 'req-struct-agent-1', editorKind: 'agent'},
+      }, 'req-struct-agent-1');
+      assert.equal(agentWrite.ok, true, JSON.stringify(agentWrite));
+      assert.equal((agentWrite.value as {status: string}).status, 'applied');
+
+      const keptTpl = await callOp(context, litKey, 'literature.structured-resources', 'review_runtime_structured_resource', {
+        draft: {resourceId: tplId, expectedRevision: 2, requestId: 'req-struct-review-1', action: 'keep', scope: 'all'},
+      }, 'req-struct-review-1');
+      assert.equal(keptTpl.ok, true, JSON.stringify(keptTpl));
+      assert.deepEqual((keptTpl.value as {pendingFieldIds: string[]}).pendingFieldIds, []);
+
+      const restoredTpl = await callOp(context, litKey, 'literature.structured-resources', 'restore_runtime_structured_resource_history', {
+        draft: {resourceId: tplId, expectedRevision: 3, operationRevision: 3, direction: 'undo', requestId: 'req-struct-undo-1'},
+      }, 'req-struct-undo-1');
+      assert.equal(restoredTpl.ok, true, JSON.stringify(restoredTpl));
+      assert.equal((restoredTpl.value as {revision: number}).revision, 4);
     } finally {
       await runtime.close();
     }

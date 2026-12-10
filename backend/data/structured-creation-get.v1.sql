@@ -1,0 +1,1 @@
+select resource_id,creator_conversation_id from structured_resource_creations where request_id=?1

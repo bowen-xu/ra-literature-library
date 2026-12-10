@@ -1,0 +1,1 @@
+select d.candidate_id from ai_review_decisions d join core_ai_candidates_v1 c on c.id=d.candidate_id where c.candidate_kind='paper_portrait_v1' and d.action in ('accept_unchanged','accept_after_edit') and exists(select 1 from ai_evidence_items e where e.bundle_id=c.evidence_bundle_id and e.paper_id=?1) order by d.created_at desc,d.id desc limit 1

@@ -1,0 +1,1 @@
+select u.id,u.body,u.unit_kind,u.revision,f.field_id from structured_reading_units u left join reading_unit_template_fields f on f.reading_unit_id=u.id where u.paper_id=?1 and u.reverted_at is null order by u.updated_at,u.id

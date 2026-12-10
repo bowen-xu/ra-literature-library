@@ -1,0 +1,1 @@
+insert into structured_resource_legacy_versions(legacy_id,legacy_revision,resource_id,payload_json) select candidate_id,revision,?2,payload_json from core_ai_candidate_revisions_v1 where candidate_id=?1 on conflict(legacy_id,legacy_revision) do nothing

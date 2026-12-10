@@ -1,0 +1,1 @@
+select profile_refs_json from paper_reading_profile_selections where paper_id=?1

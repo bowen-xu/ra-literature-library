@@ -9,6 +9,8 @@ import {LITERATURE_AI_CANDIDATES_CAPABILITY} from './plugin-backend-ai-candidate
 import {LITERATURE_AI_TASK_STATEMENTS} from './plugin-backend-ai-tasks.mts';
 import {LITERATURE_PAPER_CONTEXT_STATEMENTS} from './plugin-backend-paper-context.mts';
 import {LITERATURE_READING_NOTE_STATEMENTS} from './plugin-backend-reading-notes.mts';
+import {LITERATURE_STRUCTURED_RESOURCES_CAPABILITY} from './plugin-backend-structured.mts';
+import {LITERATURE_STRUCTURED_STATEMENTS} from './plugin-data-structured-statements.mts';
 import {LITERATURE_ANALYSIS_WORKFLOW_STATEMENTS} from './plugin-backend-analysis-workflow.mts';
 import {LITERATURE_AI_CANDIDATE_STATEMENTS} from './plugin-data-ai-candidate-statements.mts';
 import {LITERATURE_CATALOG_STATEMENTS} from './plugin-data-catalog-statements.mts';
@@ -90,6 +92,7 @@ export {LITERATURE_ADOPTED_TABLES, LITERATURE_FOREIGN_KEY_TARGETS, LITERATURE_TR
 export const LITERATURE_STATEMENTS: readonly StatementSpec[] = [
   ...DOI_WORK_STATEMENTS,
   ...LITERATURE_AI_TASK_STATEMENTS,
+  ...LITERATURE_STRUCTURED_STATEMENTS,
   WORD_LIST_STATEMENT,
   WORD_ATTACHMENT_HASH_STATEMENT,
   WORD_SAVE_STATEMENT,
@@ -495,6 +498,17 @@ export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
   {name: 'fail_runtime_paper_analysis_workflow', capability: LITERATURE_AI_CANDIDATES_CAPABILITY, access: 'write'},
   {name: 'prepare_runtime_literature_ai_task', capability: LITERATURE_AI_CANDIDATES_CAPABILITY, access: 'read'},
   {name: 'commit_runtime_literature_ai_task', capability: LITERATURE_AI_CANDIDATES_CAPABILITY, access: 'write'},
+  {name: 'list_runtime_structured_resources', capability: LITERATURE_STRUCTURED_RESOURCES_CAPABILITY, access: 'write'},
+  {name: 'get_runtime_structured_resource', capability: LITERATURE_STRUCTURED_RESOURCES_CAPABILITY, access: 'read'},
+  {name: 'get_runtime_structured_resource_version', capability: LITERATURE_STRUCTURED_RESOURCES_CAPABILITY, access: 'read'},
+  {name: 'get_runtime_structured_resource_sources', capability: LITERATURE_STRUCTURED_RESOURCES_CAPABILITY, access: 'read'},
+  {name: 'create_runtime_structured_template', capability: LITERATURE_STRUCTURED_RESOURCES_CAPABILITY, access: 'write'},
+  {name: 'write_runtime_structured_resource', capability: LITERATURE_STRUCTURED_RESOURCES_CAPABILITY, access: 'write'},
+  {name: 'review_runtime_structured_resource', capability: LITERATURE_STRUCTURED_RESOURCES_CAPABILITY, access: 'write'},
+  {name: 'restore_runtime_structured_resource_history', capability: LITERATURE_STRUCTURED_RESOURCES_CAPABILITY, access: 'write'},
+  {name: 'bind_runtime_structured_template', capability: LITERATURE_STRUCTURED_RESOURCES_CAPABILITY, access: 'write'},
+  {name: 'import_runtime_structured_legacy', capability: LITERATURE_STRUCTURED_RESOURCES_CAPABILITY, access: 'write'},
+  {name: 'import_runtime_structured_startup', capability: LITERATURE_STRUCTURED_RESOURCES_CAPABILITY, access: 'write'},
   WORD_LIST_OPERATION,
   WORD_SAVE_OPERATION,
   WORD_DELETE_OPERATION,

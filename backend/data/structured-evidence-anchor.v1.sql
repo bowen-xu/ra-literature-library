@@ -1,0 +1,1 @@
+select s.attachment_id,s.content_sha256,s.page_index,s.quote_exact,s.quote_prefix,s.quote_suffix,coalesce(a.content_sha256,'') as current_sha from source_anchors s left join attachments a on a.id=s.attachment_id where s.id=?1 and s.item_id=?2

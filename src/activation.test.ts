@@ -33,7 +33,7 @@ it("serves the workspace and the citation capability through the host transport"
   expect(views[0]?.reading).toBeUndefined();
   expect(Object.keys(views[0]?.sourceActions ?? {}).sort()).toEqual(["ObjectActions", "TemplateDialog", "openDetail"]);
   await expect(getLiteratureGateway().list("query")).resolves.toEqual([]);
-  expect(provided.map(value => value.id).sort()).toEqual(["source.citations", "source.readingNotes", "source.retrieval"]);
+  expect(provided.map(value => value.id).sort()).toEqual(["source.citations", "source.readingNotes", "source.retrieval", "source.structuredResources"]);
   for (const {id, version} of provided) expect(literatureLibraryManifest.provides).toContainEqual({id, version});
   const service = provided.find(value => value.id === "source.citations")!.service;
   const citations = service as LiteratureInteroperability;

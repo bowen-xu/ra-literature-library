@@ -1,0 +1,1 @@
+insert into structured_resource_drafts(id,resource_id,creator_scope,base_revision,revision,content,content_hash,source_snapshot_id) values(?1,?2,'human',0,1,?3,?4,?5) on conflict(resource_id,creator_scope) do nothing

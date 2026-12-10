@@ -20,6 +20,7 @@ import {createLiteratureAiCandidateHandlers} from './plugin-backend-ai-candidate
 import {createLiteratureAiTaskHandlers} from './plugin-backend-ai-tasks.mts';
 import {createPaperContextOperationHandlers} from './plugin-backend-paper-context.mts';
 import {createLiteratureReadingNoteHandlers} from './plugin-backend-reading-notes.mts';
+import {createLiteratureStructuredHandlers} from './plugin-backend-structured.mts';
 import {createLiteratureAnalysisWorkflowHandlers} from './plugin-backend-analysis-workflow.mts';
 import {createLiteratureBrowserCaptureHandlers} from './plugin-backend-browser-capture.mts';
 import {createLiteratureContextSourceHandlers} from './plugin-backend-context-source.mts';
@@ -142,6 +143,7 @@ export function createLiteratureBackendHandlers(): Readonly<Record<string, Opera
     ...createLiteratureAiTaskHandlers(),
     ...createPaperContextOperationHandlers(),
     ...createLiteratureReadingNoteHandlers(),
+    ...createLiteratureStructuredHandlers(),
     ...createLiteratureBrowserCaptureHandlers(),
     ...createLiteratureContextSourceHandlers(),
     ...createLiteratureMetadataHandlers(),
