@@ -12,11 +12,23 @@ import {
   type StructuredTemplateBinding,
   type StructuredWriteResult,
 } from "@research-assistant/core/structured-resources";
+import type {DocumentCommit} from "@research-assistant/core/hbs";
 import type {
   StructuredResourceEvidence,
   StructuredResourceGateway,
 } from "@research-assistant/workbench-sdk/structured-resources";
 import type {PluginTransport} from "@research-assistant/workbench-sdk/transport";
+
+export interface StructuredHbsPort {
+  read(resourceId: string): Promise<unknown>;
+  commit(resourceId: string, request: DocumentCommit<unknown>): Promise<unknown>;
+  readPreservation(resourceId: string): Promise<unknown>;
+  savePreservation(resourceId: string, checkpoint: unknown): Promise<unknown>;
+}
+
+export type SourceStructuredResourcesService = StructuredResourceGateway & {
+  readonly hbs: StructuredHbsPort;
+};
 
 const CAPABILITY = "literature.structured-resources";
 const CHANGE_EVENT = "research-assistant:structured-resource-changed";
@@ -91,8 +103,18 @@ async function mutateOp<T extends {readonly requestId: string}>(
 }
 
 /** Literature-owned optional `source.structuredResources` capability backed by the plugin backend. */
-export function createRuntimeStructuredResourcesService(transport: PluginTransport): StructuredResourceGateway {
+export function createRuntimeStructuredResourcesService(transport: PluginTransport): SourceStructuredResourcesService {
   return {
+    hbs: {
+      read: (resourceId: string) =>
+        callOp(transport, "read_runtime_structured_hbs", {resourceId}),
+      commit: (resourceId: string, request: DocumentCommit<unknown>) =>
+        callOp(transport, "commit_runtime_structured_hbs", {resourceId, request}, request.id),
+      readPreservation: (resourceId: string) =>
+        callOp(transport, "read_runtime_structured_hbs_preservation", {resourceId}),
+      savePreservation: (resourceId: string, checkpoint: unknown) =>
+        callOp(transport, "save_runtime_structured_hbs_preservation", {resourceId, checkpoint}, crypto.randomUUID()),
+    },
     subscribeChanges: async changed => {
       if (typeof window === "undefined") return () => {};
       const handler = (event: Event) => {

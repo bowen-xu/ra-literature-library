@@ -42,6 +42,7 @@ export const LITERATURE_STRUCTURED_STATEMENTS: readonly StatementSpec[] = [
   {id: "structured-draft-upsert", path: "data/structured-draft-upsert.v1.sql", access: "write", parameters: [text, text, text, nullableText, integer, integer, text, text, nullableText, text], columns: []},
   {id: "structured-draft-set-errors", path: "data/structured-draft-set-errors.v1.sql", access: "write", parameters: [text, integer, text], columns: []},
   {id: "structured-draft-delete", path: "data/structured-draft-delete.v1.sql", access: "write", parameters: [text, integer], columns: []},
+  {id: "structured-draft-exists", path: "data/structured-draft-exists.v1.sql", access: "read", parameters: [text], columns: [integer]},
   {id: "structured-write-intent-get", path: "data/structured-write-intent-get.v1.sql", access: "read", parameters: [text], columns: [text, text, integer]},
   {id: "structured-write-intent-insert", path: "data/structured-write-intent-insert.v1.sql", access: "write", parameters: [text, text, text, text, integer, text], columns: []},
   {id: "structured-receipt-get", path: "data/structured-receipt-get.v1.sql", access: "read", parameters: [text], columns: [text, integer, text, text]},

@@ -89,6 +89,8 @@ function createMemoryStore() {
   const intents = new Map<string, {requestHash: string; draftId: string; draftRevision: number}>();
   const fieldSources: {resourceId: string; revision: number; fieldId: string; source: string}[] = [];
   const legacyImports = new Set<string>();
+  const hbsReceipts = new Map<string, {fingerprint: string; resultJson: string}>();
+  const hbsPreservations = new Map<string, {revision: number; checkpointJson: string}>();
 
   function ctx(payload: JsonValue): OperationContext {
     return {
@@ -127,6 +129,10 @@ function createMemoryStore() {
           case 'structured-get-draft': {
             const d = drafts.get(`${paramStr(params, 0)}:${paramStr(params, 1)}`);
             return d ? [[textVal(d.id), textVal(d.resourceId), intVal(d.baseRevision), intVal(d.revision), textVal(d.content), textVal(d.contentHash), optTextVal(d.convId), textVal(d.errorsJson)]] : [];
+          }
+          case 'structured-draft-exists': {
+            const rid = paramStr(params, 0);
+            return [[intVal([...drafts.values()].some(d => d.resourceId === rid) ? 1 : 0)]];
           }
           case 'structured-latest-draft-owner': {
             const rid = paramStr(params, 0);
@@ -314,8 +320,27 @@ function createMemoryStore() {
             throw new Error(`Unhandled write: ${id}`);
         }
       },
-      async callParticipant(): Promise<JsonValue> {
-        throw new Error('Unexpected participant call');
+      async callParticipant(participant: string, action: string, args: JsonValue): Promise<JsonValue> {
+        assert.equal(participant, 'core.hbs');
+        const p = args as Record<string, string>;
+        if (action === 'readReceipt') {
+          return hbsReceipts.get(`${p.kind}:${p.resourceId}:${p.requestId}`) ?? null;
+        }
+        if (action === 'saveReceipt') {
+          hbsReceipts.set(`${p.kind}:${p.resourceId}:${p.requestId}`, {fingerprint: p.fingerprint!, resultJson: p.resultJson!});
+          return {saved: true};
+        }
+        if (action === 'readPreservation') {
+          const entry = hbsPreservations.get(`${p.kind}:${p.resourceId}`);
+          return entry ? {checkpointJson: entry.checkpointJson} : null;
+        }
+        if (action === 'savePreservation') {
+          const prev = hbsPreservations.get(`${p.kind}:${p.resourceId}`);
+          const rev = (prev?.revision ?? 0) + 1;
+          hbsPreservations.set(`${p.kind}:${p.resourceId}`, {revision: rev, checkpointJson: p.checkpointJson!});
+          return {revision: rev};
+        }
+        throw new Error(`Unexpected participant call: ${participant}.${action}`);
       },
     } as unknown as OperationContext;
   }
@@ -435,4 +460,32 @@ test('structured resources lifecycle: create template, write valid/invalid/confl
     () => handlers.get_runtime_structured_resource!(store.ctx({resourceId: 'missing-id'})),
     (err: unknown) => err instanceof BackendFailure && err.code === 'not_found',
   );
+
+  // 7. Structured HBS read / commit / idempotent replay / preservation via core.hbs
+  const hbsBefore = await handlers.read_runtime_structured_hbs!(store.ctx({resourceId: tpl.id as string})) as {version: number; saved: JsonValue; baseline: JsonValue};
+  assert.equal(hbsBefore.version, 4);
+  const hbsCommit = await handlers.commit_runtime_structured_hbs!(store.ctx({
+    resourceId: tpl.id as string,
+    request: {id: 'hbs-req-1', expectedVersion: 4, saved: hbsBefore.saved, baseline: hbsBefore.saved},
+  })) as {type: string; snapshot: {version: number; saved: JsonValue; baseline: JsonValue}};
+  assert.equal(hbsCommit.type, 'receipt');
+  assert.equal(hbsCommit.snapshot.version, 5);
+  const hbsReplay = await handlers.commit_runtime_structured_hbs!(store.ctx({
+    resourceId: tpl.id as string,
+    request: {id: 'hbs-req-1', expectedVersion: 4, saved: hbsBefore.saved, baseline: hbsBefore.saved},
+  }));
+  assert.deepEqual(hbsReplay, hbsCommit);
+  const pres = {
+    format: 1,
+    kind: 'structured',
+    observed: hbsCommit.snapshot,
+    content: hbsCommit.snapshot.saved,
+    ancestor: hbsCommit.snapshot.saved,
+    baselineAncestor: hbsCommit.snapshot.baseline,
+    ordinary: [],
+  };
+  const savedPres = await handlers.save_runtime_structured_hbs_preservation!(store.ctx({resourceId: tpl.id as string, checkpoint: pres})) as {revision: number};
+  assert.equal(savedPres.revision, 1);
+  const readPres = await handlers.read_runtime_structured_hbs_preservation!(store.ctx({resourceId: tpl.id as string}));
+  assert.deepEqual(readPres, pres);
 });

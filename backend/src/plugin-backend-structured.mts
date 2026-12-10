@@ -852,5 +852,205 @@ export function createLiteratureStructuredHandlers(): Readonly<Record<string, Op
         deferredContextIds: [],
       };
     },
+
+    async read_runtime_structured_hbs(context) {
+      const record = requireObject(context.payload, '结构化 HBS 读取参数无效');
+      const resourceId = requireString(record, 'resourceId', '结构化资源标识无效');
+      const resource = await getResource(context, resourceId);
+      return {
+        version: resource.revision,
+        saved: resource.content,
+        baseline: resource.reviewBaseline,
+      };
+    },
+
+    async commit_runtime_structured_hbs(context) {
+      const record = requireObject(context.payload, '结构化 HBS 提交参数无效');
+      const resourceId = requireString(record, 'resourceId', '结构化资源标识无效');
+      const req = requireObject(record.request, 'HBS 提交请求无效');
+      const requestId = requireString(req, 'id', 'MODEL_INVALID_REQUEST：请求身份无效');
+      const expectedVersion = requireNonNegInt(req, 'expectedVersion', 'MODEL_INVALID_REQUEST：预期版本无效');
+      const saved = req.saved === undefined ? null : req.saved;
+      const baseline = req.baseline === undefined ? null : req.baseline;
+      if (requestId.length === 0 || Buffer.byteLength(requestId) > 256) {
+        throw new BackendFailure('MODEL_INVALID_REQUEST', 'MODEL_INVALID_REQUEST：请求身份或版本无效');
+      }
+      const commitPayload = `{"id":${JSON.stringify(requestId)},"expectedVersion":${expectedVersion},"saved":${canonicalJson(saved)},"baseline":${canonicalJson(baseline)}}`;
+      if (Buffer.byteLength(commitPayload) > 64 * 1024 * 1024) {
+        throw new BackendFailure('MODEL_REQUEST_TOO_LARGE', 'MODEL_REQUEST_TOO_LARGE：请求超过容量限制');
+      }
+      const fingerprint = sha256(commitPayload);
+      const priorRaw = await context.callParticipant('core.hbs', 'readReceipt', {
+        kind: 'structured',
+        resourceId,
+        requestId,
+      });
+      if (priorRaw !== null && typeof priorRaw === 'object' && !Array.isArray(priorRaw)) {
+        const prior = priorRaw as {fingerprint?: unknown; resultJson?: unknown};
+        if (prior.fingerprint !== fingerprint) {
+          throw new BackendFailure('MODEL_REQUEST_ID_REUSED', 'MODEL_REQUEST_ID_REUSED：请求身份不能更改内容');
+        }
+        if (typeof prior.resultJson !== 'string') {
+          throw new BackendFailure('MODEL_STORAGE_ERROR', 'MODEL_STORAGE_ERROR：历史回执格式无效');
+        }
+        return parseJson(prior.resultJson);
+      }
+
+      const resource = await getResource(context, resourceId);
+      const currentSnapshot: JsonValue = {
+        version: resource.revision,
+        saved: resource.content,
+        baseline: resource.reviewBaseline,
+      };
+      if (resource.revision !== expectedVersion) {
+        return {
+          type: 'conflict',
+          requestId,
+          snapshot: currentSnapshot,
+          code: 'MODEL_VERSION_CONFLICT',
+        };
+      }
+      if (resource.paperId !== null) {
+        try {
+          await requireLegacyImported(context, resource.paperId);
+        } catch (cause) {
+          if (cause instanceof BackendFailure && cause.code === 'legacy_import_required') {
+            throw new BackendFailure('MODEL_LEGACY_IMPORT_REQUIRED', `MODEL_LEGACY_IMPORT_REQUIRED：${cause.message}`);
+          }
+          throw cause;
+        }
+      }
+      const draftRows = await context.read('structured-draft-exists', [textParam(resourceId)]);
+      if (draftRows.length > 0 && rowBool(draftRows[0]!, 0, 'draft-exists')) {
+        throw new BackendFailure('MODEL_DRAFT_PENDING', 'MODEL_DRAFT_PENDING：资源仍有修复草稿，请先在原草稿流程处理；正文、基线与草稿均已保留');
+      }
+      const savedJson = canonicalJson(saved);
+      const baselineJson = canonicalJson(baseline);
+      if (Buffer.byteLength(savedJson) > 8 * 1024 * 1024 || Buffer.byteLength(baselineJson) > 8 * 1024 * 1024) {
+        throw new BackendFailure('MODEL_REQUEST_TOO_LARGE', 'MODEL_REQUEST_TOO_LARGE：结构化正文或基线超过容量限制');
+      }
+      let checkedSaved: JsonValue = null;
+      if (saved !== null) {
+        const checked = await validateStructuredContent(context, resource, savedJson, null, true, false);
+        if (!checked.ok) {
+          throw new BackendFailure('MODEL_INVALID_DOCUMENT', `MODEL_INVALID_DOCUMENT：${checked.issues.map(i => `${i.code} ${i.path} ${i.message}`).join('；')}`);
+        }
+        checkedSaved = checked.value;
+      }
+      if (baseline !== null) {
+        const checked = await validateStructuredContent(context, resource, baselineJson, null, true, false);
+        if (!checked.ok) {
+          throw new BackendFailure('MODEL_INVALID_BASELINE', `MODEL_INVALID_BASELINE：${checked.issues.map(i => `${i.code} ${i.path} ${i.message}`).join('；')}`);
+        }
+      }
+      const previousMap = contentFields(resource.content);
+      const nextMap = contentFields(checkedSaved);
+      const changed = pendingFields(checkedSaved, resource.content);
+      const previouslyReviewed = [...resource.reviewedFieldIds];
+      resource.reviewedFieldIds = resource.reviewedFieldIds.filter(fid => isDeepStrictEqual(previousMap.get(fid), nextMap.get(fid)));
+      const beforeBaseline = contentFields(resource.reviewBaseline);
+      const afterBaseline = contentFields(baseline);
+      const protectedSet = new Set(
+        (await readProtectedFields(context, resource.id)).filter(fid => isDeepStrictEqual(beforeBaseline.get(fid), afterBaseline.get(fid))),
+      );
+      for (const fid of previouslyReviewed) if (changed.includes(fid)) protectedSet.add(fid);
+      resource.content = checkedSaved;
+      resource.reviewBaseline = baseline;
+      resource.pendingFieldIds = pendingFields(resource.content, resource.reviewBaseline);
+      const nextProtected = sortedStrings([...protectedSet].filter(fid => resource.pendingFieldIds.includes(fid)));
+      resource.revision += 1;
+      await persistRevision(context, resource, 'human', null, nextProtected);
+      const newName = resource.content === null ? null : asString(fieldOf(resource.content, 'name'));
+      if (newName !== null) {
+        await context.write('structured-update-title', [textParam(resource.id), textParam(newName)]);
+        resource.title = newName;
+      }
+      const snapshot: JsonValue = {
+        version: resource.revision,
+        saved: resource.content,
+        baseline: resource.reviewBaseline,
+      };
+      const receipt: JsonValue = {type: 'receipt', requestId, snapshot};
+      await context.callParticipant('core.hbs', 'saveReceipt', {
+        kind: 'structured',
+        resourceId,
+        requestId,
+        fingerprint,
+        resultJson: canonicalJson(receipt),
+      });
+      return receipt;
+    },
+
+    async read_runtime_structured_hbs_preservation(context) {
+      const record = requireObject(context.payload, '结构化 HBS 保全读取参数无效');
+      const resourceId = requireString(record, 'resourceId', '结构化资源标识无效');
+      const resource = await getResource(context, resourceId);
+      const raw = await context.callParticipant('core.hbs', 'readPreservation', {
+        kind: 'structured',
+        resourceId,
+      });
+      if (raw === null) return null;
+      const obj = requireObject(raw, 'MODEL_RECOVERY_INVALID：保全回执格式无效');
+      const checkpointJson = requireString(obj, 'checkpointJson', 'MODEL_RECOVERY_INVALID：保全内容缺失');
+      const checkpoint = parseJson(checkpointJson);
+      await validateHbsCheckpoint(context, resource, checkpoint);
+      return checkpoint;
+    },
+
+    async save_runtime_structured_hbs_preservation(context) {
+      const record = requireObject(context.payload, '结构化 HBS 保全写入参数无效');
+      const resourceId = requireString(record, 'resourceId', '结构化资源标识无效');
+      const checkpoint = record.checkpoint === undefined ? null : record.checkpoint;
+      const encoded = canonicalJson(checkpoint);
+      if (Buffer.byteLength(encoded) > 64 * 1024 * 1024) {
+        throw new BackendFailure('MODEL_REQUEST_TOO_LARGE', 'MODEL_REQUEST_TOO_LARGE：请求超过容量限制');
+      }
+      const resource = await getResource(context, resourceId);
+      await validateHbsCheckpoint(context, resource, checkpoint);
+      return context.callParticipant('core.hbs', 'savePreservation', {
+        kind: 'structured',
+        resourceId,
+        checkpointJson: encoded,
+      });
+    },
   };
+}
+
+async function validateHbsCheckpoint(
+  context: OperationContext,
+  resource: StructuredResourceRecord,
+  checkpoint: JsonValue,
+): Promise<void> {
+  const cp = asObject(checkpoint);
+  const observed = asObject(cp?.observed);
+  if (
+    cp === null || observed === null
+    || cp.format !== 1
+    || cp.kind !== 'structured'
+    || typeof observed.version !== 'number' || !Number.isSafeInteger(observed.version) || observed.version < 0
+    || !Array.isArray(cp.ordinary)
+  ) {
+    throw new BackendFailure('MODEL_RECOVERY_INVALID', 'MODEL_RECOVERY_INVALID：身份或修订无效');
+  }
+  const docs: JsonValue[] = [
+    cp.content ?? null,
+    cp.ancestor ?? null,
+    cp.baselineAncestor ?? null,
+    observed.saved ?? null,
+    observed.baseline ?? null,
+    ...(cp.reviewAncestor !== undefined ? [cp.reviewAncestor] : []),
+  ];
+  for (const doc of docs) {
+    if (doc === null) continue;
+    const checked = await validateStructuredContent(context, resource, canonicalJson(doc), null, true, false);
+    if (!checked.ok) {
+      throw new BackendFailure('MODEL_RECOVERY_INVALID', `MODEL_RECOVERY_INVALID：${checked.issues.map(i => `${i.code} ${i.path} ${i.message}`).join('；')}`);
+    }
+  }
+  for (const change of cp.ordinary) {
+    const ch = asObject(change);
+    if (ch === null || typeof ch.id !== 'string' || !Array.isArray(ch.path) || !Array.isArray(ch.beforePath)) {
+      throw new BackendFailure('MODEL_RECOVERY_INVALID', 'MODEL_RECOVERY_INVALID：普通输入投影范围无效');
+    }
+  }
 }

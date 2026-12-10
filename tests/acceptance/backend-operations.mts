@@ -465,6 +465,51 @@ try {
       }, 'req-struct-undo-1');
       assert.equal(restoredTpl.ok, true, JSON.stringify(restoredTpl));
       assert.equal((restoredTpl.value as {revision: number}).revision, 4);
+
+      // Structured HBS read/commit/preservation through plugin backend + core.hbs participant.
+      const hbsReadBefore = await callOp(context, litKey, 'literature.structured-resources', 'read_runtime_structured_hbs', {
+        resourceId: tplId,
+      });
+      assert.equal(hbsReadBefore.ok, true, JSON.stringify(hbsReadBefore));
+      const hbsSnap = hbsReadBefore.value as {version: number; saved: unknown; baseline: unknown};
+      assert.equal(hbsSnap.version, 4);
+
+      const hbsCommitted = await callOp(context, litKey, 'literature.structured-resources', 'commit_runtime_structured_hbs', {
+        resourceId: tplId,
+        request: {id: 'hbs-commit-1', expectedVersion: 4, saved: hbsSnap.saved, baseline: hbsSnap.saved},
+      }, 'hbs-commit-1');
+      assert.equal(hbsCommitted.ok, true, JSON.stringify(hbsCommitted));
+      assert.equal((hbsCommitted.value as {type: string; snapshot: {version: number}}).type, 'receipt');
+      assert.equal((hbsCommitted.value as {snapshot: {version: number}}).snapshot.version, 5);
+
+      // Replay of same HBS commit id returns exact persisted receipt from core.hbs
+      const hbsReplay = await callOp(context, litKey, 'literature.structured-resources', 'commit_runtime_structured_hbs', {
+        resourceId: tplId,
+        request: {id: 'hbs-commit-1', expectedVersion: 4, saved: hbsSnap.saved, baseline: hbsSnap.saved},
+      }, 'hbs-commit-1-replay');
+      assert.equal(hbsReplay.ok, true, JSON.stringify(hbsReplay));
+      assert.deepEqual(hbsReplay.value, hbsCommitted.value);
+
+      const hbsAfter = (hbsCommitted.value as {snapshot: {version: number; saved: unknown; baseline: unknown}}).snapshot;
+      const hbsPresSaved = await callOp(context, litKey, 'literature.structured-resources', 'save_runtime_structured_hbs_preservation', {
+        resourceId: tplId,
+        checkpoint: {
+          format: 1,
+          kind: 'structured',
+          observed: hbsAfter,
+          content: hbsAfter.saved,
+          ancestor: hbsAfter.saved,
+          baselineAncestor: hbsAfter.baseline,
+          ordinary: [],
+        },
+      }, 'hbs-pres-save-1');
+      assert.equal(hbsPresSaved.ok, true, JSON.stringify(hbsPresSaved));
+
+      const hbsPresRead = await callOp(context, litKey, 'literature.structured-resources', 'read_runtime_structured_hbs_preservation', {
+        resourceId: tplId,
+      });
+      assert.equal(hbsPresRead.ok, true, JSON.stringify(hbsPresRead));
+      assert.equal((hbsPresRead.value as {kind: string}).kind, 'structured');
     } finally {
       await runtime.close();
     }
