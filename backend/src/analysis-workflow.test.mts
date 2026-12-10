@@ -7,7 +7,7 @@ import {PaperTaskPromptSerde, TaskPromptInputV1Serde} from './sdk-contracts/anal
 import {AnalysisWorkflowErrorSerde} from './sdk-contracts/analysis-workflow.mts';
 import {defineSerde} from '@research-assistant/workbench-backend-sdk/serde';
 import {decideCandidate} from './analysis-workflow.mts';
-import {decodePayload, encodePayload} from '@research-assistant/workbench-backend-sdk/paper-context-wire';
+import {decodePayload, encodePayload} from './sdk-contracts/paper-context-wire.mts';
 import {WorkflowDecisionV1Serde, WorkflowInputV1Serde} from './sdk-contracts/analysis-workflow/wire.mts';
 import {buildDoclingPrompt, candidateRecovery, completionProjection, decideAnalysisWorkflow, decideTemplate, doclingRowDecision, genericReview, legacyPrompt, matrixContext, matrixEvidence, overviewTask, packSources, planAttempt, researchMessages, selectPages, selectionPreview, submissionScope, suggestionMessages, validateAttemptMessages, validateAttemptTurn, validateDoclingImages, validateDoclingSources, validateDraft, validateGeneration, validatePortraitEvidence, validatePortraitPaper, validatePortraitSources, validateResearchBundle, validateReuse, validateSources, validateStart, validateTaskScope} from './analysis-workflow.mts';
 

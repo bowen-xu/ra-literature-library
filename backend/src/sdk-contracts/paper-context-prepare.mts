@@ -2,7 +2,7 @@
 import type {JsonValue} from "@research-assistant/workbench-backend-sdk/json-wire";
 import type {SerdeResult, Serde, Shape} from "@research-assistant/workbench-backend-sdk/serde";
 import {defineSerde} from "@research-assistant/workbench-backend-sdk/serde";
-import {type PaperAiReadingAttachmentStatus, PaperAiReadingAttachmentStatusSerde} from "@research-assistant/workbench-backend-sdk/paper-context";
+import {type PaperAiReadingAttachmentStatus, PaperAiReadingAttachmentStatusSerde} from "./paper-context.mts";
 
 export const CAPABILITY_ID = "literature.paper-context-prepare";
 

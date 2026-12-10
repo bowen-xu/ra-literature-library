@@ -1,9 +1,9 @@
 /** Wire adapter and pure paper-context projection for the literature host. */
 import {createHash} from 'node:crypto';
-import {decodePayload, encodePayload, type PaperContextInputV1, type PaperContextDecisionV1} from '@research-assistant/workbench-backend-sdk/paper-context-wire';
-import {PaperContextBuildInputV1Serde, PreparedPaperContextV1Serde, SnapshotDigestInputV1Serde, SnapshotProjectionInputV1Serde, SnapshotProjectionV1Serde, type PaperAiReadingContextItem, type PaperContextBuildInputV1, type PreparedPaperContextV1, type SnapshotProjectionInputV1} from '@research-assistant/workbench-backend-sdk/paper-context';
+import {decodePayload, encodePayload, type PaperContextInputV1, type PaperContextDecisionV1} from './sdk-contracts/paper-context-wire.mts';
+import {PaperContextBuildInputV1Serde, PreparedPaperContextV1Serde, SnapshotDigestInputV1Serde, SnapshotProjectionInputV1Serde, SnapshotProjectionV1Serde, type PaperAiReadingContextItem, type PaperContextBuildInputV1, type PreparedPaperContextV1, type SnapshotProjectionInputV1} from './sdk-contracts/paper-context.mts';
 import {PaperPreparationDecisionV1Serde, PaperPreparationInputV1Serde, type PaperPreparationInputV1} from './sdk-contracts/paper-context-prepare.mts';
-import {PaperContextPreviewDecisionV1Serde, PaperContextPreviewInputV1Serde, type PaperContextPreviewInputV1} from '@research-assistant/workbench-backend-sdk/paper-context-preview';
+import {PaperContextPreviewDecisionV1Serde, PaperContextPreviewInputV1Serde, type PaperContextPreviewInputV1} from './sdk-contracts/paper-context-preview.mts';
 import {projectPaperContextSnapshot, type SnapshotProjectionInput} from './paper-context-snapshot.mts';
 import {evaluatePaperPreparation, type PaperPreparationInput} from './paper-context-prepare.mts';
 import {evaluate as evaluatePreview, type PaperContextPreviewInput} from './paper-context-preview.mts';

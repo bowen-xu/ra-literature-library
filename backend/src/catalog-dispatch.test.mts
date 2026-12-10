@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {ContextMetadataInputV1Serde} from '@research-assistant/workbench-backend-sdk/context-metadata';
-import {encodePayload} from '@research-assistant/workbench-backend-sdk/paper-context-wire';
+import {ContextMetadataInputV1Serde} from './sdk-contracts/context-metadata.mts';
+import {encodePayload} from './sdk-contracts/paper-context-wire.mts';
 import {dispatchCatalog} from './catalog-dispatch.mts';
 
 test('catalog dispatcher routes retained operations and rejects unknown ones explicitly', () => {

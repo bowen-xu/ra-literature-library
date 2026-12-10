@@ -2,7 +2,7 @@
 import {decodeFirst,encode,Tokenizer,Token,Type} from 'cborg';
 import type {DecodeOptions} from 'cborg';
 import type {Serde} from '@research-assistant/workbench-backend-sdk/serde';
-import {readShape,writeShape} from '@research-assistant/workbench-backend-sdk/serde';
+import {readShape,writeShape} from '../serde-local.mts';
 import {binaryShape, retainedBinaryByteString} from '../binary-serde.mts';
 import {decodeObject,retainedNumber} from '../serde-json.mts';
 import {encodeStringMap} from '../serde-map.mts';

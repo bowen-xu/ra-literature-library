@@ -2,12 +2,12 @@
 
 import {requireCatalogOperation, type CatalogOperation} from './catalog-protocol.mts';
 import {projectContextMetadataWire} from './context-metadata.mts';
-import type {ContextMetadataRequestV1} from '@research-assistant/workbench-backend-sdk/context-metadata';
+import type {ContextMetadataRequestV1} from './sdk-contracts/context-metadata.mts';
 import {validateStructured} from './structured-validation.mts';
-import type {StructuredValidationInputV1} from '@research-assistant/workbench-backend-sdk/structured-validation';
+import type {StructuredValidationInputV1} from './sdk-contracts/structured-validation.mts';
 import {validateEditableTemplate, type EditableTemplateInput} from './editable-template.mts';
 import {preparePaperContext} from './paper-context.mts';
-import type {PaperContextInputV1} from '@research-assistant/workbench-backend-sdk/paper-context-wire';
+import type {PaperContextInputV1} from './sdk-contracts/paper-context-wire.mts';
 
 export interface CatalogDispatchRequest {readonly operation: string; readonly input: unknown}
 export interface CatalogDispatchResult {readonly operation: CatalogOperation; readonly input: unknown; readonly result: unknown}

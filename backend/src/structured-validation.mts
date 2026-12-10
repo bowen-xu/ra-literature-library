@@ -2,7 +2,7 @@
 
 import {AiSchemaError, decodeAiCandidatePayload} from '@research-assistant/core/ai';
 import type {CandidateValidationError, EvidenceQuote} from '@research-assistant/workbench-backend-sdk/candidate-contracts';
-import type {StructuredValidationInputV1, StructuredValidationOutcomeV1} from '@research-assistant/workbench-backend-sdk/structured-validation';
+import type {StructuredValidationInputV1, StructuredValidationOutcomeV1} from './sdk-contracts/structured-validation.mts';
 
 const invalidInput = (detail: string): CandidateValidationError => ({kind: 'invalidInput', detail});
 const invalidAt = (path: string, message: string): CandidateValidationError => ({kind: 'validation', detail: {path, message}});

@@ -1,7 +1,7 @@
 import {readJsonNumber} from './serde-json.mts';
 /** Original binary-only Serde adapters; human JSON profiles remain unchanged. */
 import type {Shape} from '@research-assistant/workbench-backend-sdk/serde';
-import {writeShape} from '@research-assistant/workbench-backend-sdk/serde';
+import {writeShape} from './serde-local.mts';
 
 export type JsonOption = {readonly some: import('@research-assistant/workbench-backend-sdk/json-wire').JsonValue} | null;
 

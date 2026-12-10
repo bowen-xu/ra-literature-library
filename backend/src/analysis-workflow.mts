@@ -1,7 +1,7 @@
 import type {PaperAnalysisMessage, PaperAnalysisWorkflow} from './sdk-contracts/analysis-history/contracts.mts';
 import type {AnalysisWorkflowError, FailureStatuses, PaperAnalysisWorkflowDraft} from './sdk-contracts/analysis-workflow.mts';
 import {WorkflowInputV1Serde, WorkflowDecisionV1Serde, type WorkflowDecisionV1, type WorkflowInputV1, type WorkflowWireInputV1, type WorkflowWireOutcomeV1} from './sdk-contracts/analysis-workflow/wire.mts';
-import {decodePayload, encodePayload} from '@research-assistant/workbench-backend-sdk/paper-context-wire';
+import {decodePayload, encodePayload} from './sdk-contracts/paper-context-wire.mts';
 import type {SubmissionScopeV1} from './sdk-contracts/analysis-workflow/submission.mts';
 import {createHash} from 'node:crypto';
 import type {CandidateRecoveryInputV1, CandidateRecoveryPolicyV1} from './sdk-contracts/analysis-workflow/recovery.mts';

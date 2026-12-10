@@ -1,7 +1,7 @@
 /** Ordered paper-context preview validation migrated from the native plugin. */
 
 import {createHash} from 'node:crypto';
-import {SnapshotDigestInputV1Serde, type SnapshotDigestInputV1} from '@research-assistant/workbench-backend-sdk/paper-context';
+import {SnapshotDigestInputV1Serde, type SnapshotDigestInputV1} from './sdk-contracts/paper-context.mts';
 
 export const PAPER_CONTEXT_PREVIEW_MAX_BYTES = 8 * 1024 * 1024;
 const MAX_ITEMS = 20_000;

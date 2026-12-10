@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {decodePayload, encodePayload} from '@research-assistant/workbench-backend-sdk/paper-context-wire';
-import type {PaperContextInputV1} from '@research-assistant/workbench-backend-sdk/paper-context-wire';
-import {PaperContextBuildInputV1Serde, PreparedPaperContextV1Serde} from '@research-assistant/workbench-backend-sdk/paper-context';
+import {decodePayload, encodePayload} from './sdk-contracts/paper-context-wire.mts';
+import type {PaperContextInputV1} from './sdk-contracts/paper-context-wire.mts';
+import {PaperContextBuildInputV1Serde, PreparedPaperContextV1Serde} from './sdk-contracts/paper-context.mts';
 import {PaperPreparationDecisionV1Serde, PaperPreparationInputV1Serde} from './sdk-contracts/paper-context-prepare.mts';
-import {PaperContextPreviewDecisionV1Serde, PaperContextPreviewInputV1Serde} from '@research-assistant/workbench-backend-sdk/paper-context-preview';
+import {PaperContextPreviewDecisionV1Serde, PaperContextPreviewInputV1Serde} from './sdk-contracts/paper-context-preview.mts';
 import {preparePaperContext} from './paper-context.mts';
 
 test('paper-context wire adapter builds Docling items from a CBOR request', () => {

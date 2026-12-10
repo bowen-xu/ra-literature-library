@@ -7,7 +7,7 @@
  * attachments exist and which are searchable is decided here; the content of a paper is still
  * read by Core. */
 import {createHash} from 'node:crypto';
-import type {ContextMetadataInputV1} from '@research-assistant/workbench-backend-sdk/context-metadata';
+import type {ContextMetadataInputV1} from './sdk-contracts/context-metadata.mts';
 import {decodeJsonValue} from '@research-assistant/workbench-backend-sdk/json-wire';
 import {
   BackendFailure,

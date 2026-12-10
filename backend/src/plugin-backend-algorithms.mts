@@ -13,7 +13,7 @@ import {
   type OperationHandler,
 } from '@research-assistant/workbench-backend-sdk/plugin-backend';
 import {defineSerde} from '@research-assistant/workbench-backend-sdk/serde';
-import {decodePayload} from '@research-assistant/workbench-backend-sdk/paper-context-wire';
+import {decodePayload} from './sdk-contracts/paper-context-wire.mts';
 import {encodeCanonicalJsonValue, encodeJsonValue} from '@research-assistant/workbench-backend-sdk/json-wire';
 import type {JsonEncodeValue} from '@research-assistant/workbench-backend-sdk/json-wire';
 import {

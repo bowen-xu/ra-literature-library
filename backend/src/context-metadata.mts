@@ -1,7 +1,7 @@
 /** Caller-captured context metadata projection migrated from native/context_metadata.rs. */
-import {ContextMetadataInputV1Serde, type ContextMetadataDecisionV1, type ContextMetadataInputV1, type ContextMetadataOutcomeV1, type ContextMetadataRequestV1} from '@research-assistant/workbench-backend-sdk/context-metadata';
+import {ContextMetadataInputV1Serde, type ContextMetadataDecisionV1, type ContextMetadataInputV1, type ContextMetadataOutcomeV1, type ContextMetadataRequestV1} from './sdk-contracts/context-metadata.mts';
 import {encodeJsonValue} from '@research-assistant/workbench-backend-sdk/json-wire';
-import {decodePayload} from '@research-assistant/workbench-backend-sdk/paper-context-wire';
+import {decodePayload} from './sdk-contracts/paper-context-wire.mts';
 import {isJsonObject} from '@research-assistant/workbench-backend-sdk/rust-values';
 
 export function projectContextMetadata(input: ContextMetadataInputV1): ContextMetadataDecisionV1 {

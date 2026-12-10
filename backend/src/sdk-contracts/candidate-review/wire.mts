@@ -10,8 +10,8 @@ import {type AcceptedReadingUnitV1, AcceptedReadingUnitV1Serde} from "../reading
 import {type DerivedPromotionInputV1, DerivedPromotionInputV1Serde} from "./derived.mts";
 import {type DerivedValidationInputV1, DerivedValidationInputV1Serde} from "../derived-view.mts";
 import {type ReferencePromotionInputV1, ReferencePromotionInputV1Serde} from "./reference.mts";
-import {type AiReviewDecisionDraft, AiReviewDecisionDraftSerde} from "@research-assistant/workbench-backend-sdk/candidate-review/contracts";
-import {type GenericCandidateObservation, GenericCandidateObservationSerde} from "@research-assistant/workbench-backend-sdk/candidate-review/contracts";
+import {type AiReviewDecisionDraft, AiReviewDecisionDraftSerde} from "./contracts.mts";
+import {type GenericCandidateObservation, GenericCandidateObservationSerde} from "./contracts.mts";
 import {type GenericPromotionPlanV1, GenericPromotionPlanV1Serde} from "./generic.mts";
 import {type CandidateValidationError, CandidateValidationErrorSerde} from "@research-assistant/workbench-backend-sdk/candidate-contracts";
 import {type AcceptedDerivedViewV1, AcceptedDerivedViewV1Serde} from "../derived-view.mts";

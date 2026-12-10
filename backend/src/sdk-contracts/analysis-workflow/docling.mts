@@ -4,7 +4,7 @@ import type {AnalysisWorkflowError} from '../analysis-workflow.mts';
 import type {JsonValue} from "@research-assistant/workbench-backend-sdk/json-wire";
 import type {SerdeResult, Serde, Shape} from "@research-assistant/workbench-backend-sdk/serde";
 import {defineSerde} from "@research-assistant/workbench-backend-sdk/serde";
-import {type PaperAiReadingContextItem, PaperAiReadingContextItemSerde} from "@research-assistant/workbench-backend-sdk/paper-context";
+import {type PaperAiReadingContextItem, PaperAiReadingContextItemSerde} from "../paper-context.mts";
 import {type StoredImageAsset, StoredImageAssetSerde} from "@research-assistant/workbench-backend-sdk/generation/provider";
 import {type AiOverviewProfileContext, AiOverviewProfileContextSerde} from "../candidate-contracts/template.mts";
 import {type EvidenceQuote, EvidenceQuoteSerde} from "@research-assistant/workbench-backend-sdk/candidate-contracts";
