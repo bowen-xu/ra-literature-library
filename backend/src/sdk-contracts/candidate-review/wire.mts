@@ -13,7 +13,7 @@ import {type ReferencePromotionInputV1, ReferencePromotionInputV1Serde} from "./
 import {type AiReviewDecisionDraft, AiReviewDecisionDraftSerde} from "./contracts.mts";
 import {type GenericCandidateObservation, GenericCandidateObservationSerde} from "./contracts.mts";
 import {type GenericPromotionPlanV1, GenericPromotionPlanV1Serde} from "./generic.mts";
-import {type CandidateValidationError, CandidateValidationErrorSerde} from "@research-assistant/workbench-backend-sdk/candidate-contracts";
+import {type CandidateValidationError, CandidateValidationErrorSerde} from "../candidate-contracts.mts";
 import {type AcceptedDerivedViewV1, AcceptedDerivedViewV1Serde} from "../derived-view.mts";
 import {type ReferencePromotionPlanV1, ReferencePromotionPlanV1Serde} from "./reference.mts";
 

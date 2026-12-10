@@ -2,8 +2,8 @@
 import type {JsonValue} from "@research-assistant/workbench-backend-sdk/json-wire";
 import type {SerdeResult, Serde, Shape} from "@research-assistant/workbench-backend-sdk/serde";
 import {defineSerde} from "@research-assistant/workbench-backend-sdk/serde";
-import {type EvidenceQuote, EvidenceQuoteSerde} from "@research-assistant/workbench-backend-sdk/candidate-contracts";
-import {type CandidateValidationError, CandidateValidationErrorSerde} from "@research-assistant/workbench-backend-sdk/candidate-contracts";
+import {type EvidenceQuote, EvidenceQuoteSerde} from "./candidate-contracts.mts";
+import {type CandidateValidationError, CandidateValidationErrorSerde} from "./candidate-contracts.mts";
 
 export const CAPABILITY_ID = "literature.structured-validation";
 

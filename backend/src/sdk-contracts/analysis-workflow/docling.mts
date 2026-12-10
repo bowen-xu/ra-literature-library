@@ -7,7 +7,7 @@ import {defineSerde} from "@research-assistant/workbench-backend-sdk/serde";
 import {type PaperAiReadingContextItem, PaperAiReadingContextItemSerde} from "../paper-context.mts";
 import {type StoredImageAsset, StoredImageAssetSerde} from "@research-assistant/workbench-backend-sdk/generation/provider";
 import {type AiOverviewProfileContext, AiOverviewProfileContextSerde} from "../candidate-contracts/template.mts";
-import {type EvidenceQuote, EvidenceQuoteSerde} from "@research-assistant/workbench-backend-sdk/candidate-contracts";
+import {type EvidenceQuote, EvidenceQuoteSerde} from "../candidate-contracts.mts";
 
 export interface DoclingEvidenceRow {
   readonly "anchorId": string;

@@ -11,7 +11,7 @@ import {type RelationSuggestion, RelationSuggestionSerde} from "../candidate-con
 import {type AttentionSuggestion, AttentionSuggestionSerde} from "../candidate-contracts/payloads.mts";
 import {type KnowledgeValidationInputV1, KnowledgeValidationInputV1Serde} from "../knowledge-promotion.mts";
 import {type KnowledgePromotionV1, KnowledgePromotionV1Serde} from "../knowledge-promotion.mts";
-import {type CandidateValidationError, CandidateValidationErrorSerde} from "@research-assistant/workbench-backend-sdk/candidate-contracts";
+import {type CandidateValidationError, CandidateValidationErrorSerde} from "../candidate-contracts.mts";
 import {type KnowledgeValidationDecisionV1, KnowledgeValidationDecisionV1Serde} from "../knowledge-promotion.mts";
 
 export type AiSuggestionResolutionDraft =

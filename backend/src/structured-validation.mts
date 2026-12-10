@@ -1,7 +1,7 @@
 /** Structured candidate validation migrated from native structured_validation.rs. */
 
 import {AiSchemaError, decodeAiCandidatePayload} from '@research-assistant/core/ai';
-import type {CandidateValidationError, EvidenceQuote} from '@research-assistant/workbench-backend-sdk/candidate-contracts';
+import type {CandidateValidationError, EvidenceQuote} from './sdk-contracts/candidate-contracts.mts';
 import type {StructuredValidationInputV1, StructuredValidationOutcomeV1} from './sdk-contracts/structured-validation.mts';
 
 const invalidInput = (detail: string): CandidateValidationError => ({kind: 'invalidInput', detail});

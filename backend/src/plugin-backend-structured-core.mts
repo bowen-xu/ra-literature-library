@@ -7,7 +7,7 @@ import {
   type OperationContext,
 } from '@research-assistant/workbench-backend-sdk/plugin-backend';
 import {encodeCanonicalJsonValue, type JsonValue as WireJsonValue} from '@research-assistant/workbench-backend-sdk/json-wire';
-import type {EvidenceQuote} from '@research-assistant/workbench-backend-sdk/candidate-contracts';
+import type {EvidenceQuote} from './sdk-contracts/candidate-contracts.mts';
 import {validateEditableTemplate} from './editable-template.mts';
 import {selectUnreviewedFields} from './review-selection.mts';
 import {validateStructured} from './structured-validation.mts';

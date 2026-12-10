@@ -5,7 +5,7 @@ import type {JsonValue} from "@research-assistant/workbench-backend-sdk/json-wir
 import type {SerdeResult, Serde, Shape} from "@research-assistant/workbench-backend-sdk/serde";
 import {defineSerde} from "@research-assistant/workbench-backend-sdk/serde";
 import {type DerivedResearchViewCandidatePayload, DerivedResearchViewCandidatePayloadSerde} from "../candidate-contracts/payloads.mts";
-import {type AiMatrixSynthesisContext, AiMatrixSynthesisContextSerde} from "@research-assistant/workbench-backend-sdk/generation";
+import { type AiMatrixSynthesisContext, AiMatrixSynthesisContextSerde } from "../generation/matrix.mts";
 
 export interface DerivedPromotionInputV1 {
   readonly "view": DerivedResearchViewCandidatePayload;

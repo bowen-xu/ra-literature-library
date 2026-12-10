@@ -4,12 +4,12 @@ import type {JsonValue} from "@research-assistant/workbench-backend-sdk/json-wir
 import type {SerdeResult, Serde, Shape} from "@research-assistant/workbench-backend-sdk/serde";
 import {defineSerde} from "@research-assistant/workbench-backend-sdk/serde";
 import {type EvidenceMatrixCellDraft, EvidenceMatrixCellDraftSerde} from "../evidence-matrix.mts";
-import {type AiMatrixSynthesisContextDraft, AiMatrixSynthesisContextDraftSerde} from "@research-assistant/workbench-backend-sdk/generation";
-import {type DerivedViewInputRef, DerivedViewInputRefSerde} from "@research-assistant/workbench-backend-sdk/generation";
+import { type AiMatrixSynthesisContextDraft, AiMatrixSynthesisContextDraftSerde } from "../generation/matrix.mts";
+import { type DerivedViewInputRef, DerivedViewInputRefSerde } from "../generation/matrix.mts";
 import {type AnalysisWorkflowError, AnalysisWorkflowErrorSerde} from "../analysis-workflow.mts";
-import {type AiMatrixSynthesisContext, AiMatrixSynthesisContextSerde} from "@research-assistant/workbench-backend-sdk/generation";
-import {type AnchorEvidence, AnchorEvidenceSerde} from "@research-assistant/workbench-backend-sdk/generation/evidence";
-import {type AiEvidencePreview, AiEvidencePreviewSerde} from "@research-assistant/workbench-backend-sdk/generation/evidence";
+import { type AiMatrixSynthesisContext, AiMatrixSynthesisContextSerde } from "../generation/matrix.mts";
+import {type AnchorEvidence, AnchorEvidenceSerde} from "../generation/evidence.mts";
+import {type AiEvidencePreview, AiEvidencePreviewSerde} from "../generation/evidence.mts";
 
 export interface MatrixCellObservationV1 {
   readonly "paperId": string;

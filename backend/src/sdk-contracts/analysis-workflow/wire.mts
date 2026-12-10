@@ -10,14 +10,14 @@ import {type MatrixContextInputV1, MatrixContextInputV1Serde} from "./matrix.mts
 import {type MatrixEvidenceInputV1, MatrixEvidenceInputV1Serde} from "./matrix.mts";
 import {type ReviewInputV1, ReviewInputV1Serde} from "../candidate-review/wire.mts";
 import {type ResearchPromptInputV1, ResearchPromptInputV1Serde} from "./research.mts";
-import {type AnchorEvidence, AnchorEvidenceSerde} from "@research-assistant/workbench-backend-sdk/generation/evidence";
-import {type AiEvidencePreview, AiEvidencePreviewSerde} from "@research-assistant/workbench-backend-sdk/generation/evidence";
+import {type AnchorEvidence, AnchorEvidenceSerde} from "../generation/evidence.mts";
+import {type AiEvidencePreview, AiEvidencePreviewSerde} from "../generation/evidence.mts";
 import {type CandidateRecoveryInputV1, CandidateRecoveryInputV1Serde} from "./recovery.mts";
 import {type PaperAnalysisMessage, PaperAnalysisMessageSerde} from "../analysis-history/contracts.mts";
 import {type AnalysisAttemptWorkflowObservation, AnalysisAttemptWorkflowObservationSerde} from "../analysis-attempt.mts";
 import {type CandidateInputV1, CandidateInputV1Serde} from "./candidate.mts";
 import {type OverviewTaskInputV1, OverviewTaskInputV1Serde} from "./overview-task.mts";
-import {type AttachmentEvidence, AttachmentEvidenceSerde} from "@research-assistant/workbench-backend-sdk/generation/evidence";
+import {type AttachmentEvidence, AttachmentEvidenceSerde} from "../generation/evidence.mts";
 import {type TemplateInputV1, TemplateInputV1Serde} from "./template.mts";
 import {type PaperAnalysisWorkflow, PaperAnalysisWorkflowSerde} from "../analysis-history/contracts.mts";
 import {type PaperAnalysisWorkflowDraft, PaperAnalysisWorkflowDraftSerde} from "../analysis-workflow.mts";
@@ -33,7 +33,7 @@ import {type ReviewDecisionV1, ReviewDecisionV1Serde} from "../candidate-review/
 import {type ResearchPromptV1, ResearchPromptV1Serde} from "./research.mts";
 import {type AnalysisWorkflowError, AnalysisWorkflowErrorSerde} from "../analysis-workflow.mts";
 import {type SuggestionPromptV1, SuggestionPromptV1Serde} from "../analysis-workflow.mts";
-import {type PreparedPageEvidence, PreparedPageEvidenceSerde} from "@research-assistant/workbench-backend-sdk/generation/evidence";
+import {type PreparedPageEvidence, PreparedPageEvidenceSerde} from "../generation/evidence.mts";
 import {type CandidateRecoveryPolicyV1, CandidateRecoveryPolicyV1Serde} from "./recovery.mts";
 import {type AnalysisAttemptPlan, AnalysisAttemptPlanSerde} from "../analysis-attempt.mts";
 import {type DoclingRowDecisionV1, DoclingRowDecisionV1Serde} from "./docling.mts";

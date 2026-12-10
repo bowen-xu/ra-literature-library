@@ -9,7 +9,7 @@ import {type PaperConceptPayload, PaperConceptPayloadSerde} from "../candidate-c
 import {type PaperConceptRelationPayload, PaperConceptRelationPayloadSerde} from "../candidate-contracts/payloads.mts";
 import {type AiSuggestionItemDecisionDraft, AiSuggestionItemDecisionDraftSerde} from "./items.mts";
 import {type AiSuggestionResolutionDraft, AiSuggestionResolutionDraftSerde} from "./items.mts";
-import {type CandidateValidationError, CandidateValidationErrorSerde} from "@research-assistant/workbench-backend-sdk/candidate-contracts";
+import {type CandidateValidationError, CandidateValidationErrorSerde} from "../candidate-contracts.mts";
 import {type SuggestionSemanticsV1, SuggestionSemanticsV1Serde} from "./items.mts";
 import {type KnowledgePromotionV1, KnowledgePromotionV1Serde} from "../knowledge-promotion.mts";
 

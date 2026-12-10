@@ -12,9 +12,9 @@ import {encodePrettyJsonValue} from '@research-assistant/workbench-backend-sdk/j
 import {CandidateInputV1Serde, CandidateDecisionV1Serde} from './sdk-contracts/analysis-workflow/candidate.mts';
 import {decodeAiCandidatePayload} from '@research-assistant/core/ai';
 import type {TemplateInputV1, TemplateDecisionV1} from './sdk-contracts/analysis-workflow/template.mts';
-import {validTemplateSnapshot} from '@research-assistant/workbench-backend-sdk/candidate-contracts';
-import type {AnchorEvidence, AttachmentEvidence, AiEvidencePreview, OverviewPageEvidence, PreparedPageEvidence} from '@research-assistant/workbench-backend-sdk/generation/evidence';
-import {PAGE_EVIDENCE_CONFIG_VERSION} from '@research-assistant/workbench-backend-sdk/generation/evidence';
+import {validTemplateSnapshot} from './sdk-contracts/candidate-contracts.mts';
+import type {AnchorEvidence, AttachmentEvidence, AiEvidencePreview, OverviewPageEvidence, PreparedPageEvidence} from './sdk-contracts/generation/evidence.mts';
+import {PAGE_EVIDENCE_CONFIG_VERSION} from './sdk-contracts/generation/evidence.mts';
 import type {OverviewTaskInputV1} from './sdk-contracts/analysis-workflow/overview-task.mts';
 import {AiTaskSpecDraftSerde} from '@research-assistant/workbench-backend-sdk/generation';
 import type {AnalysisAttemptWorkflowObservation} from './sdk-contracts/analysis-attempt.mts';
@@ -26,7 +26,7 @@ import {AnalysisWorkflowErrorSerde} from './sdk-contracts/analysis-workflow.mts'
 import {defineSerde, writeShape} from '@research-assistant/workbench-backend-sdk/serde';
 import type {ResearchPromptInputV1} from './sdk-contracts/analysis-workflow/research.mts';
 import type {SuggestionPromptV1} from './sdk-contracts/analysis-workflow.mts';
-import {SUGGESTION_CANDIDATE_KINDS} from '@research-assistant/workbench-backend-sdk/generation';
+import { SUGGESTION_CANDIDATE_KINDS } from "./sdk-contracts/generation/matrix.mts";
 const GENERIC_OVERVIEW_FIELDS = ["research_question", "approach", "key_result", "conclusion", "limitation", "open_question"];
 const RELATION_PREDICATE_KINDS = ["broader_than", "narrower_than", "competes_with", "historically_derived_from", "approximately_corresponds_to", "defines", "discusses", "supports", "opposes", "related_to", "depends_on", "builds_on", "extends", "redefines", "contrasts_with", "part_of"];
 import type {MatrixContextInputV1, MatrixContextDecisionV1} from './sdk-contracts/analysis-workflow/matrix.mts';

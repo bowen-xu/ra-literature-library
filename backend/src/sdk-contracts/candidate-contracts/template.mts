@@ -2,7 +2,21 @@
 import type {JsonValue} from "@research-assistant/workbench-backend-sdk/json-wire";
 import type {SerdeResult, Serde, Shape} from "@research-assistant/workbench-backend-sdk/serde";
 import {defineSerde} from "@research-assistant/workbench-backend-sdk/serde";
-import {type TemplateField, TemplateFieldSerde} from "./payloads.mts";
+export interface TemplateField {
+  readonly "id": string;
+  readonly "title": string;
+  readonly "question": string;
+  readonly "claimIds": readonly (string)[];
+  readonly "color": (string | null);
+}
+
+export const TemplateFieldSerde: Serde<TemplateField> = defineSerde<TemplateField>({kind:'struct',denyUnknown:true,fields:{
+  "id": {shape: {kind: 'string'}},
+  "title": {shape: {kind: 'string'}},
+  "question": {shape: {kind: 'string'}},
+  "claimIds": {shape: {kind: 'array', item: {kind: 'string'}}},
+  "color": {shape: {kind: 'option', item: {kind: 'string'}}, skipNone: true, default: null}
+}});
 
 export type PaperTemplateRef =
   {readonly "portraitCandidateId": string; readonly "portraitRevision": bigint}
