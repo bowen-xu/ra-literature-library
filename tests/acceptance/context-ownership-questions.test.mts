@@ -31,7 +31,7 @@ import {agentCancelUnregisteredSteeringHandoff, agentReadSteeringHandoffs} from 
 import {SteeringHandoffIntent} from '../../../../ra-workbench/services/core/src/data-interface/sql-immediate/steering-handoff.mts';
 import {FinishSteeringHandoff} from '../../../../ra-workbench/services/core/src/data-interface/sql-immediate/steering-handoff-finish.mts';
 import {SqliteConversationCatalog} from '../../../../ra-workbench/services/core/src/agent/repository/catalog.mts';
-import {agentPreviewReadingNoteContext} from '../../../../ra-workbench/services/core/src/notes/reading-agent-context.mts';
+import {agentPreviewReadingNoteContext} from '../../../../ra-workbench/services/core/src/notes/linked-agent-context.mts';
 import {listNoteBacklinks, listNoteLinks, upsertNoteLink} from '../../../../ra-workbench/services/core/src/notes/commands.mts';
 import {NotesCommandError, NotesError} from '../../../../ra-workbench/services/core/src/notes/error.mts';
 import {digestSnapshot} from '../../backend/src/paper-context-preview.mts';
@@ -61,7 +61,7 @@ test('general context-session recommendation, configuration, preparation, and to
   const runtime = await openRuntime(profile, {compose: true});
   try {
     const store = runtime.store;
-    assert.equal(store.writingResourceSource(), null);
+    assert.equal(store.workspaceResourceSource(), null);
     await seedFixtureData(store);
     const listing = await runtime.catalog.discover();
     const writingKey = listing.packages.find(item => item.manifest.id === 'writing_projects')?.packageKey;
@@ -152,7 +152,7 @@ test('general context-session recommendation, configuration, preparation, and to
     const wrappedNote = await agentRecommendContext(store, standaloneCandidate);
     assert.equal(wrappedNote.resource.kind, 'noteGroup');
 
-    // 2. Configuration save (both direct and proven) with PDF override + manuscript override + fixed manuscript + sourced reading note, with store.writingResourceSource() === null.
+    // 2. Configuration save (both direct and proven) with PDF override + manuscript override + fixed manuscript + sourced reading note, with store.workspaceResourceSource() === null.
     const paperGroup = {
       kind: 'paperGroup' as const,
       resourceId: itemLeftId,
@@ -204,7 +204,7 @@ test('general context-session recommendation, configuration, preparation, and to
     const env = await readConfigurationEnvironment(store, {operationId: randomUUID(), conversationId: convB});
     await saveConfigurationProven(store, new ContextConfigurationIntent(randomUUID(), convB, env.epoch, 0n, cfgState));
 
-    // 3. Submission preparation (unmanaged and proven) deduplicates the covered note, validates manuscript groups without writingResourceSource, and resolves its context: mention.
+    // 3. Submission preparation (unmanaged and proven) deduplicates the covered note, validates manuscript groups without workspaceResourceSource, and resolves its context: mention.
     const userInput = [
       {type: 'text' as const, text: 'Summarize note', textElements: []},
       {type: 'mention' as const, name: 'Sourced reading note', target: {kind: 'file' as const, sourceId: `context:${JSON.stringify(noteRes)}`, resourceId: readingNote, sourceUrl: null, revision: ''}},
@@ -290,12 +290,12 @@ test('general context-session recommendation, configuration, preparation, and to
     assert.deepEqual(msGroupHit.resource.parts.map(part => part.label), ['chapter.tex', 'main.tex']);
     assert.equal(catalogAll.some(item => item.resource.kind === 'templateCatalog' && item.resource.resourceId === TEMPLATE_CATALOG_ID), true);
 
-    // 6. Stored configuration observation (`addCreatedIn`) and startup legacy context migration (`structuredResourceImportStartup`) with manuscript + literature groups and `writingResourceSource() === null`.
+    // 6. Stored configuration observation (`addCreatedIn`) and startup legacy context migration (`structuredResourceImportStartup`) with manuscript + literature groups and `workspaceResourceSource() === null`.
     const createdTemplate = await structuredCreateTemplate(store, 'Draft Reading Template', randomUUID(), convA);
     const observedConvA = await observeStoredConfiguration(store, convA, true);
     const addGuard = await store.connection();
     try {
-      await addCreatedIn(addGuard.raw, convA, {kind: 'structuredObject', resourceId: createdTemplate.id, access: 'readWrite'}, store.writingResourceSource(), observedConvA);
+      await addCreatedIn(addGuard.raw, convA, {kind: 'structuredObject', resourceId: createdTemplate.id, access: 'readWrite'}, store.workspaceResourceSource(), observedConvA);
     } finally {await addGuard.close();}
 
     const convLegacy = randomUUID();
@@ -408,7 +408,7 @@ test('general context-session recommendation, configuration, preparation, and to
       await assert.rejects(resolveTextAddress(addrGuard.raw, noteRecord, addrPaths[3]!, undefined, undefined, observedRoots));
     } finally {await addrGuard.close();}
 
-    // 9. `agentListHostResources` lists `note`, `manuscript` (`nativeWritingContext === null`, `writingResourceSource === null`), and `paper` (`paperReadingSource === null`) host resources without Core domain SQL.
+    // 9. `agentListHostResources` lists `note`, `manuscript` (`nativeWritingContext === null`, `workspaceResourceSource === null`), and `paper` (`paperReadingSource === null`) host resources without Core domain SQL.
     assert.throws(() => store.requirePaperReadingSource());
     const listedHostNote = await agentListHostResources(store, {conversationId: hostNoteConv, kind: 'note', resourceId: standaloneNote});
     assert.equal(listedHostNote.length, 1);

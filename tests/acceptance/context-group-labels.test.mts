@@ -44,9 +44,9 @@ test('mixed dynamic groups and direct resources use built packages before config
     const sqlGuard = await store.connection(), db = sqlGuard.raw, originalGet = db.get;
     db.get = async <T,>(sql: string, ...parameters: unknown[]) => {observed.push(sql); return originalGet.call(db, sql, ...parameters) as Promise<T | undefined>;};
     await sqlGuard.close();
-    store.writingResourceSource = () => writingFixture();
+    store.workspaceResourceSource = () => writingFixture();
     const original = store.withContextSourceProviders(undefined);
-    original.writingResourceSource = () => writingFixture();
+    original.workspaceResourceSource = () => writingFixture();
     const providers = store.contextSourceProviders();
     assert.ok(providers?.provider('paperGroup')?.label);
     assert.ok(providers?.provider('manuscript')?.label);
@@ -70,7 +70,7 @@ test('mixed dynamic groups and direct resources use built packages before config
     }).providers;
     assert.ok(wrapped);
     const routed = store.withContextSourceProviders(wrapped);
-    routed.writingResourceSource = () => writingFixture();
+    routed.workspaceResourceSource = () => writingFixture();
     const expectedLabels = await observePreparationLabels(original, resources);
     assert.equal(expectedLabels.size, 0);
     assert.equal((await observePreparationLabels(routed, groups)).size, 3);

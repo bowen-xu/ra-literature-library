@@ -170,8 +170,8 @@ try {
     // The uncomposed baseline has no writing resource source, so both routes
     // otherwise refuse the existing dynamic-group validation. The original
     // fixture supplies only that Core validation port, not the package answers.
-    store.writingResourceSource = () => writingFixture();
-    own.writingResourceSource = () => writingFixture();
+    store.workspaceResourceSource = () => writingFixture();
+    own.workspaceResourceSource = () => writingFixture();
     const baselinePaper = await recommend(own, paper), baselineManuscript = await recommend(own, manuscript);
     // A partial upgrade cannot change error ordering: it keeps the whole old route
     // and must not ask the one available label operation.
@@ -1328,10 +1328,10 @@ try {
       try {mixedRecord = await readSubmission(mixedGuard.raw, singleGroupConversation, id('fd'));} finally {await mixedGuard.close();}
       assert.ok(mixedRecord);
       const mixedSpy = selects(store);
-      const priorWritingSource = store.writingResourceSource;
-      store.writingResourceSource = () => ({...writingFixture(), listTextPaths: async () => assert.fail('Core read the mixed writing inventory')});
+      const priorWritingSource = store.workspaceResourceSource;
+      store.workspaceResourceSource = () => ({...writingFixture(), listTextPaths: async () => assert.fail('Core read the mixed writing inventory')});
       let mixedList;
-      try {mixedList = await new ResourceTools(store, mixedRecord, null).evaluate(discoveryCall);} finally {mixedSpy.restore(); store.writingResourceSource = priorWritingSource;}
+      try {mixedList = await new ResourceTools(store, mixedRecord, null).evaluate(discoveryCall);} finally {mixedSpy.restore(); store.workspaceResourceSource = priorWritingSource;}
       assert.equal(mixedSpy.seen().filter(sql => sql === inventoryStatement).length, 2);
       assert.ok(mixedSpy.seen().includes(await statement('writing_projects', 'project-context-text-paths.v1.sql')));
       assert.ok(!mixedSpy.seen().includes(coreInventory));
@@ -1363,7 +1363,7 @@ try {
       }).providers;
       assert.ok(failedMixed);
       const failedMixedStore = store.withContextSourceProviders(failedMixed);
-      failedMixedStore.writingResourceSource = () => writingFixture();
+      failedMixedStore.workspaceResourceSource = () => writingFixture();
       await assert.rejects(new ResourceTools(failedMixedStore, mixedRecord, null).evaluate(discoveryCall),
         cause => cause instanceof ContextError && cause.kind === 'Unavailable');
       assert.deepEqual(mixedKinds, ['paperGroup', 'paperGroup', 'manuscript']);
@@ -1398,10 +1398,10 @@ try {
         cause => cause === betweenGroupsAbort.signal.reason);
       assert.equal(providers.provider('manuscript')?.inventory, 'inventory_context_group');
       const writingInventorySpy = selects(store);
-      const originalWritingSource = store.writingResourceSource;
-      store.writingResourceSource = () => ({...writingFixture(), listTextPaths: async () => assert.fail('Core read the writing inventory')});
+      const originalWritingSource = store.workspaceResourceSource;
+      store.workspaceResourceSource = () => ({...writingFixture(), listTextPaths: async () => assert.fail('Core read the writing inventory')});
       let actualWritingList;
-      try {actualWritingList = await new ResourceTools(store, writingGroupRecord, null).evaluate(discoveryCall);} finally {writingInventorySpy.restore(); store.writingResourceSource = originalWritingSource;}
+      try {actualWritingList = await new ResourceTools(store, writingGroupRecord, null).evaluate(discoveryCall);} finally {writingInventorySpy.restore(); store.workspaceResourceSource = originalWritingSource;}
       assert.ok(writingInventorySpy.seen().includes(await statement('writing_projects', 'project-context-text-paths.v1.sql')));
       assert.deepEqual(actualWritingList, await new ResourceTools(own, writingGroupRecord, null).evaluate(discoveryCall));
       const excludedWriting = {...writingGroup, parts: [{resource: {kind: 'manuscriptFile' as const, resourceId: DRAFT, path: 'draft.sty'}, label: 'Excluded', selected: false, access: 'readOnly' as const}]};
@@ -1431,7 +1431,7 @@ try {
       }).providers;
       assert.ok(writingInventory);
       const writingInventoryStore = store.withContextSourceProviders(writingInventory);
-      writingInventoryStore.writingResourceSource = () => writingFixture();
+      writingInventoryStore.workspaceResourceSource = () => writingFixture();
       assert.deepEqual(await new ResourceTools(writingInventoryStore, writingGroupRecord, null).evaluate(discoveryCall),
         await new ResourceTools(own, writingGroupRecord, null).evaluate(discoveryCall));
       const invalidWritingInventory = ContextSourceProviders.new([{pluginId: 'sample-provider', packageKey: 'a'.repeat(64), contextSources: [
@@ -1439,7 +1439,7 @@ try {
       ]}], async () => ({kind: 'manuscript', resourceId: DRAFT, members: [{id: '../outside.tex', label: '../outside.tex'}]})).providers;
       assert.ok(invalidWritingInventory);
       const invalidWritingStore = store.withContextSourceProviders(invalidWritingInventory);
-      invalidWritingStore.writingResourceSource = () => writingFixture();
+      invalidWritingStore.workspaceResourceSource = () => writingFixture();
       await assert.rejects(new ResourceTools(invalidWritingStore, writingGroupRecord, null).evaluate(discoveryCall),
         cause => cause instanceof ContextError && cause.kind === 'Unavailable');
       let unrelatedAsks = 0;
