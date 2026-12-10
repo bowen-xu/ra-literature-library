@@ -16,7 +16,6 @@ namespace ResearchAssistant {
     application: "research-assistant";
     version: string;
     connectorApiVersion: 2;
-    zoteroConnectorApiVersion: 3;
     environment: Environment;
     receiverId: string;
     instanceId: string;
@@ -50,9 +49,8 @@ namespace ResearchAssistant {
     if (receiverId !== undefined && !hex(receiverId, 64)) throw new CommunicationError("接收端记录损坏，请检查插件设置。", 400);
     return { schemaVersion: 2, environment, ...(receiverId ? { receiverId } : {}) };
   }
-  export function requestHeaders(version: string): Record<string, string> {
-    return { "Content-Type": "application/json", "X-Zotero-Version": version,
-      "X-Zotero-Connector-API-Version": "3", "X-Research-Assistant-Connector-API-Version": API_VERSION };
+  export function requestHeaders(_version: string): Record<string, string> {
+    return { "Content-Type": "application/json", "X-Research-Assistant-Connector-API-Version": API_VERSION };
   }
   export function validateResponse(response: Response, instanceId?: string): void {
     if (response.headers.get("X-Research-Assistant-Application") !== "research-assistant"
@@ -61,8 +59,7 @@ namespace ResearchAssistant {
       void response.body?.cancel();
       throw new CommunicationError("本机端口上的服务不是可识别的 Research Assistant，可能被其他软件占用。已停止传输。", 502);
     }
-    if (response.headers.get("X-Research-Assistant-Connector-API-Version") !== API_VERSION
-      || response.headers.get("X-Zotero-Connector-API-Version") !== "3") {
+    if (response.headers.get("X-Research-Assistant-Connector-API-Version") !== API_VERSION) {
       void response.body?.cancel();
       throw new CommunicationError("桌面与插件协议不兼容，已停止传输。请更新到兼容版本后重试。", 412);
     }
@@ -107,7 +104,7 @@ namespace ResearchAssistant {
     const value = await readJson(response, 64 * 1024);
     if (!isObject(value) || value.application !== "research-assistant"
       || value.version !== response.headers.get("X-Research-Assistant-Version")
-      || value.connectorApiVersion !== 2 || value.zoteroConnectorApiVersion !== 3
+      || value.connectorApiVersion !== 2
       || !hex(value.receiverId, 64) || !hex(value.instanceId, 32) || !hex(value.connectionToken, 64)
       || response.headers.get("X-Research-Assistant-Instance-ID") !== value.instanceId
       || !isObject(value.prefs)) {
