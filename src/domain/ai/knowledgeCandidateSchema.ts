@@ -30,7 +30,7 @@ import {
   expectString,
   type AiCandidateDecodeContext,
   type AiEpistemicRole,
-} from "./schemaSupport";
+} from "./schemaSupport.ts";
 
 interface AiGroundedSuggestionV1 {
   readonly id: string;

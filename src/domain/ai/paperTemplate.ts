@@ -1,6 +1,6 @@
-import { AiSchemaError, assertOnlyKeys, expectArray, expectRecord, expectRequiredInteger, expectRequiredString } from "./schemaSupport";
-import { decodeReadingFieldColor, type PortraitTemplateField } from "./paperPortrait";
-import type { AiCandidate } from "./review";
+import { AiSchemaError, assertOnlyKeys, expectArray, expectRecord, expectRequiredInteger, expectRequiredString } from "./schemaSupport.ts";
+import { decodeReadingFieldColor, type PortraitTemplateField } from "./paperPortrait.ts";
+import type { AiCandidate } from "./review.ts";
 
 /** Explicit adoption wins; otherwise a saved model suggestion can drive extraction without review. */
 export function selectPaperPortraitTemplate(candidates: readonly AiCandidate[], paperId: string): {

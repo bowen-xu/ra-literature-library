@@ -7,7 +7,7 @@ function template(id: string, revision: number, paperId?: string): StructuredRes
   return {
     id, revision, kind: "readingTemplate", title: id, sourceUri: `source://catalog/${id}`,
     content: revision?{kind:"reading_template_v1",schemaVersion:1,name:id,fields:[]}:null, reviewBaseline: null, pendingFieldIds: [], reviewedFieldIds: [],
-    ...(paperId ? {paperId} : {}),
+    ...(paperId ? {ownerId: paperId} : {}),
   };
 }
 

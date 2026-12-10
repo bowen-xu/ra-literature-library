@@ -5,10 +5,10 @@ import {mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {FileBackedCatalogRuntime} from './catalog-runtime.mts';
-import {CatalogInputSerde, type CatalogInput} from '@research-assistant/workbench-backend-sdk/catalog';
-import {CatalogOutputSerde, type CatalogOutput} from '@research-assistant/workbench-backend-sdk/catalog';
-import {ContextMetadataInputV1Serde, type ContextMetadataInputV1} from '@research-assistant/workbench-backend-sdk/context-metadata';
-import {decodePayload, encodePayload} from '@research-assistant/workbench-backend-sdk/paper-context-wire';
+import {CatalogInputSerde, type CatalogInput} from '../../backend/src/sdk-contracts/catalog.mts';
+import {CatalogOutputSerde, type CatalogOutput} from '../../backend/src/sdk-contracts/catalog.mts';
+import {ContextMetadataInputV1Serde, type ContextMetadataInputV1} from '../../backend/src/sdk-contracts/context-metadata.mts';
+import {decodePayload, encodePayload} from '../../backend/src/sdk-contracts/paper-context-wire.mts';
 
 /** One Core catalog request: inputs and results cross only the SDK codecs. */
 async function exchange<K extends CatalogOutput['kind']>(input: CatalogInput, kind: K): Promise<Extract<CatalogOutput, {readonly kind: K}>> {

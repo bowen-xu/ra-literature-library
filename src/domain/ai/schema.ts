@@ -13,27 +13,27 @@ import {
   type AiCandidateDecodeContext,
   type AiCandidateDecodeLimits,
   type AiEpistemicRole,
-} from "./schemaSupport";
+} from "./schemaSupport.ts";
 import {
   decodeAiKnowledgeCandidatePayload,
   type AiKnowledgeCandidatePayloadV1,
-} from "./knowledgeCandidateSchema";
+} from "./knowledgeCandidateSchema.ts";
 
-import { decodePaperTemplateSnapshot, type PaperTemplateSnapshot } from "./paperTemplate";
-import type { PortraitEvidence } from "./paperPortrait";
-import { decodePaperPortrait, type PaperPortraitCandidateV1 } from "./paperPortrait";
+import { decodePaperTemplateSnapshot, type PaperTemplateSnapshot } from "./paperTemplate.ts";
+import type { PortraitEvidence } from "./paperPortrait.ts";
+import { decodePaperPortrait, type PaperPortraitCandidateV1 } from "./paperPortrait.ts";
 
 export {
   AI_CANDIDATE_SCHEMA_VERSION,
   AI_EPISTEMIC_ROLES,
   AiSchemaError,
-} from "./schemaSupport";
+} from "./schemaSupport.ts";
 export type {
   AiCandidateDecodeContext,
   AiCandidateDecodeLimits,
   AiEpistemicRole,
   AiSchemaErrorCode,
-} from "./schemaSupport";
+} from "./schemaSupport.ts";
 
 export const GENERIC_OVERVIEW_FIELDS = [
   "research_question",

@@ -15,7 +15,6 @@ const bareModules: Readonly<Record<string, string>> = {
   "@research-assistant/core/citation": "core-citation",
   "@research-assistant/core/content-trust": "core-content-trust", "@research-assistant/core/dictionary": "core-dictionary",
   "@research-assistant/core/hbs": "core-hbs",
-  "@research-assistant/core/literature": "core-literature",
   "@research-assistant/core/notes": "core-notes",
   "@research-assistant/core/source": "core-source", "@research-assistant/core/structured-resources": "core-structured-resources",
   "@research-assistant/data/hbs": "data-hbs",

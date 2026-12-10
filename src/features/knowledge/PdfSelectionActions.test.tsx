@@ -133,7 +133,7 @@ describe("PDF selection reference draft", () => {
     await renderActions(undefined,"Original reference",undefined,undefined,undefined,undefined,false,false,undefined,undefined,undefined,undefined,undefined,vi.fn(async()=>undefined),false);
     await act(async()=>clickButton("问AI"));
     expect(container.querySelector("textarea")?.disabled).toBe(true);
-    expect(container.querySelector<HTMLButtonElement>(".paper-ai-reading-voice")?.disabled).toBe(true);
+    expect(container.querySelector<HTMLButtonElement>(".source-ai-reading-voice")?.disabled).toBe(true);
   });
 
   async function enterCorrectedReference(): Promise<void> {

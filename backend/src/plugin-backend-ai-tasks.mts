@@ -1,5 +1,5 @@
 import {createHash, randomUUID} from 'node:crypto';
-import {decodeAiCandidatePayload} from '@research-assistant/core/ai';
+import {decodeAiCandidatePayload} from '../../src/domain/ai/index.ts';
 import {
   BackendFailure,
   type DataValue,

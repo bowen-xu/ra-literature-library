@@ -36,7 +36,7 @@ async function refused(read: Promise<unknown>, code: string): Promise<void> {
 
 test('the search is declared as the paper kind\'s question: one read operation over one statement, the search the Workbench ran over the same tables', () => {
   assert.deepEqual(LITERATURE_AGENT.contextSources, [
-    {kind: 'paper', search: 'search_context_papers', label: 'label_context_resource', descriptor: 'describe_context_paper'},
+    {kind: 'paper', search: 'search_context_papers', label: 'label_context_resource', descriptor: 'describe_context_paper', structuredView: 'read_context_structured_source'},
     {kind: 'paperMetadata', operation: 'read_context_paper_metadata'},
     {kind: 'paperGroup', search: 'search_context_papers', label: 'label_context_resource', inventory: 'inventory_context_group', memberOwner: 'check_context_member_owner', noteOwners: 'read_context_note_owners', ownerNotes: 'read_context_owner_notes'},
   ]);
@@ -257,6 +257,8 @@ test('descriptor question resolves the active PDF attachment digest and item tit
       pageId: ATTACHMENT,
       noteType: 'highlight',
       anchorId: null,
+      sourceId: ITEM,
+      sourceTitle: 'Left Paper',
       paperId: ITEM,
       paperTitle: 'Left Paper',
       attachmentId: ATTACHMENT,

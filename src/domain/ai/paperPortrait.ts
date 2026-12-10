@@ -1,7 +1,7 @@
 import {
   AiSchemaError, assertOnlyKeys, expectArray, expectEnum, expectRecord,
   expectRequiredString, type AiCandidateDecodeContext,
-} from "./schemaSupport";
+} from "./schemaSupport.ts";
 
 export const PORTRAIT_DIMENSIONS = ["genre", "mode", "paradigm"] as const;
 // Decode immutable older snapshots without requiring or displaying their removed dimension.

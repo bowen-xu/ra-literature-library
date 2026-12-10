@@ -46,7 +46,7 @@ function candidate(): AiCandidate {
       createdAt: "now",
       items: [{
         id: "evidence", citationKey: "citation", ordinal: 0, anchorId: "anchor",
-        paperId: "paper", paperTitle: "Paper", attachmentId: "attachment",
+        ownerId: "paper", ownerTitle: "Paper", attachmentId: "attachment",
         contentSha256: "c".repeat(64), pageIndex: 0, quoteExact: "quote",
         quotePrefix: "", quoteSuffix: "", contextText: "quote",
         relationKind: "direct_quote", validationStatus: "valid",

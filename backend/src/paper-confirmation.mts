@@ -17,7 +17,7 @@ import {
   type AiOverviewFieldConfirmation,
   type PaperOverviewFieldV1,
   type PaperOverviewUnitCandidateV1,
-} from '@research-assistant/core/ai';
+} from '../../src/domain/ai/index.ts';
 import {EPISTEMIC_ROLES, UNIT_KINDS} from './reading-units.mts';
 
 export interface AiOverviewConfirmationBatch {
@@ -210,7 +210,7 @@ export function fieldAnchors(candidate: AiCandidate, field: PaperOverviewFieldV1
       const unique = source.quoteExact.lastIndexOf(quote) === offset;
       const prefix = unique ? `${source.quotePrefix}${source.quoteExact.slice(0, offset)}` : '';
       const suffix = unique ? `${source.quoteExact.slice(offset + quote.length)}${source.quoteSuffix}` : '';
-      anchors.push({kind: 'quoted', paperId: source.paperId, attachmentId: source.attachmentId, contentSha256: source.contentSha256,
+      anchors.push({kind: 'quoted', paperId: source.ownerId, attachmentId: source.attachmentId, contentSha256: source.contentSha256,
         pageIndex: source.pageIndex, pageLabel: source.pageLabel ?? null, quote,
         prefix: trimCodePoints(prefix, 160, true), suffix: trimCodePoints(suffix, 160, false)});
     }
@@ -264,7 +264,7 @@ export function qualifyOverview(candidate: AiCandidate, draft: AiOverviewFieldCo
   if (['accepted_unchanged', 'accepted_after_edit', 'rejected'].includes(candidate.reviewState)) return rejected('候选审查已经结束');
   const first = candidate.evidenceBundle.items[0];
   if (first === undefined) return rejected('概要候选缺少来源文献');
-  if (candidate.evidenceBundle.items.some(item => item.paperId !== first.paperId)) return rejected('结构化阅读候选跨越了多篇文献');
+  if (candidate.evidenceBundle.items.some(item => item.ownerId !== first.ownerId)) return rejected('结构化阅读候选跨越了多篇文献');
   const revision = candidate.revisions.find(value => value.revision === candidate.currentRevision);
   if (revision === undefined) return rejected('找不到候选当前版本');
   try {
@@ -278,7 +278,7 @@ export function qualifyOverview(candidate: AiCandidate, draft: AiOverviewFieldCo
     const overview = decodeAiCandidatePayload(raw, {allowedEvidenceItemIds: new Set(candidate.evidenceBundle.items.map(item => item.citationKey))});
     if (overview.kind !== 'paper_overview_unit_v1') return rejected('候选概要格式无效');
     const populated = new Set(overview.fields.filter(field => field.statements.length > 0 && field.status !== 'not_found').map(field => field.field));
-    return ready({paperId: first.paperId, overview, populatedFieldCount: populated.size});
+    return ready({paperId: first.ownerId, overview, populatedFieldCount: populated.size});
   } catch {
     return rejected('候选概要格式无效');
   }
@@ -358,7 +358,7 @@ export function paperReplay(paperId: string, requestJson: string, storedPaperId:
 }
 export function paperExists(exists: boolean): PaperConfirmationError | null {return exists ? null : invalid('找不到待确认文献');}
 export function paperTarget(candidate: AiCandidate, paperId: string): PaperConfirmationError | null {
-  return candidate.evidenceBundle.items.length === 0 || candidate.evidenceBundle.items.some(item => item.paperId !== paperId) ? invalid('候选不属于当前文献') : null;
+  return candidate.evidenceBundle.items.length === 0 || candidate.evidenceBundle.items.some(item => item.ownerId !== paperId) ? invalid('候选不属于当前文献') : null;
 }
 export function metadataSource(source: readonly [boolean, string] | null): PaperConfirmationResult<boolean> {
   return source === null ? rejected('字段没有可确认的来源') : ready(!source[0]);

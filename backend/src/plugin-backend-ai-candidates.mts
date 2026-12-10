@@ -11,7 +11,7 @@ import type {
   AiCandidate,
   AiCandidateRevision,
   AiOverviewFieldConfirmation,
-} from '@research-assistant/core/ai';
+} from '../../src/domain/ai/index.ts';
 import {confirmedFieldsUnchanged, quotesAndKind, type CandidatePayload} from './candidate-revision.mts';
 import {
   fieldPlan,
@@ -191,6 +191,8 @@ async function loadCandidateWithRawState(
       citationKey: rowText(row, 1, 'ai-candidates-bundle-items'),
       ordinal: rowInt(row, 2, 'ai-candidates-bundle-items'),
       anchorId: rowText(row, 3, 'ai-candidates-bundle-items'),
+      ownerId: rowText(row, 4, 'ai-candidates-bundle-items'),
+      ownerTitle: rowText(row, 5, 'ai-candidates-bundle-items'),
       paperId: rowText(row, 4, 'ai-candidates-bundle-items'),
       paperTitle: rowText(row, 5, 'ai-candidates-bundle-items'),
       attachmentId: rowText(row, 6, 'ai-candidates-bundle-items'),

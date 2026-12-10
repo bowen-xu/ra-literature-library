@@ -22,13 +22,17 @@ export type AiSchemaErrorCode =
   | "evidence_requirement_not_met";
 
 export class AiSchemaError extends Error {
+  public readonly code: AiSchemaErrorCode;
+  public readonly path: string;
   public constructor(
-    public readonly code: AiSchemaErrorCode,
-    public readonly path: string,
+    code: AiSchemaErrorCode,
+    path: string,
     message: string,
   ) {
     super(`${path}: ${message}`);
     this.name = "AiSchemaError";
+    this.code = code;
+    this.path = path;
   }
 }
 

@@ -1,6 +1,6 @@
 /** Structured candidate validation migrated from native structured_validation.rs. */
 
-import {AiSchemaError, decodeAiCandidatePayload} from '@research-assistant/core/ai';
+import {AiSchemaError, decodeAiCandidatePayload} from '../../src/domain/ai/index.ts';
 import type {CandidateValidationError, EvidenceQuote} from './sdk-contracts/candidate-contracts.mts';
 import type {StructuredValidationInputV1, StructuredValidationOutcomeV1} from './sdk-contracts/structured-validation.mts';
 

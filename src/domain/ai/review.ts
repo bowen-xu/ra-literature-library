@@ -1,5 +1,5 @@
 import type { AiEvidenceItem } from "@research-assistant/core/ai";
-import type { AiCandidatePayloadV1 } from "./schema";
+import type { AiCandidatePayloadV1 } from "./schema.ts";
 export type { AiEvidenceItem };
 
 export type AiCandidateReviewState =

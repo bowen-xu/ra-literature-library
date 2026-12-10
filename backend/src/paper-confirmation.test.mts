@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type {AiCandidate} from '@research-assistant/core/ai';
+import type {AiCandidate} from '../../src/domain/ai/index.ts';
 import {fieldAnchors, fieldPlan, normalizePaperDraft, preparePaperConfirmation, prepareUnit, type PaperConfirmationInput} from './paper-confirmation.mts';
 
 function fixture(): {candidate: AiCandidate; overview: any} {

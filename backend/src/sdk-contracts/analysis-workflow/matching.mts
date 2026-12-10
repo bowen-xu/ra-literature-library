@@ -43,7 +43,7 @@ export function workflowMatchesDecision(input:WorkflowInputV1,decision:WorkflowD
  }
  if(input.kind==='overviewTask'&&decision.kind==='overviewTask'){
   try{const draft=decodePayload(decision.draftCborBase64,AiTaskSpecDraftSerde),source=input.input;
-   return draft.taskKind==='paper_overview'&&draft.scopeItems.length===source.attachmentIds.length&&draft.baseCandidateId===null&&draft.baseCandidateRevision===null&&draft.overviewFields.length===0&&rustEqual(draft.modelSelection,source.modelSelection)&&rustEqual(draft.paperTemplateRef,source.template)&&draft.overviewProfileSelectionRevision===(source.template!==null?null:source.selectionRevision)&&draft.scopeItems.every((scope,index)=>scope.itemKind==='attachment'&&scope.objectId===source.attachmentIds[index]&&scope.parentObjectId===source.paperId);
+   return draft.taskKind==='paper_overview'&&draft.scopeItems.length===source.attachmentIds.length&&draft.baseCandidateId===null&&draft.baseCandidateRevision===null&&draft.overviewFields.length===0&&rustEqual(draft.modelSelection,source.modelSelection)&&rustEqual(draft.templateRef,source.template)&&draft.overviewProfileSelectionRevision===(source.template!==null?null:source.selectionRevision)&&draft.scopeItems.every((scope,index)=>scope.itemKind==='attachment'&&scope.objectId===source.attachmentIds[index]&&scope.parentObjectId===source.paperId);
   }catch{return false;}
  }
  if(input.kind==='pageSources'&&decision.kind==='pageSources')return 'Err' in decision.result||(decision.result.Ok.length<=10&&decision.result.Ok.every(row=>row.source.attachmentId===input.attachmentId&&row.source.contentSha256===input.attachment.contentSha256&&row.source.paperId===input.attachment.paperId&&row.source.paperTitle===input.attachment.paperTitle));

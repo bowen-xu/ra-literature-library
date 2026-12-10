@@ -12,10 +12,16 @@ function declaredOperations(): Map<string, string> {
   const declaration = source("../../backend/src/plugin-data-declaration.mts");
   const start = declaration.indexOf("export const LITERATURE_BACKEND_OPERATIONS");
   const table = declaration.slice(start, declaration.indexOf("];", start));
-  const entries = [...table.matchAll(/\{name:\s*'(\w+)',\s*capability:\s*(\w+),\s*access:\s*'(\w+)'\}/gu)];
+  const entries = [...table.matchAll(/\{name:\s*'(\w+)',\s*capability:\s*(\w+),\s*access:\s*'(\w+)'(?:,\s*encoding:\s*'[^']+')?\}/gu)];
   // An entry the pattern does not recognise must not drop out of the comparison.
   expect(entries).toHaveLength([...table.matchAll(/\bname:\s*'/gu)].length);
-  const capabilities = new Map([...declaration.matchAll(/const ([A-Z_]+_CAPABILITY) = '([^']+)'/gu)].map(([, name, id]) => [name!, id!]));
+  const capabilitySources = [
+    declaration,
+    source("../../backend/src/plugin-backend-browser-capture.mts"),
+    source("../../backend/src/plugin-backend-ai-candidates.mts"),
+    source("../../backend/src/plugin-backend-structured.mts"),
+  ].join("\n");
+  const capabilities = new Map([...capabilitySources.matchAll(/const ([A-Z_]+_CAPABILITY) = '([^']+)'/gu)].map(([, name, id]) => [name!, id!]));
   const declared = new Map<string, string>();
   for (const [, name, capability] of entries) {
     const id = capabilities.get(capability!);
@@ -29,7 +35,7 @@ it("requests a request id for exactly the write operations the backend declares"
   const declaration = source("../../backend/src/plugin-data-declaration.mts");
   const start = declaration.indexOf("export const LITERATURE_BACKEND_OPERATIONS");
   const table = declaration.slice(start, declaration.indexOf("];", start));
-  const declared = new Set([...table.matchAll(/\{name:\s*'(\w+)',\s*capability:\s*\w+,\s*access:\s*'write'\}/gu)].map(([, name]) => name));
+  const declared = new Set([...table.matchAll(/\{name:\s*'(\w+)',\s*capability:\s*\w+,\s*access:\s*'write'(?:,\s*encoding:\s*'[^']+')?\}/gu)].map(([, name]) => name));
   expect(BACKEND_WRITE_OPERATIONS).toEqual(declared);
 });
 
@@ -76,6 +82,9 @@ function requestedOperations(): Set<string> {
       requested.add(`${/"([^"]+)"/u.exec(capability)![1]}/${operation!.slice(1, -1)}`);
     }
   }
+  for (const match of text.matchAll(/transport\.requestExact\(\{\s*capability:\s*"([^"]+)",\s*operation:\s*"([^"]+)"/gu)) {
+    requested.add(`${match[1]}/${match[2]}`);
+  }
   // An operation named in the adapter must have been recognised as a request,
   // otherwise a call the patterns above miss would drop out of the comparison.
   const named = new Set([...text.matchAll(/"([a-z]+_runtime_[a-z_]+)"/gu)].map(([, operation]) => operation!));
@@ -104,10 +113,15 @@ function sources(directory: string): string[] {
   });
 }
 
-it("sends every plugin operation through the one adapter that attaches request ids", () => {
+it("sends every plugin operation through a gateway that attaches request ids", () => {
   const root = path.resolve(here, "..");
   const senders = sources(root)
     .filter((file) => /\btransport\.request\b/u.test(readFileSync(file, "utf8")))
-    .map((file) => path.relative(root, file));
-  expect(senders).toEqual(["services/literatureRuntime.ts"]);
+    .map((file) => path.relative(root, file)).sort();
+  expect(senders).toEqual([
+    "services/literatureRuntime.ts",
+    "services/readingNotesService.ts",
+    "services/sourceRetrievalService.ts",
+    "services/structuredResourcesService.ts",
+  ]);
 });

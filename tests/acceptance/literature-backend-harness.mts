@@ -203,7 +203,7 @@ export interface Runtime {
 export async function openRuntime(profile: Profile, options: {readonly compose?: boolean} = {}): Promise<Runtime> {
   const {root, dataDir, packagesDir, revealedPaths} = profile;
   const projection = await openNoteProjectionRuntime();
-  const catalog = new RuntimePluginCatalog(packagesDir).withNativeWritingPreview(true);
+  const catalog = new RuntimePluginCatalog(packagesDir);
   const listing = await catalog.discover();
   const litPkg = listing.packages.find(item => item.manifest.id === 'literature_library');
   const writingPkg = listing.packages.find(item => item.manifest.id === 'writing_projects');

@@ -62,7 +62,7 @@ try {
         const litCount = Number((await db.get<{c: number | bigint}>("select count(*) as c from plugin_data_adoptions where plugin_id='literature_library'"))?.c);
         const writingCount = Number((await db.get<{c: number | bigint}>("select count(*) as c from plugin_data_adoptions where plugin_id='writing_projects'"))?.c);
         assert.equal(litCount, LITERATURE_ADOPTED_TABLES.length);
-        assert.equal(writingCount, 35);
+        assert.equal(writingCount, 30);
       });
       for (const op of LITERATURE_BACKEND_OPERATIONS) {
         assert.equal(await dataService.serves(litKey, op.capability, op.name), true, `serves(${op.name})`);

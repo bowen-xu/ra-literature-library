@@ -1,4 +1,4 @@
-import { DEFAULT_PORTRAIT_TEMPLATE, PORTRAIT_DIMENSION_LABELS, decodeCustomPortraitDimensions, type CustomPortraitDimension, type CustomPortraitDimensionId, type PaperPortraitCandidateV1, type PortraitTemplateField } from "./paperPortrait";
+import { DEFAULT_PORTRAIT_TEMPLATE, PORTRAIT_DIMENSION_LABELS, decodeCustomPortraitDimensions, type CustomPortraitDimension, type CustomPortraitDimensionId, type PaperPortraitCandidateV1, type PortraitTemplateField } from "./paperPortrait.ts";
 
 export const PORTRAIT_TAG_DIMENSIONS = ["genre", "mode", "paradigm"] as const;
 export type PortraitTagDimension = typeof PORTRAIT_TAG_DIMENSIONS[number] | CustomPortraitDimensionId;
