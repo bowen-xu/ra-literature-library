@@ -161,7 +161,8 @@ export function createPaperContextOperationHandlers(): Readonly<Record<string, O
         throw new BackendFailure('invalid_input', '结构化来源读取请求无效。');
       }
       const req = body as Readonly<Record<string, JsonValue>>;
-      const paperId = typeof req.paperId === 'string' ? req.paperId.trim() : '';
+      const rawId = typeof req.ownerId === 'string' ? req.ownerId : typeof req.paperId === 'string' ? req.paperId : '';
+      const paperId = rawId.trim();
       const attachmentId = typeof req.attachmentId === 'string' ? req.attachmentId.trim() : '';
       const pageIndex = typeof req.pageIndex === 'number' && Number.isSafeInteger(req.pageIndex) && req.pageIndex >= 0
         ? req.pageIndex : null;
