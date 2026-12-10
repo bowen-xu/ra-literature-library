@@ -1,3 +1,14 @@
+.paper-ai-reading-composer .agent-composer-inline-input .cm-content { font-size: var(--ui-font-meta); }
+.paper-ai-reading-panel .agent-speech-input-btn:not(:disabled):hover {
+  background: #edf1ec;
+  color: #52665a;
+}
+.paper-ai-reading-panel .agent-speech-input-btn[aria-pressed="true"] {
+  background: #f7e9e6;
+  box-shadow: 0 0 0 3px rgb(164 67 55 / 12%);
+  color: #a44337;
+}
+
 .paper-ai-reading-session-bar {
   min-width: 0;
   display: grid;
