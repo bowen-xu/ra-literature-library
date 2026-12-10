@@ -6,7 +6,6 @@ import type {ContextMetadataRequestV1} from '@research-assistant/workbench-backe
 import {validateStructured} from './structured-validation.mts';
 import type {StructuredValidationInputV1} from '@research-assistant/workbench-backend-sdk/structured-validation';
 import {validateEditableTemplate, type EditableTemplateInput} from './editable-template.mts';
-import {selectUnreviewedFields} from './review-selection.mts';
 import {preparePaperContext} from './paper-context.mts';
 import type {PaperContextInputV1} from '@research-assistant/workbench-backend-sdk/paper-context-wire';
 
@@ -19,7 +18,6 @@ export function dispatchCatalog(request: CatalogDispatchRequest): CatalogDispatc
   switch (operation) {
     case 'projectContextMetadata': result = projectContextMetadataWire(request.input as ContextMetadataRequestV1); break;
     case 'validateStructured': result = validateStructured(request.input as StructuredValidationInputV1); break;
-    case 'selectUnreviewedFields': {const input = request.input as {readonly resourceId: string; readonly resourceRevision: number; readonly pendingFieldIds: readonly string[]; readonly protectedFieldIds: readonly string[]; readonly reviewedFieldIds: readonly string[]}; result = {input, selectedFieldIds: selectUnreviewedFields(input.pendingFieldIds, input.protectedFieldIds, input.reviewedFieldIds)}; break;}
     case 'validateEditableTemplate': result = {input: request.input, decision: validateEditableTemplate(request.input as EditableTemplateInput)}; break;
     case 'preparePaperContext': result = preparePaperContext(request.input as PaperContextInputV1); break;
     default: throw new Error(`literature_catalog_operation_unmigrated:${operation}`);

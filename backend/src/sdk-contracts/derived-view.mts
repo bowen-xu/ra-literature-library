@@ -3,7 +3,7 @@ import type {JsonValue} from "@research-assistant/workbench-backend-sdk/json-wir
 import type {SerdeResult, Serde, Shape} from "@research-assistant/workbench-backend-sdk/serde";
 import {defineSerde} from "@research-assistant/workbench-backend-sdk/serde";
 import {type DerivedViewInputRef, DerivedViewInputRefSerde} from "@research-assistant/workbench-backend-sdk/generation";
-import {type EvidenceMatrixCellDraft, EvidenceMatrixCellDraftSerde} from "@research-assistant/workbench-backend-sdk/evidence-matrix";
+import {type EvidenceMatrixCellDraft, EvidenceMatrixCellDraftSerde} from "./evidence-matrix.mts";
 
 export interface DerivedViewItem {
   readonly "id": string;

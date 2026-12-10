@@ -3,7 +3,7 @@ import {rustEqual,rustTrim,jsonField} from '@research-assistant/workbench-backen
 import type {JsonValue} from "@research-assistant/workbench-backend-sdk/json-wire";
 import type {SerdeResult, Serde, Shape} from "@research-assistant/workbench-backend-sdk/serde";
 import {defineSerde} from "@research-assistant/workbench-backend-sdk/serde";
-import {type EvidenceMatrixCellDraft, EvidenceMatrixCellDraftSerde} from "@research-assistant/workbench-backend-sdk/evidence-matrix";
+import {type EvidenceMatrixCellDraft, EvidenceMatrixCellDraftSerde} from "../evidence-matrix.mts";
 import {type AiMatrixSynthesisContextDraft, AiMatrixSynthesisContextDraftSerde} from "@research-assistant/workbench-backend-sdk/generation";
 import {type DerivedViewInputRef, DerivedViewInputRefSerde} from "@research-assistant/workbench-backend-sdk/generation";
 import {type AnalysisWorkflowError, AnalysisWorkflowErrorSerde} from "../analysis-workflow.mts";

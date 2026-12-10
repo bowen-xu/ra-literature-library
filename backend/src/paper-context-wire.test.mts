@@ -3,7 +3,7 @@ import test from 'node:test';
 import {decodePayload, encodePayload} from '@research-assistant/workbench-backend-sdk/paper-context-wire';
 import type {PaperContextInputV1} from '@research-assistant/workbench-backend-sdk/paper-context-wire';
 import {PaperContextBuildInputV1Serde, PreparedPaperContextV1Serde} from '@research-assistant/workbench-backend-sdk/paper-context';
-import {PaperPreparationDecisionV1Serde, PaperPreparationInputV1Serde} from '@research-assistant/workbench-backend-sdk/paper-context-prepare';
+import {PaperPreparationDecisionV1Serde, PaperPreparationInputV1Serde} from './sdk-contracts/paper-context-prepare.mts';
 import {PaperContextPreviewDecisionV1Serde, PaperContextPreviewInputV1Serde} from '@research-assistant/workbench-backend-sdk/paper-context-preview';
 import {preparePaperContext} from './paper-context.mts';
 

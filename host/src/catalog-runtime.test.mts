@@ -10,32 +10,27 @@ import {CatalogOutputSerde, type CatalogOutput} from '@research-assistant/workbe
 
 const ref = (handle: string, input: string, packageKey: string, instanceId: string, requestId: string) => ({relativeHandle: handle, byteSize: Buffer.byteLength(input), sha256: createHash('sha256').update(input).digest('hex'), packageKey, instanceId, requestId});
 
-const sampleSelectInput = {
-  kind: 'selectUnreviewedFields',
-  input: {resourceId: 'res-1', resourceRevision: 9007199254740993n, pendingFieldIds: ['a', 'b'], protectedFieldIds: ['b'], reviewedFieldIds: []},
+const sampleTemplateInput = {
+  kind: 'validateEditableTemplate',
+  input: {candidateJson: '{}'},
 } as const satisfies CatalogInput;
 
 test('file-backed catalog runtime validates input snapshots and writes dispatcher results', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'literature-catalog-')), packageKey = 'package', instanceId = randomUUID(), requestId = randomUUID();
-  const inputBytes = CatalogInputSerde.encode(sampleSelectInput), input = new TextDecoder().decode(inputBytes);
+  const inputBytes = CatalogInputSerde.encode(sampleTemplateInput), input = new TextDecoder().decode(inputBytes);
   try {
     await writeFile(path.join(root, 'input.json'), inputBytes);
     const runtime = new FileBackedCatalogRuntime(root);
-    const output = await runtime.dispatch('selectUnreviewedFields', ref('input.json', input, packageKey, instanceId, requestId), {...ref('result.json', '', packageKey, instanceId, requestId), byteSize: 1, sha256: '0'.repeat(64)});
+    const output = await runtime.dispatch('validateEditableTemplate', ref('input.json', input, packageKey, instanceId, requestId), {...ref('result.json', '', packageKey, instanceId, requestId), byteSize: 1, sha256: '0'.repeat(64)});
     assert.equal(output.relativeHandle, 'result.json'); assert.ok(output.byteSize > 0); assert.equal(output.packageKey, packageKey);
     const wire = CatalogOutputSerde.decode(await readFile(path.join(root, output.relativeHandle)));
-    assert.equal(wire.kind, 'unreviewedFields');
-    if (wire.kind === 'unreviewedFields') {
-      assert.equal(wire.selection.input.resourceRevision, 9007199254740993n);
-      assert.deepEqual(wire.selection.selectedFieldIds, ['a']);
-    }
+    assert.equal(wire.kind, 'editableTemplate');
   } finally {await rm(root, {recursive: true, force: true});}
 });
 
 test('catalog output adapter covers every retained operation tag', () => {
   const expected = {
     validateStructured: 'structuredValidation',
-    selectUnreviewedFields: 'unreviewedFields',
     validateEditableTemplate: 'editableTemplate',
     preparePaperContext: 'paperContext',
     projectContextMetadata: 'contextMetadata',
@@ -47,17 +42,17 @@ test('catalog output adapter covers every retained operation tag', () => {
 test('file-backed catalog runtime rejects path traversal and corrupted input', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'literature-catalog-')), runtime = new FileBackedCatalogRuntime(root), base = {relativeHandle: '../input.json', byteSize: 1, sha256: '0'.repeat(64), packageKey: 'package', instanceId: randomUUID(), requestId: randomUUID()};
   try {
-    await assert.rejects(() => runtime.dispatch('selectUnreviewedFields', base, {...base, relativeHandle: 'result.json'}), (error: unknown) => error instanceof CatalogRuntimeError && error.code === 'invalid_handle');
+    await assert.rejects(() => runtime.dispatch('validateEditableTemplate', base, {...base, relativeHandle: 'result.json'}), (error: unknown) => error instanceof CatalogRuntimeError && error.code === 'invalid_handle');
   } finally {await rm(root, {recursive: true, force: true});}
 });
 
 test('file-backed catalog runtime exposes the host catalog handler with protocol result handles', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'literature-catalog-')), packageKey = 'package', instanceId = randomUUID(), requestId = randomUUID();
-  const inputBytes = CatalogInputSerde.encode(sampleSelectInput), input = new TextDecoder().decode(inputBytes);
+  const inputBytes = CatalogInputSerde.encode(sampleTemplateInput), input = new TextDecoder().decode(inputBytes);
   try {
     await writeFile(path.join(root, 'catalog-input-test.json'), inputBytes);
     const runtime = new FileBackedCatalogRuntime(root), handler = createFileBackedCatalogHandler(runtime);
-    const result = await handler('selectUnreviewedFields', ref('catalog-input-test.json', input, packageKey, instanceId, requestId));
+    const result = await handler('validateEditableTemplate', ref('catalog-input-test.json', input, packageKey, instanceId, requestId));
     assert.equal(result.relativeHandle, `catalog-result-${requestId}.json`); assert.equal(result.requestId, requestId); assert.ok(result.byteSize > 0);
   } finally {await rm(root, {recursive: true, force: true});}
 });
@@ -74,8 +69,8 @@ async function exchange(input: CatalogInput): Promise<CatalogOutput> {
   } finally {await rm(root, {recursive: true, force: true});}
 }
 
-test('file-backed catalog runtime preserves exact BigInt wire values across roundtrip', async () => {
-  const output = await exchange(sampleSelectInput);
-  assert.equal(output.kind, 'unreviewedFields');
-  if (output.kind === 'unreviewedFields') assert.equal(output.selection.input.resourceRevision, 9007199254740993n);
+test('file-backed catalog runtime preserves exact wire values across roundtrip', async () => {
+  const output = await exchange(sampleTemplateInput);
+  assert.equal(output.kind, 'editableTemplate');
+  if (output.kind === 'editableTemplate') assert.equal(output.outcome.input.candidateJson, '{}');
 });

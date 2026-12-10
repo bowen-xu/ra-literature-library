@@ -50,9 +50,8 @@ const DEADLINE = {timeout: 20_000};
 
 test('standalone host serves sequential retained catalog operations and shuts down cleanly', DEADLINE, async t => {
   const host = await startHost(t);
-  const selected = await host.catalog({kind: 'selectUnreviewedFields', input: {resourceId: 'res-1', resourceRevision: 1n, pendingFieldIds: ['a', 'b'], protectedFieldIds: ['b'], reviewedFieldIds: []}});
-  assert.equal(selected.kind, 'unreviewedFields');
-  if (selected.kind === 'unreviewedFields') assert.deepEqual(selected.selection.selectedFieldIds, ['a']);
+  const template = await host.catalog({kind: 'validateEditableTemplate', input: {candidateJson: '{}'}});
+  assert.equal(template.kind, 'editableTemplate');
   const validated = await host.catalog({kind: 'validateStructured', input: {target: 'overview', candidateJson: JSON.stringify({kind: 'unknown'}), evidence: []}});
   assert.equal(validated.kind, 'structuredValidation');
   host.send({kind: 'shutdown'}); assert.equal((await host.reply()).body.kind, 'shutdownComplete'); assert.equal(await host.exited, 0);
@@ -62,7 +61,7 @@ test('standalone host terminates after a failed request instead of holding it op
   // A host that keeps stdin open without answering costs Core the full 60s
   // request deadline while it owns the only literature instance.
   const host = await startHost(t);
-  await host.stage('selectUnreviewedFields', new TextEncoder().encode('{"kind":"selectUnreviewedFields","input":{}}'));
+  await host.stage('validateEditableTemplate', new TextEncoder().encode('{"kind":"validateEditableTemplate","input":{}}'));
   assert.deepEqual(await host.settled(), {exitCode: 2}); assert.notEqual(host.stderr(), '');
 });
 

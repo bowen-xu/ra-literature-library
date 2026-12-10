@@ -3,7 +3,7 @@ export const CATALOG_CAPABILITY_ID = 'literature.catalog-read';
 export const CATALOG_CAPABILITY_VERSION = 1;
 
 export const CATALOG_OPERATIONS = [
-  'validateStructured', 'selectUnreviewedFields', 'validateEditableTemplate',
+  'validateStructured', 'validateEditableTemplate',
   'preparePaperContext', 'projectContextMetadata',
 ] as const;
 

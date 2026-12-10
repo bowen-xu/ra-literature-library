@@ -3,8 +3,8 @@ import {test} from 'node:test';
 import {CATALOG_CAPABILITY_ID, CATALOG_OPERATIONS, isCatalogOperation, requireCatalogOperation, validateCatalogCapability} from './catalog-protocol.mts';
 
 test('catalog protocol preserves the finite operation set', () => {
-  assert.equal(CATALOG_OPERATIONS.length, 5);
-  assert.equal(isCatalogOperation('selectUnreviewedFields'), true);
+  assert.equal(CATALOG_OPERATIONS.length, 4);
+  assert.equal(isCatalogOperation('validateEditableTemplate'), true);
   assert.equal(isCatalogOperation('unknown'), false);
   assert.equal(requireCatalogOperation('projectContextMetadata'), 'projectContextMetadata');
   assert.throws(() => requireCatalogOperation('unknown'), /operation_invalid/u);

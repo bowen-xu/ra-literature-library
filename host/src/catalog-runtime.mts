@@ -29,7 +29,6 @@ export function catalogOutput(operation: string, input: unknown, result: unknown
   const output = (() => {
     switch (operation as CatalogOperation) {
       case 'validateStructured': return {kind: 'structuredValidation', outcome: result};
-      case 'selectUnreviewedFields': return {kind: 'unreviewedFields', selection: result};
       case 'validateEditableTemplate': return {kind: 'editableTemplate', outcome: result};
       case 'preparePaperContext': return {kind: 'paperContext', outcome: result};
       case 'projectContextMetadata': return {kind: 'contextMetadata', outcome: result};
