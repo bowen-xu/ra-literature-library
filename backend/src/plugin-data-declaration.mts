@@ -8,6 +8,7 @@ import {
 import {LITERATURE_AI_CANDIDATES_CAPABILITY} from './plugin-backend-ai-candidates.mts';
 import {LITERATURE_AI_TASK_STATEMENTS} from './plugin-backend-ai-tasks.mts';
 import {LITERATURE_PAPER_CONTEXT_STATEMENTS} from './plugin-backend-paper-context.mts';
+import {LITERATURE_READING_NOTE_STATEMENTS} from './plugin-backend-reading-notes.mts';
 import {LITERATURE_ANALYSIS_WORKFLOW_STATEMENTS} from './plugin-backend-analysis-workflow.mts';
 import {LITERATURE_AI_CANDIDATE_STATEMENTS} from './plugin-data-ai-candidate-statements.mts';
 import {LITERATURE_CATALOG_STATEMENTS} from './plugin-data-catalog-statements.mts';
@@ -380,6 +381,7 @@ export const LITERATURE_STATEMENTS: readonly StatementSpec[] = [
   ...LITERATURE_AI_CANDIDATE_STATEMENTS,
   ...LITERATURE_RETRIEVAL_STATEMENTS,
   ...LITERATURE_PAPER_CONTEXT_STATEMENTS,
+  ...LITERATURE_READING_NOTE_STATEMENTS,
   ...LITERATURE_ANALYSIS_WORKFLOW_STATEMENTS,
   {id: 'literature-note-item-title', path: 'data/literature-note-item-title.v1.sql', access: 'read', parameters: [text], columns: [text]},
   {id: 'literature-note-excluded-reading-pages', path: 'data/literature-note-excluded-reading-pages.v1.sql', access: 'read', parameters: [text], columns: [text]},
@@ -430,6 +432,8 @@ export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
   {name: 'save_runtime_research_concept', capability: LITERATURE_CONCEPTS_CAPABILITY, access: 'write'},
   {name: 'list_runtime_literature', capability: LITERATURE_CATALOG_READ_CAPABILITY, access: 'read'},
   {name: 'list_runtime_literature_notes', capability: LITERATURE_CATALOG_READ_CAPABILITY, access: 'read'},
+  {name: 'list_runtime_reading_notes', capability: LITERATURE_CATALOG_READ_CAPABILITY, access: 'read'},
+  {name: 'get_runtime_reading_note', capability: LITERATURE_CATALOG_READ_CAPABILITY, access: 'read'},
   {name: 'list_runtime_trashed_literature', capability: LITERATURE_CATALOG_READ_CAPABILITY, access: 'read'},
   {name: 'get_runtime_literature_item', capability: LITERATURE_CATALOG_READ_CAPABILITY, access: 'read'},
   // Read answering the Agent context resource search over the library; Core asks it instead of the item and attachment tables.
@@ -443,6 +447,9 @@ export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
   {name: 'search_context_papers', capability: LITERATURE_CATALOG_READ_CAPABILITY, access: 'read'},
   {name: 'save_runtime_literature_item', capability: LITERATURE_CATALOG_SAVE_CAPABILITY, access: 'write'},
   {name: 'create_runtime_literature_note', capability: LITERATURE_CATALOG_SAVE_CAPABILITY, access: 'write'},
+  {name: 'create_runtime_reading_note', capability: LITERATURE_CATALOG_SAVE_CAPABILITY, access: 'write'},
+  {name: 'update_runtime_reading_note', capability: LITERATURE_CATALOG_SAVE_CAPABILITY, access: 'write'},
+  {name: 'set_runtime_reading_note_status', capability: LITERATURE_CATALOG_SAVE_CAPABILITY, access: 'write'},
   {name: 'apply_runtime_literature_lifecycle', capability: LITERATURE_LIFECYCLE_CAPABILITY, access: 'write'},
   {name: 'apply_runtime_literature_import_jobs', capability: LITERATURE_IMPORT_JOBS_CAPABILITY, access: 'write'},
   {name: 'apply_runtime_literature_metadata', capability: LITERATURE_METADATA_CAPABILITY, access: 'write'},

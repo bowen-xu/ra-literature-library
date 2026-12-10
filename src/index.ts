@@ -11,6 +11,7 @@ import {ReadingNoteResearchActions} from "./public/research";
 import {ReadingTemplateDialog, requestPortraitDetail, libraryNavigationRestore} from "./public/navigation";
 import {configureLiteratureServices} from "./services/configureLiteratureServices";
 import {createRuntimeLiteraturePort} from "./services/literatureRuntime";
+import {createRuntimeReadingNotesService} from "./services/readingNotesService";
 import {createRuntimeSourceRetrievalService} from "./services/sourceRetrievalService";
 import {createRuntimeWordExplanationStore} from "./services/wordExplanationList";
 import {getLiteratureGateway} from "./services/literatureGateway";
@@ -58,6 +59,9 @@ export function activate(context: PluginActivationContext): void {
   const retrievalCapability = transport.packageKey === undefined
     ? undefined
     : context.provideCapability({id: "source.retrieval", version: 1, service: createRuntimeSourceRetrievalService(transport)});
+  const readingNotesCapability = transport.packageKey === undefined
+    ? undefined
+    : context.provideCapability({id: "source.readingNotes", version: 1, service: createRuntimeReadingNotesService(transport)});
   const view = context.registerView({
     id: "library", title: "文献", sourceRole: "reader", icon: LibraryBig, priority: 300, restore: libraryNavigationRestore,
     agent: literatureAgentExtensions(),
@@ -68,6 +72,7 @@ export function activate(context: PluginActivationContext): void {
     },
   });
   context.onDispose(() => {
+    readingNotesCapability?.dispose();
     retrievalCapability?.dispose();
     view.dispose();
   });

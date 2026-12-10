@@ -333,6 +333,57 @@ try {
       });
       assert.equal(workflowAfterReopen.ok, true);
       assert.equal((workflowAfterReopen.value as {status: string}).status, 'canceled');
+
+      // Reading notes CRUD through literature plugin backend + core.notes participant.
+      const createdReadingNote = await callOp(context, litKey, 'literature.catalog-save', 'create_runtime_reading_note', {
+        draft: {
+          itemId: itemLeftId,
+          attachmentId,
+          noteType: 'annotation',
+          body: 'Synthetic reading note body',
+          pageIndex: 0,
+          pageLabel: '1',
+          rects: [{x: 0.1, y: 0.2, width: 0.2, height: 0.05}],
+          quoteExact: '',
+          selector: {
+            schemaVersion: 2,
+            attachmentSha256: contentSha,
+            segments: [{pageIndex: 0, rects: [{x: 0.1, y: 0.2, width: 0.2, height: 0.05}], exactText: ''}],
+          },
+        },
+      }, 'req-reading-note-create-1');
+      assert.equal(createdReadingNote.ok, true, JSON.stringify(createdReadingNote));
+      const readingNote = createdReadingNote.value as {id: string; pageId: string; body: string; revision: number; source: {state: string}};
+      assert.equal(readingNote.body, 'Synthetic reading note body');
+      assert.equal(readingNote.source.state, 'exact');
+
+      const fetchedReadingNote = await callOp(context, litKey, 'literature.catalog-read', 'get_runtime_reading_note', {id: readingNote.id});
+      assert.equal(fetchedReadingNote.ok, true);
+      assert.equal((fetchedReadingNote.value as {pageId: string}).pageId, readingNote.pageId);
+
+      const updatedReadingNote = await callOp(context, litKey, 'literature.catalog-save', 'update_runtime_reading_note', {
+        request: {
+          id: readingNote.id,
+          expectedRevision: readingNote.revision,
+          color: '#112233',
+          position: {x: 0.4, y: 0.5, width: 0.1, height: 0.05},
+        },
+      }, 'req-reading-note-update-1');
+      assert.equal(updatedReadingNote.ok, true);
+      assert.equal((updatedReadingNote.value as {color: string; revision: number}).color, '#112233');
+      const nextRev = (updatedReadingNote.value as {revision: number}).revision;
+
+      const listedReadingNotes = await callOp(context, litKey, 'literature.catalog-read', 'list_runtime_reading_notes', {
+        query: {paperId: itemLeftId, status: 'active'},
+      });
+      assert.equal(listedReadingNotes.ok, true);
+      assert.equal((listedReadingNotes.value as {id: string}[]).some(n => n.id === readingNote.id), true);
+
+      const trashedReadingNote = await callOp(context, litKey, 'literature.catalog-save', 'set_runtime_reading_note_status', {
+        request: {id: readingNote.id, status: 'trashed', expectedRevision: nextRev},
+      }, 'req-reading-note-trash-1');
+      assert.equal(trashedReadingNote.ok, true);
+      assert.equal((trashedReadingNote.value as {status: string}).status, 'trashed');
     } finally {
       await runtime.close();
     }
