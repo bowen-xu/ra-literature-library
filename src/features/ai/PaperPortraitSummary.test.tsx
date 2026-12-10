@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { PaperPortraitSummary } from "./PaperPortraitSummary";
-import type { PaperPortraitCandidateV1 } from "@research-assistant/core/ai";
+import type { PaperPortraitCandidateV1 } from "../../domain/ai";
 
 it("keeps a missing portrait compact in its heading while retaining direct generation", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

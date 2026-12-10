@@ -3,7 +3,7 @@ import { useNotificationState } from "@research-assistant/workbench-sdk/feedback
 import { DialogHeading } from "@ariakit/react";
 import { Pencil, Plus, X } from "lucide-react";
 import { useRef, useState, type ReactNode, type RefObject } from "react";
-import { type PortraitTagDimension, type PortraitTagOption } from "@research-assistant/core/ai";
+import { type PortraitTagDimension, type PortraitTagOption } from "../../domain/ai";
 import { ActionMenu, ActionMenuItem } from "@research-assistant/workbench-sdk/overlay";
 
 export function PortraitTagMenu({ dimension, title, tags, disabled, onSaveTags, trigger, finalFocus }: {

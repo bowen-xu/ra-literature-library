@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { AiCandidate } from "@research-assistant/core/ai";
+import type { AiCandidate } from "../../domain/ai";
 
 /**
  * Mirrors durable inspection events into the current review card. The database remains the

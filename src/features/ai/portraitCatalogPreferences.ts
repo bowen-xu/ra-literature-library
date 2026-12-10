@@ -1,4 +1,4 @@
-import { DEFAULT_PORTRAIT_CATALOG, decodePortraitCatalog, type PortraitCatalog } from "@research-assistant/core/ai";
+import { DEFAULT_PORTRAIT_CATALOG, decodePortraitCatalog, type PortraitCatalog } from "../../domain/ai";
 import { getAppStorage } from "@research-assistant/workbench-sdk/storage";
 const KEY = "research-assistant.portrait-catalog.v1";
 export function loadPortraitCatalog(): PortraitCatalog {

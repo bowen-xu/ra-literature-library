@@ -1,16 +1,9 @@
 import { notify } from "@research-assistant/workbench-sdk/feedback";
-import { overviewFieldTitle } from "@research-assistant/core/ai";
+import { overviewFieldTitle } from "../../domain/ai";
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
-import type {
-  AiCandidate,
-  AiRun,
-  AiTaskPreview,
-  AiTaskSpecDraft,
-  LlmModelSelection,
-  OverviewFieldId,
-  PaperOverviewUnitCandidateV1,
-} from "@research-assistant/core/ai";
+import type { AiRun, AiTaskPreview, AiTaskSpecDraft, LlmModelSelection } from "@research-assistant/core/ai";
+import type { AiCandidate, OverviewFieldId, PaperOverviewUnitCandidateV1 } from "../../domain/ai";
 
 import type { AiAssistanceGateway } from "@research-assistant/workbench-sdk/ai-assistance";
 import { aiAssistanceErrorMessage } from "@research-assistant/workbench-sdk/ai-assistance";

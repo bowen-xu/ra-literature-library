@@ -1,4 +1,4 @@
-import type { AiCandidate } from "@research-assistant/core/ai";
+import type { AiCandidate } from "../../domain/ai";
 import type { LiteratureAiCandidateGateway } from "../../services/aiCandidateGateway";
 import { subscribePaperReadingChanged } from "./readingPanelEvents";
 

@@ -1,5 +1,5 @@
 import { PortraitClassification } from "./PortraitClassification";
-import { catalogDimensions, type PaperPortraitCandidateV1, type PortraitCatalog, type PortraitTagCatalog, type PortraitTagDimension } from "@research-assistant/core/ai";
+import { catalogDimensions, type PaperPortraitCandidateV1, type PortraitCatalog, type PortraitTagCatalog, type PortraitTagDimension } from "../../domain/ai";
 
 export function PaperPortraitDimensions({ portrait, catalog, disabled, catalogDisabled, onChange, onSaveTags }: {
   readonly portrait: PaperPortraitCandidateV1 | undefined; readonly catalog: PortraitCatalog; readonly disabled: boolean; readonly catalogDisabled: boolean;

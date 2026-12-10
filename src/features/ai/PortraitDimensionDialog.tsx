@@ -3,7 +3,7 @@ import { useNotificationState } from "@research-assistant/workbench-sdk/feedback
 import { DialogHeading } from "@ariakit/react";
 import { useRef, useState, type RefObject } from "react";
 import { X } from "lucide-react";
-import { catalogDimensions, type CustomPortraitDimension, type PortraitCatalog } from "@research-assistant/core/ai";
+import { catalogDimensions, type CustomPortraitDimension, type PortraitCatalog } from "../../domain/ai";
 
 export function PortraitDimensionDialog({ catalog, finalFocus, onSave, onClose }: {
   readonly catalog: PortraitCatalog;

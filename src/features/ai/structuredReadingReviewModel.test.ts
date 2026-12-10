@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AiCandidate, PaperOverviewUnitCandidateV1 } from "@research-assistant/core/ai";
+import type { AiCandidate, PaperOverviewUnitCandidateV1 } from "../../domain/ai";
 
 import {
   candidateBelongsToPaper,

@@ -1,4 +1,5 @@
-import { overviewFieldTitle, type AiCandidate, type AiEvidenceItem, type PaperTemplateSnapshot, type PaperOverviewFieldV1 } from "@research-assistant/core/ai";
+import { type AiEvidenceItem } from "@research-assistant/core/ai";
+import { overviewFieldTitle, type AiCandidate, type PaperTemplateSnapshot, type PaperOverviewFieldV1 } from "../../domain/ai";
 import { candidateBelongsToPaper } from "./structuredReadingReviewModel";
 
 export interface ReadingFieldSource {

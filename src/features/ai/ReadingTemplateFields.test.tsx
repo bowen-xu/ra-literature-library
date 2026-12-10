@@ -2,7 +2,7 @@
 import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
-import type { PortraitTemplateField } from "@research-assistant/core/ai";
+import type { PortraitTemplateField } from "../../domain/ai";
 import { ReadingTemplateFields } from "./ReadingTemplateFields";
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

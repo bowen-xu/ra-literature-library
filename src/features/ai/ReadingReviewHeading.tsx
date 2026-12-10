@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import type { AiCandidate, AiOverviewFieldConfirmation } from "@research-assistant/core/ai";
+import type { AiCandidate, AiOverviewFieldConfirmation } from "../../domain/ai";
 import { aiAssistanceErrorMessage } from "@research-assistant/workbench-sdk/ai-assistance";
 import { notify } from "@research-assistant/workbench-sdk/feedback";
 import { resolveLiteratureAiCandidateGateway, type LiteratureAiCandidateGateway } from "../../services/aiCandidateGateway";

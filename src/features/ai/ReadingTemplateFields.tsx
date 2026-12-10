@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import type { PortraitTemplateField } from "@research-assistant/core/ai";
+import type { PortraitTemplateField } from "../../domain/ai";
 import { ReorderableListRow, ReorderDragHandle } from "@research-assistant/workbench-sdk/reorder";
 import { ControlHint } from "@research-assistant/workbench-sdk/overlay";
 import { usePointerReorder } from "@research-assistant/workbench-sdk/reorder";

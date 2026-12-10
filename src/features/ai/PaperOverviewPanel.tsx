@@ -5,12 +5,13 @@ import { usePaperStructuredResources } from "./resources/usePaperStructuredResou
 import { StructuredResourceReview } from "./resources/StructuredResourceReview";
 import { prepareInitialReadingTemplate } from "./resources/prepareInitialReadingTemplate";
 import { useNotificationState } from "@research-assistant/workbench-sdk/feedback";
-import type { PaperTemplateSnapshot } from "@research-assistant/core/ai";
+import type { PaperTemplateSnapshot } from "../../domain/ai";
 import { TemplateReadingRecords } from "./TemplateReadingRecords";
 import { PaperPortraitPanel, type PortraitTemplateState } from "./PaperPortraitPanel";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Sparkles, Trash2, RefreshCw, Square } from "lucide-react";
-import type { AiCandidate, AiTaskSpecDraft, LlmModelSelection } from "@research-assistant/core/ai";
+import type { AiTaskSpecDraft, LlmModelSelection } from "@research-assistant/core/ai";
+import type { AiCandidate } from "../../domain/ai";
 import type { PaperAnalysisWorkflow } from "../../services/paperReadingTypes";
 import type { LiteratureItem } from "@research-assistant/core/literature";
 import type {

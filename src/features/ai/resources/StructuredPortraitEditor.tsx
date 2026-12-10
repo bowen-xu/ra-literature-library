@@ -1,8 +1,6 @@
 import { Redo2, Undo2 } from "lucide-react";
 import { useImperativeHandle, type Ref } from "react";
-import type {
-  PaperPortraitCandidateV1, PortraitCatalog, PortraitTagCatalog, PortraitTagDimension,
-} from "@research-assistant/core/ai";
+import type { PaperPortraitCandidateV1, PortraitCatalog, PortraitTagCatalog, PortraitTagDimension } from "../../../domain/ai";
 import type { StructuredResource } from "@research-assistant/core/structured-resources";
 import type { StructuredResourceGateway } from "@research-assistant/workbench-sdk/structured-resources";
 import { PaperPortraitDimensions } from "../PaperPortraitDimensions";

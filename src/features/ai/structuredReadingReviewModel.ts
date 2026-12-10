@@ -1,10 +1,4 @@
-import type {
-  AiCandidate,
-  AiCitationAssessment,
-  PaperOverviewFieldV1,
-  PaperOverviewUnitCandidateV1,
-  OverviewFieldId,
-} from "@research-assistant/core/ai";
+import type { AiCandidate, AiCitationAssessment, PaperOverviewFieldV1, PaperOverviewUnitCandidateV1, OverviewFieldId } from "../../domain/ai";
 import type { ContentTrustStatus } from "@research-assistant/core/content-trust";
 
 export function overviewPayload(candidate: AiCandidate): PaperOverviewUnitCandidateV1 | undefined {

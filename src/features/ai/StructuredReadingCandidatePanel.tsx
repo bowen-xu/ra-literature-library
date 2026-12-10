@@ -1,6 +1,6 @@
 import { useState, type CSSProperties, type Dispatch, type SetStateAction } from "react";
 import { Check } from "lucide-react";
-import { overviewFieldTitle, type PaperTemplateSnapshot, type AiCandidate, type OverviewFieldId, type PaperOverviewUnitCandidateV1 } from "@research-assistant/core/ai";
+import { overviewFieldTitle, type PaperTemplateSnapshot, type AiCandidate, type OverviewFieldId, type PaperOverviewUnitCandidateV1 } from "../../domain/ai";
 import type { LiteratureItem } from "@research-assistant/core/literature";
 import type { StructuredReadingUnit } from "../../domain/knowledge/index";
 import { ContentTrustIndicator } from "@research-assistant/workbench-sdk/ui";

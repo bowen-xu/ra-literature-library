@@ -1,5 +1,5 @@
 import type { Ref } from "react";
-import { portraitDimensions, type PaperPortraitCandidateV1 } from "@research-assistant/core/ai";
+import { portraitDimensions, type PaperPortraitCandidateV1 } from "../../domain/ai";
 import { MessagesSquare, ScanText, Sparkles, X } from "lucide-react";
 import { ControlHint } from "@research-assistant/workbench-sdk/overlay";
 

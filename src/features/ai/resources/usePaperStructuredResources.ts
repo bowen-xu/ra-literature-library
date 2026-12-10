@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { StructuredResource } from "@research-assistant/core/structured-resources";
-import { decodePaperTemplateSnapshot, type PaperTemplateSnapshot, type AiEvidenceItem } from "@research-assistant/core/ai";
+import { type AiEvidenceItem } from "@research-assistant/core/ai";
+import { decodePaperTemplateSnapshot, type PaperTemplateSnapshot } from "../../../domain/ai";
 import { getStructuredResourceGateway } from "@research-assistant/workbench-sdk/structured-resources";
 import { getRuntimeEnvironment, ensureRuntimeStructuredResources } from "@research-assistant/workbench-sdk/environment";
 import { publishPaperReadingChanged, subscribePaperReadingChanged } from "../readingPanelEvents";

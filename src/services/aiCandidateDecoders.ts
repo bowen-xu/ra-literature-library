@@ -1,17 +1,6 @@
-import { validatePortraitQuotes } from "@research-assistant/core/ai";
-import {
-  decodeAiCandidatePayload,
-  type AiCandidate,
-  type AiAttentionFeedback,
-  type AiCandidateRevision,
-  type AiCandidateSummaryVersion,
-  type AiCitationAssessment,
-  type AiEvidenceBundle,
-  type AiEvidenceItem,
-  type AiOverviewFieldConfirmation,
-  type AiReviewDecision,
-  type AiSuggestionItemDecision,
-} from "@research-assistant/core/ai";
+import { validatePortraitQuotes } from "../domain/ai";
+import { type AiEvidenceItem } from "@research-assistant/core/ai";
+import { decodeAiCandidatePayload, type AiCandidate, type AiAttentionFeedback, type AiCandidateRevision, type AiCandidateSummaryVersion, type AiCitationAssessment, type AiEvidenceBundle, type AiOverviewFieldConfirmation, type AiReviewDecision, type AiSuggestionItemDecision } from "../domain/ai";
 import type { AiOverviewConfirmationBatch, AiOverviewConfirmationResult } from "./aiCandidateGateway";
 
 type JsonRecord = Readonly<Record<string, unknown>>;

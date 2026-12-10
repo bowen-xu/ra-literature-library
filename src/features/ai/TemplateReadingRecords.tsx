@@ -2,7 +2,7 @@ import { Check } from "lucide-react";
 import { ControlHint } from "@research-assistant/workbench-sdk/overlay";
 import { aiAssistanceErrorMessage } from "@research-assistant/workbench-sdk/ai-assistance";
 import { useState, type CSSProperties } from "react";
-import type { PaperTemplateSnapshot, AiCandidate } from "@research-assistant/core/ai";
+import type { PaperTemplateSnapshot, AiCandidate } from "../../domain/ai";
 import type { StructuredReadingUnit } from "../../domain/knowledge/index";
 import type { ResearchKnowledgeGateway } from "../../services/knowledgeGateway";
 import { researchKnowledgeErrorMessage } from "../../services/knowledgeGateway";

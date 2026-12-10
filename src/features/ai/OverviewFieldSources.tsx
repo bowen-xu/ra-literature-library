@@ -1,5 +1,6 @@
 import { ArrowUpRight } from "lucide-react";
-import type { AiCandidate, AiEvidenceItem, PaperOverviewFieldV1 } from "@research-assistant/core/ai";
+import type { AiEvidenceItem } from "@research-assistant/core/ai";
+import type { AiCandidate, PaperOverviewFieldV1 } from "../../domain/ai";
 import { aiAssistanceErrorMessage } from "@research-assistant/workbench-sdk/ai-assistance";
 import { notify } from "@research-assistant/workbench-sdk/feedback";
 import { ControlHint } from "@research-assistant/workbench-sdk/overlay";

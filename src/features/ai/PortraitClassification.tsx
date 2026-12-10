@@ -2,7 +2,7 @@ import { Plus, X } from "lucide-react";
 import { ActionMenu, ActionMenuItem } from "@research-assistant/workbench-sdk/overlay";
 import { PortraitTagMenu } from "./PortraitTagMenu";
 import { SettingRow } from "@research-assistant/workbench-sdk/settings";
-import { portraitTagDefinition, togglePortraitTag, type PaperPortraitCandidateV1, type PortraitCatalog, type PortraitTagCatalog, type PortraitTagDimension } from "@research-assistant/core/ai";
+import { portraitTagDefinition, togglePortraitTag, type PaperPortraitCandidateV1, type PortraitCatalog, type PortraitTagCatalog, type PortraitTagDimension } from "../../domain/ai";
 
 export function PortraitClassification({ portrait, catalog, dimension, title, disabled, catalogDisabled, onChange, onSaveTags }: {
   readonly portrait: PaperPortraitCandidateV1 | undefined; readonly catalog: PortraitCatalog; readonly dimension: PortraitTagDimension; readonly title: string; readonly disabled: boolean;

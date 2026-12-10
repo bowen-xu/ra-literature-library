@@ -1,12 +1,33 @@
 import type { AgentReferenceInput } from "@research-assistant/core/agent";
-import type {
-  LlmModelSelection,
-  LlmProviderId,
-  LlmReasoningEffort,
-  PaperAiReadingContextItem,
-  PaperAiReadingRegion,
-  PaperTemplateRef,
-} from "@research-assistant/core/ai";
+import type { LlmModelSelection, LlmProviderId, LlmReasoningEffort } from "@research-assistant/core/ai";
+import type { PaperTemplateRef } from "../domain/ai";
+
+export interface PaperAiReadingRegion {
+  readonly pageIndex: number;
+  readonly rect: {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+  };
+}
+
+export interface PaperAiReadingContextItem {
+  readonly id: string;
+  readonly paperId: string;
+  readonly attachmentId: string;
+  readonly contentSha256: string;
+  readonly parseRunId: string;
+  readonly rawRef: string;
+  readonly kind: "text" | "table" | "picture" | "group" | "key_value" | "form" | "field" | "field_region";
+  readonly label?: string;
+  readonly pageIndex?: number;
+  readonly regions: readonly PaperAiReadingRegion[];
+  readonly charspan?: readonly [number, number];
+  readonly sourceTextHash?: string;
+  readonly text?: string;
+  readonly tableJson?: unknown;
+}
 
 export type PaperAnalysisWorkflowStatus =
   | "preparing" | "overview_running" | "overview_ready" | "concepts_running"

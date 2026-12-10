@@ -1,4 +1,4 @@
-import { decodePaperTemplateSnapshot, type PaperTemplateSnapshot } from "@research-assistant/core/ai";
+import { decodePaperTemplateSnapshot, type PaperTemplateSnapshot } from "../../../domain/ai";
 import type { StructuredResourceGateway } from "@research-assistant/workbench-sdk/structured-resources";
 
 /** Each explicit extraction uses current template content; the run freezes its snapshot. */

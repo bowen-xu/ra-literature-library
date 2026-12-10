@@ -1,7 +1,7 @@
 import { ChevronDown, Copy, Download } from "lucide-react";
 import type { CitationStyle, StructuredExportFormat } from "@research-assistant/core/citation";
 import { ActionMenu, ActionMenuItem } from "@research-assistant/workbench-sdk/overlay";
-import { CitationStyleSelect } from "@research-assistant/workbench-sdk/ui";
+import { CitationStyleSelect } from "./CitationStyleSelect";
 import "./LiteratureCitationActions.css";
 
 export function LiteratureCitationActions({ style, onStyleChange, onCopy, onExport }: {

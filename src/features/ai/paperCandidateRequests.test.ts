@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { expect, it, vi } from "vitest";
-import type { AiCandidate } from "@research-assistant/core/ai";
+import type { AiCandidate } from "../../domain/ai";
 import { overviewCandidate } from "./paperOverviewTestFixtures";
 import { invalidatePaperCandidateRequest, loadPaperCandidates } from "./paperCandidateRequests";
 import { publishPaperReadingChanged, subscribePaperReadingChanged } from "./readingPanelEvents";

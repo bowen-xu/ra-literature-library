@@ -1,9 +1,4 @@
-import type {
-  AiCandidate,
-  AiCandidateRevisionDraft,
-  AiOverviewConfirmationScopeKind,
-  AiOverviewFieldConfirmation,
-} from "@research-assistant/core/ai";
+import type { AiCandidate, AiCandidateRevisionDraft, AiOverviewConfirmationScopeKind, AiOverviewFieldConfirmation } from "../domain/ai";
 
 export interface AiOverviewConfirmationBatch {
   readonly id: string;

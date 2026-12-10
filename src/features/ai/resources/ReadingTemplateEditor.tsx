@@ -1,4 +1,4 @@
-import type { PortraitTemplateField } from "@research-assistant/core/ai";
+import type { PortraitTemplateField } from "../../../domain/ai";
 import { ReadingTemplateFields } from "../ReadingTemplateFields";
 import { SettingGroup, SettingRow } from "@research-assistant/workbench-sdk/settings";
 

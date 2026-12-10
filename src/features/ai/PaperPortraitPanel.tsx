@@ -10,11 +10,8 @@ import { ManagedReadingTemplate } from "./resources/ManagedReadingTemplate";
 import { LayoutTemplate, MessagesSquare, Plus, RefreshCw, Sparkles, Settings2, X } from "lucide-react";
 import { DialogHeading } from "@ariakit/react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  DEFAULT_PORTRAIT_CATALOG, portraitGenerationGoal, type CustomPortraitDimension, type PortraitCatalog, type PortraitTagCatalog, type PortraitTagDimension,
-  selectPaperPortraitTemplate, type AiCandidate,
-  type AiTaskSpecDraft, type LlmModelSelection, type PaperPortraitCandidateV1, type PaperTemplateSnapshot,
-} from "@research-assistant/core/ai";
+import { type AiTaskSpecDraft, type LlmModelSelection } from "@research-assistant/core/ai";
+import { DEFAULT_PORTRAIT_CATALOG, portraitGenerationGoal, type CustomPortraitDimension, type PortraitCatalog, type PortraitTagCatalog, type PortraitTagDimension, selectPaperPortraitTemplate, type AiCandidate, type PaperPortraitCandidateV1, type PaperTemplateSnapshot } from "../../domain/ai";
 import type { LiteratureItem } from "@research-assistant/core/literature";
 import type { AiAssistanceGateway } from "@research-assistant/workbench-sdk/ai-assistance";
 import { aiAssistanceErrorMessage } from "@research-assistant/workbench-sdk/ai-assistance";
