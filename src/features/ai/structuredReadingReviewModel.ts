@@ -100,7 +100,7 @@ export function citationReadyOverviewFields(candidate: AiCandidate): readonly Ov
 export function candidateBelongsToPaper(candidate: AiCandidate, paperId: string): boolean {
   return candidate.candidateKind === "paper_overview_unit_v1"
     && candidate.evidenceBundle.items.length > 0
-    && candidate.evidenceBundle.items.every((item) => item.paperId === paperId);
+    && candidate.evidenceBundle.items.every((item) => item.ownerId === paperId);
 }
 
 export function isOverviewCandidateClosed(candidate: AiCandidate): boolean {

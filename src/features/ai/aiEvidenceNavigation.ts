@@ -12,8 +12,8 @@ const sourceStates: Readonly<Record<AiEvidenceItem["currentAnchorStatus"], Readi
 export function readingSourceForAiEvidence(evidence: AiEvidenceItem): ReadingNoteSource {
   return {
     anchorId: evidence.anchorId,
-    paperId: evidence.paperId,
-    paperTitle: evidence.paperTitle,
+    sourceId: evidence.ownerId,
+    sourceTitle: evidence.ownerTitle,
     attachmentId: evidence.attachmentId,
     contentSha256: evidence.contentSha256,
     pageIndex: evidence.pageIndex,

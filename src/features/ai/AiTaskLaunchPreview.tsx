@@ -207,7 +207,7 @@ export function AiTaskLaunchPreview({
               <article key={item.citationKey}>
                 <header><b>{item.citationKey}</b><span>{item.relationKind === "direct_quote" ? "精确引文" : "上下文"}</span></header>
                 <q>{item.relationKind === "direct_quote" ? item.quoteExact : item.contextText}</q>
-                <small>{item.paperTitle} · 第 {item.pageLabel ?? item.pageIndex + 1} 页 · SHA-256 {item.contentSha256.slice(0, 12)}…</small>
+                <small>{item.ownerTitle} · 第 {item.pageLabel ?? item.pageIndex + 1} 页 · SHA-256 {item.contentSha256.slice(0, 12)}…</small>
               </article>
             ))}
           </div>

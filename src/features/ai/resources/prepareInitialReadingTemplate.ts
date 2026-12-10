@@ -4,11 +4,11 @@ import type { StructuredResourceGateway } from "@research-assistant/workbench-sd
 /** Each explicit extraction uses current template content; the run freezes its snapshot. */
 export async function prepareInitialReadingTemplate(gateway:StructuredResourceGateway,paperId:string):Promise<PaperTemplateSnapshot>{
   const rows=await gateway.list(paperId);
-  const reading=rows.find(row=>row.kind==="structuredReading"&&row.paperId===paperId);
+  const reading=rows.find(row=>row.kind==="structuredReading"&&row.ownerId===paperId);
   if(!reading)throw new Error("统一阅读资源尚未恢复，请稍后重试。");
   if(reading.content!==null&&!reading.templateRef)throw new Error("已有阅读正文尚未绑定模板，请在文献画像详情中修复模板。");
   let template=reading.templateRef?await gateway.get(reading.templateRef.resourceId)
-    :rows.find(row=>row.kind==="readingTemplate"&&row.paperId===paperId);
+    :rows.find(row=>row.kind==="readingTemplate"&&row.ownerId===paperId);
   if(!template)throw new Error("请先生成文献画像与本文阅读模板。");
   if(template.draft){
     const draft=template.draft;
@@ -26,12 +26,12 @@ export async function prepareInitialReadingTemplate(gateway:StructuredResourceGa
   const current=(await gateway.list(paperId)).find(row=>row.id===reading.id);
   if(!current)throw new Error("阅读资源已变化，请重试。");
   if(!current.templateRef){
-    await gateway.bindTemplate({paperId,templateId:template.id,templateRevision:template.revision,
+    await gateway.bindTemplate({ownerId:paperId,templateId:template.id,templateRevision:template.revision,
       expectedRevision:current.revision,confirmed:false,requestId:crypto.randomUUID()});
   }else if(current.templateRef.resourceId!==template.id){
     throw new Error("本文采用的模板对象已变化，请重试。");
   }else if(current.templateRef.revision!==template.revision){
-    await gateway.bindTemplate({paperId,templateId:template.id,templateRevision:template.revision,
+    await gateway.bindTemplate({ownerId:paperId,templateId:template.id,templateRevision:template.revision,
       expectedRevision:current.revision,confirmed:true,requestId:crypto.randomUUID()});
   }
   return decodePaperTemplateSnapshot({templateResourceId:template.id,templateResourceRevision:template.revision,

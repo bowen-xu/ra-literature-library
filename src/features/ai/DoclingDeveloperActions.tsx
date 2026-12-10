@@ -51,7 +51,7 @@ export function DoclingDeveloperActions({ gateway: providedGateway, item }: { re
     setBusy(true);
     try {
       const attachment = attachments.find(value => value.id === attachmentId);
-      const result = await runDoclingParse(gateway, item.id, attachmentId, { paperTitle: item.title, fileName: attachment?.displayName ?? "PDF" });
+      const result = await runDoclingParse(gateway, item.id, attachmentId, { sourceTitle: item.title, fileName: attachment?.displayName ?? "PDF" });
       if (result) {
         publishPaperReadingChanged(item.id, "docling-parse");
       }

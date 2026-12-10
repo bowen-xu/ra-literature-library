@@ -77,7 +77,7 @@ export function usePaperStructuredResources(paperId: string) {
     let active = true;
     subscribed.current = false;
     const subscription = gateway.subscribeChanges(change => {
-      if (active && (change.paperId === paperId || change.paperId === null))
+      if (active && (change.ownerId === paperId || change.ownerId === null))
         void reload();
     });
     void subscription.then(() => { if (active) subscribed.current = true; }).catch(reason => {
@@ -112,6 +112,6 @@ export function usePaperStructuredResources(paperId: string) {
     sources,
     portrait: resources?.find(resource => resource.kind === "portrait"),
     reading: resources?.find(resource => resource.kind === "structuredReading"),
-    paperTemplate: resources?.find(resource => resource.kind === "readingTemplate" && resource.paperId === paperId),
+    paperTemplate: resources?.find(resource => resource.kind === "readingTemplate" && resource.ownerId === paperId),
   };
 }

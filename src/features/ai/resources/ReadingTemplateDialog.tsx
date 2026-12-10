@@ -16,14 +16,14 @@ export interface ReadingTemplateDialogProps {
 }
 export function visibleReadingTemplates(resources:readonly StructuredResource[],initialResourceId?:string):readonly StructuredResource[]{
   return resources.filter(resource=>resource.kind==="readingTemplate"&&(resource.id===initialResourceId||
-    !resource.paperId&&(!initialResourceId||resource.content!==null)));
+    !resource.ownerId&&(!initialResourceId||resource.content!==null)));
 }
 export function ReadingTemplateDialog({initialResourceId,paperReading,onChanged,onClose,gateway=getStructuredResourceGateway(),hbsGateway,disabled=false}:ReadingTemplateDialogProps){
   const [rows,setRows]=useState<readonly StructuredResource[]>([]),[selected,setSelected]=useState(initialResourceId??"");
   const [busy,setBusy]=useState(false),[locked,setLocked]=useState(false),[newTitle,setNewTitle]=useState("");
   const generation=useRef(0);
   const resource=rows.find(value=>value.id===selected);
-  const paperScope=paperReading!==undefined||resource?.paperId!==undefined,title=paperScope?"本文阅读模板":"全局阅读模板";
+  const paperScope=paperReading!==undefined||resource?.ownerId!==undefined,title=paperScope?"本文阅读模板":"全局阅读模板";
   useEffect(()=>{
     let active=true;
     async function reload():Promise<void>{

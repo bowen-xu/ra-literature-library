@@ -29,8 +29,8 @@ export function ReadingNoteResearchActions({ note, project, disabled = false }: 
         ...value,
         anchorId: note.source.anchorId,
       }, {
-        paperId: note.source.paperId,
-        paperTitle: note.source.paperTitle,
+        paperId: note.source.sourceId,
+        paperTitle: note.source.sourceTitle,
         attachmentId: note.source.attachmentId,
         contentSha256: note.source.contentSha256,
         pageIndex: note.source.pageIndex,
@@ -52,7 +52,7 @@ export function ReadingNoteResearchActions({ note, project, disabled = false }: 
     try {
       await gateway.saveReadingUnit({
         ...(project === undefined ? {} : { projectId: project.id }),
-        paperId: note.source.paperId,
+        paperId: note.source.sourceId,
         anchorId: note.source.anchorId,
         evidenceStance: "context",
         evidenceRationale: "由用户从阅读笔记创建",

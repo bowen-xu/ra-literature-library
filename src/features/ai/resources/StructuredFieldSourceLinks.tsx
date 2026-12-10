@@ -18,7 +18,7 @@ export const StructuredFieldSourceLinks = memo(function StructuredFieldSourceLin
   return (
     <div className="reading-field-sources" aria-label="字段的原文引用">
       {sources.map((source, index) => (
-        <ControlHint key={source.id} content={`${source.evidence.paperTitle} · ${source.evidence.quoteExact}`}>
+        <ControlHint key={source.id} content={`${source.evidence.ownerTitle} · ${source.evidence.quoteExact}`}>
           <button type="button" aria-label={`${source.fieldTitle}原文 ${index + 1}`} onClick={() => {
             if (["stale", "missing"].includes(source.evidence.currentAnchorStatus)) {
               notify.error("来源已变化或不可用，请重新核对。");

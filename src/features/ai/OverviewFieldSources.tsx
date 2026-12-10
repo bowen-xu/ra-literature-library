@@ -34,7 +34,7 @@ export function OverviewFieldSources({ candidate, field, gateway, onChanged, onO
   if (first === undefined) return null;
   if (!inline) return <ControlHint content={`${label} · 第 ${first.evidence.pageLabel ?? first.evidence.pageIndex + 1} 页`}><button type="button" className="reading-icon-action" aria-label={label} onClick={() => void inspect(first.evidence)}><ArrowUpRight size={15} aria-hidden="true" /></button></ControlHint>;
   return <div className="reading-field-sources" aria-label={`${first.fieldTitle}的原文引用`}>
-    {sources.map((source, index) => <ControlHint key={source.id} content={`${source.evidence.paperTitle} · 第 ${source.evidence.pageLabel ?? source.evidence.pageIndex + 1} 页${source.evidence.currentAnchorStatus === "page_level" ? " · 页级定位" : ""}`}>
+    {sources.map((source, index) => <ControlHint key={source.id} content={`${source.evidence.ownerTitle} · 第 ${source.evidence.pageLabel ?? source.evidence.pageIndex + 1} 页${source.evidence.currentAnchorStatus === "page_level" ? " · 页级定位" : ""}`}>
       <button type="button" aria-label={`${first.fieldTitle}原文 ${index + 1} · 第 ${source.evidence.pageLabel ?? source.evidence.pageIndex + 1} 页`} onClick={() => void inspect(source.evidence)}>
         <ArrowUpRight size={12} aria-hidden="true" />{index + 1} · p{source.evidence.pageLabel ?? source.evidence.pageIndex + 1}
       </button>

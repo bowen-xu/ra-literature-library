@@ -292,7 +292,7 @@ export function LiteratureWorkspace({ active = true, navigationTabId, onNavigate
   useEffect(() => {
     if (openSource === undefined || !sessionsReady) return;
     let active = true;
-    void gateway.get(openSource.paperId).then((item) => {
+    void gateway.get(openSource.sourceId).then((item) => {
       if (!active) return;
       const attachment = item.attachments.find((candidate) => candidate.id === openSource.attachmentId);
       setFilter("all");

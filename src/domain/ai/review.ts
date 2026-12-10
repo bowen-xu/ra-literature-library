@@ -1,4 +1,6 @@
+import type { AiEvidenceItem } from "@research-assistant/core/ai";
 import type { AiCandidatePayloadV1 } from "./schema";
+export type { AiEvidenceItem };
 
 export type AiCandidateReviewState =
   | "unreviewed"
@@ -16,27 +18,6 @@ export type AiReviewAction =
   | "reject"
   | "defer"
   | "request_more_evidence";
-
-export interface AiEvidenceItem {
-  readonly id: string;
-  readonly citationKey: string;
-  readonly ordinal: number;
-  readonly anchorId: string;
-  readonly paperId: string;
-  readonly paperTitle: string;
-  readonly attachmentId: string;
-  readonly contentSha256: string;
-  readonly pageIndex: number;
-  readonly pageLabel?: string;
-  readonly quoteExact: string;
-  readonly quotePrefix: string;
-  readonly quoteSuffix: string;
-  readonly contextText: string;
-  readonly relationKind: "direct_quote" | "context";
-  readonly validationStatus: "valid" | "invalid";
-  readonly currentAnchorStatus: AiAnchorStatus;
-  readonly createdAt: string;
-}
 
 export type AiAnchorStatus = "exact" | "page_level" | "stale" | "missing";
 

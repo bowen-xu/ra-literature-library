@@ -24,7 +24,7 @@ export function loadPaperCandidates(gateway: Gateway, paperId: string): Promise<
   if (existing) return existing;
   const pending = Promise.resolve().then(() => gateway.listCandidates(undefined, { paperId }))
     .then(candidates => candidates.filter(candidate => candidate.evidenceBundle.items.length > 0 &&
-      candidate.evidenceBundle.items.every(source => source.paperId === paperId)))
+      candidate.evidenceBundle.items.every(source => source.ownerId === paperId)))
     .finally(() => { unsubscribe(); if (papers.get(paperId) === pending) papers.delete(paperId); });
   // Invalidate in capture phase before any view's refresh listener can reuse it.
   const unsubscribe = subscribePaperReadingChanged(paperId, () => {

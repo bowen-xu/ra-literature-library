@@ -33,10 +33,30 @@ export type SourceStructuredResourcesService = StructuredResourceGateway & {
 const CAPABILITY = "literature.structured-resources";
 const CHANGE_EVENT = "research-assistant:structured-resource-changed";
 
+function mapBackendResource(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
+  const record = raw as Record<string, unknown>;
+  if ("paperId" in record && !("ownerId" in record)) {
+    const {paperId, ...rest} = record;
+    return {...rest, ownerId: paperId};
+  }
+  return raw;
+}
+
+function mapBackendResourceList(raw: unknown): unknown {
+  return Array.isArray(raw) ? raw.map(mapBackendResource) : raw;
+}
+
+function mapBackendWriteResult(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
+  const record = raw as Record<string, unknown>;
+  return {...record, resource: mapBackendResource(record.resource)};
+}
+
 function notifyChange(resource: StructuredResource): void {
   if (typeof window === "undefined") return;
   window.dispatchEvent(new CustomEvent(CHANGE_EVENT, {
-    detail: {resourceId: resource.id, paperId: resource.paperId ?? null},
+    detail: {resourceId: resource.id, ownerId: resource.ownerId ?? null},
   }));
 }
 
@@ -118,52 +138,53 @@ export function createRuntimeStructuredResourcesService(transport: PluginTranspo
     subscribeChanges: async changed => {
       if (typeof window === "undefined") return () => {};
       const handler = (event: Event) => {
-        const detail = (event as CustomEvent<{resourceId: string; paperId: string | null}>).detail;
+        const detail = (event as CustomEvent<{resourceId: string; ownerId?: string | null; paperId?: string | null}>).detail;
         if (detail && typeof detail.resourceId === "string") {
-          changed({resourceId: detail.resourceId, paperId: detail.paperId ?? null});
+          changed({resourceId: detail.resourceId, ownerId: detail.ownerId ?? detail.paperId ?? null});
         }
       };
       window.addEventListener(CHANGE_EVENT, handler);
       return () => window.removeEventListener(CHANGE_EVENT, handler);
     },
     createTemplate: async (title: string, requestId: string) => {
-      const resource = decodeStructuredResource(await mutateOp(transport, "create_runtime_structured_template", {title, requestId}, "new-template", true));
+      const resource = decodeStructuredResource(mapBackendResource(await mutateOp(transport, "create_runtime_structured_template", {title, requestId}, "new-template", true)));
       notifyChange(resource);
       return resource;
     },
-    list: async (paperId?: string) =>
-      decodeStructuredResourceList(await callOp(transport, "list_runtime_structured_resources", {paperId: paperId ?? null}, crypto.randomUUID())),
+    list: async (ownerId?: string) =>
+      decodeStructuredResourceList(mapBackendResourceList(await callOp(transport, "list_runtime_structured_resources", {paperId: ownerId ?? null}, crypto.randomUUID()))),
     get: async (resourceId: string) =>
-      decodeStructuredResource(await callOp(transport, "get_runtime_structured_resource", {resourceId})),
+      decodeStructuredResource(mapBackendResource(await callOp(transport, "get_runtime_structured_resource", {resourceId}))),
     getVersion: async (resourceId: string, revision: number) =>
-      decodeStructuredResource(await callOp(transport, "get_runtime_structured_resource_version", {resourceId, revision})),
+      decodeStructuredResource(mapBackendResource(await callOp(transport, "get_runtime_structured_resource_version", {resourceId, revision}))),
     getSources: async (resourceId: string): Promise<readonly StructuredResourceEvidence[]> => {
       const raw = await callOp<unknown>(transport, "get_runtime_structured_resource_sources", {resourceId});
       if (!Array.isArray(raw)) throw new Error("资源来源回执无效");
       return raw as readonly StructuredResourceEvidence[];
     },
     write: async (draft: StructuredResourceWrite): Promise<StructuredWriteResult> => {
-      const result = decodeStructuredWriteResult(await mutateOp(transport, "write_runtime_structured_resource", draft, draft.resourceId));
+      const result = decodeStructuredWriteResult(mapBackendWriteResult(await mutateOp(transport, "write_runtime_structured_resource", draft, draft.resourceId)));
       notifyChange(result.resource);
       return result;
     },
     review: async (draft: StructuredReviewRequest): Promise<StructuredResource> => {
-      const resource = decodeStructuredResource(await mutateOp(transport, "review_runtime_structured_resource", draft, draft.resourceId));
+      const resource = decodeStructuredResource(mapBackendResource(await mutateOp(transport, "review_runtime_structured_resource", draft, draft.resourceId)));
       notifyChange(resource);
       return resource;
     },
     restoreHistory: async (draft: StructuredHistoryRequest): Promise<StructuredResource> => {
-      const resource = decodeStructuredResource(await mutateOp(transport, "restore_runtime_structured_resource_history", draft, draft.resourceId));
+      const resource = decodeStructuredResource(mapBackendResource(await mutateOp(transport, "restore_runtime_structured_resource_history", draft, draft.resourceId)));
       notifyChange(resource);
       return resource;
     },
     bindTemplate: async (draft: StructuredTemplateBinding): Promise<StructuredResource> => {
-      const resource = decodeStructuredResource(await mutateOp(transport, "bind_runtime_structured_template", draft, draft.paperId));
+      const wireDraft = {...draft, paperId: draft.ownerId};
+      const resource = decodeStructuredResource(mapBackendResource(await mutateOp(transport, "bind_runtime_structured_template", wireDraft, draft.ownerId)));
       notifyChange(resource);
       return resource;
     },
     importLegacy: async (draft: StructuredLegacyImport): Promise<readonly StructuredResource[]> =>
-      decodeStructuredResourceList(await callOp(transport, "import_runtime_structured_legacy", {draft}, draft.requestId)),
+      decodeStructuredResourceList(mapBackendResourceList(await callOp(transport, "import_runtime_structured_legacy", {draft: {...draft, paperId: draft.ownerId}}, draft.requestId))),
     importStartup: async (draft: StructuredStartupImport): Promise<StructuredStartupImportResult> => {
       const value = await callOp<Record<string, unknown>>(
         transport,
@@ -171,16 +192,24 @@ export function createRuntimeStructuredResourcesService(transport: PluginTranspo
         {draft: {catalog: draft.catalog, presentations: draft.presentations}},
         crypto.randomUUID(),
       );
+      const rawOwnerIds = value?.ownerIds ?? value?.paperIds;
+      const rawImportedCount = value?.importedOwnerCount ?? value?.importedPaperCount;
+      const rawDeferredIds = value?.deferredOwnerIds ?? value?.deferredPaperIds;
       if (
         !value || typeof value !== "object"
-        || !Array.isArray(value.paperIds)
-        || value.paperIds.some(id => typeof id !== "string")
-        || !Number.isSafeInteger(value.importedPaperCount)
+        || !Array.isArray(rawOwnerIds)
+        || rawOwnerIds.some(id => typeof id !== "string")
+        || !Number.isSafeInteger(rawImportedCount)
         || !Number.isSafeInteger(value.importedTemplateCount)
       ) {
         throw new Error("启动迁移回执无效");
       }
-      return value as unknown as StructuredStartupImportResult;
+      return {
+        ownerIds: rawOwnerIds as readonly string[],
+        importedOwnerCount: rawImportedCount as number,
+        importedTemplateCount: value.importedTemplateCount as number,
+        ...(Array.isArray(rawDeferredIds) ? {deferredOwnerIds: rawDeferredIds as readonly string[]} : {}),
+      };
     },
   };
 }

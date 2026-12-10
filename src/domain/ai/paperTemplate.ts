@@ -8,7 +8,7 @@ export function selectPaperPortraitTemplate(candidates: readonly AiCandidate[], 
 } | undefined {
   const eligible = candidates.filter(candidate => candidate.candidateKind === "paper_portrait_v1"
     && candidate.validationStatus === "valid" && candidate.reviewState !== "rejected"
-    && candidate.evidenceBundle.items.length > 0 && candidate.evidenceBundle.items.every(source => source.paperId === paperId));
+    && candidate.evidenceBundle.items.length > 0 && candidate.evidenceBundle.items.every(source => source.ownerId === paperId));
   const confirmed = eligible.flatMap(candidate => candidate.decisions.filter(decision => ["accept_unchanged", "accept_after_edit"].includes(decision.action))
     .map(decision => ({ candidate, decision })))
     .sort((a, b) => b.decision.createdAt.localeCompare(a.decision.createdAt) || b.decision.id.localeCompare(a.decision.id))[0];

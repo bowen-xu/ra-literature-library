@@ -1,6 +1,8 @@
 import {LibraryBig} from "lucide-react";
 import {createElement} from "react";
 import "./plugin.css";
+import {registerSourceReferenceRoot} from "@research-assistant/core/source";
+import {registerSystemDocumentPath} from "@research-assistant/core/agent";
 import {isDesktopRuntime} from "@research-assistant/workbench-sdk/environment";
 import type {PluginActivationContext} from "@research-assistant/workbench-sdk/activation";
 import type {AgentDomainExtensionFacets, AgentExtensionRequest} from "@research-assistant/workbench-sdk/agent-extensions";
@@ -41,6 +43,8 @@ function literatureAgentExtensions(): AgentDomainExtensionFacets {
 
 /** Register the original production tree and source actions in the same owner. */
 export function activate(context: PluginActivationContext): void {
+  for (const kind of ["paper", "paperGroup", "paperMetadata", "paperNotes"]) registerSourceReferenceRoot(kind, "library");
+  registerSystemDocumentPath("generate-paper-portrait", "skills/generate-paper-portrait/SKILL.md");
   // Without a packaged host, browser and preview ports keep their own resolution.
   const {transport} = context;
   const desktop = isDesktopRuntime();

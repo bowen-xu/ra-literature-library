@@ -121,8 +121,8 @@ export class AnnotationController {
 
   async load(paperId: string, attachmentId: string): Promise<void> {
     const annotations = (await Promise.all([
-      this.#gateway.listReadingNotes({ paperId, status: "active" }),
-      this.#gateway.listReadingNotes({ paperId, status: "trashed" }),
+      this.#gateway.listReadingNotes({ sourceId: paperId, status: "active" }),
+      this.#gateway.listReadingNotes({ sourceId: paperId, status: "trashed" }),
     ]))
       .flat()
       .filter((annotation) => annotation.source.attachmentId === attachmentId);
@@ -214,7 +214,7 @@ export class AnnotationController {
       canNavigate: annotation !== undefined
         && annotation.status === "active"
         && annotation.source.state !== "unavailable"
-        && annotation.source.state !== "paper_in_trash",
+        && annotation.source.state !== "source_in_trash",
     };
   }
 

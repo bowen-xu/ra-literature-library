@@ -135,7 +135,7 @@ function PaperPortraitPanelContent({ item, gateway, onConfirmedTemplateChanged, 
       if (alive.current && candidatePaper.current === item.id && request === candidateRequest.current) {
         setCandidates(all.filter(value => value.candidateKind === "paper_portrait_v1"
           && value.evidenceBundle.items.length > 0
-          && value.evidenceBundle.items.every(source => source.paperId === item.id))
+          && value.evidenceBundle.items.every(source => source.ownerId === item.id))
           .sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
         setLoadError(false);
       }
@@ -170,7 +170,7 @@ function PaperPortraitPanelContent({ item, gateway, onConfirmedTemplateChanged, 
       let configuredCatalog = loadPortraitCatalog();
       if (managedResource && resourceGateway) {
         const published = (await resourceGateway.list()).filter(resource =>
-          resource.kind === "readingTemplate" && !resource.paperId && resource.revision > 0);
+          resource.kind === "readingTemplate" && !resource.ownerId && resource.revision > 0);
         configuredCatalog = {...configuredCatalog, templates: published.map(resource => {
           const content = resource.content as {name: string; fields: readonly {
             id: string; title: string; question: string; color?: string;
