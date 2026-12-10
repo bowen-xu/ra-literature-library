@@ -966,13 +966,13 @@ export function LiteratureWorkspace({ active = true, navigationTabId, onNavigate
     }; }),
   ]);
   const tabs = (
-    <div aria-label="文献库标签页" className="literature-tabs" role="tablist">
+    <div aria-label="文献库标签页" className="plugin-workspace-tabs literature-tabs" role="tablist">
       <ControlHint content="返回文献列表"><button aria-label="返回文献列表" aria-pressed={activeTabId === LIBRARY_TAB_ID} className="literature-home-button workspace-home-button"
         onClick={() => activateTab(LIBRARY_TAB_ID)} type="button"><House aria-hidden="true" size={16} /></button></ControlHint>
       {readerTabs.map((tab) => {
         const tabId = readerSessionId(tab.attachment.id);
         return (
-          <div className={tabId === activeTabId ? "literature-reader-tab active" : "literature-reader-tab"} key={tabId}>
+          <div className={tabId === activeTabId ? "plugin-workspace-tab literature-reader-tab active" : "plugin-workspace-tab literature-reader-tab"} key={tabId}>
             <ControlHint content={tab.item.title}><button
               aria-selected={tabId === activeTabId}
               onClick={() => activateTab(tabId)}

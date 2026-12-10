@@ -46,7 +46,7 @@ export function LiteratureNotes({ item, active, heading, feedback }: { readonly 
     catch (reason) { notify.error(reason instanceof Error ? reason.message : String(reason)); }
     finally { if (alive.current) setDeleting(undefined); }
   }
-  function open(id: string): void { window.dispatchEvent(new CustomEvent("research-assistant:open-literature-note", { detail: id })); }
+  function open(id: string): void { window.dispatchEvent(new CustomEvent("research-assistant:open-linked-note", { detail: id })); }
   async function create(): Promise<void> {
     if (creating || deleting !== undefined) return;
     setCreating(true);
