@@ -29,4 +29,15 @@ export const LITERATURE_AGENT = {
     {kind: "matrix_synthesis", prepare: "prepare_runtime_literature_ai_task", commit: "commit_runtime_literature_ai_task", stages: {prepare: "retrieving", commit: "validating"}},
   ],
   systemDocuments: LITERATURE_SYSTEM_DOCUMENTS,
+  textResources: [
+    {
+      id: "structured-objects",
+      pathPrefixes: ["source://library/", "source://agents/skills/edit-structured-resources/assets/reading"],
+      catalogPath: "source://agents/skills/edit-structured-resources/assets/reading",
+      catalogId: "global-reading-templates",
+      catalogLabel: "全局阅读模板（新建草稿）",
+      inspectOperation: "inspect_runtime_text_resource",
+      writeOperation: "write_runtime_text_resource",
+    },
+  ],
 } as const;

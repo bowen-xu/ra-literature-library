@@ -514,6 +514,8 @@ export const LITERATURE_BACKEND_OPERATIONS: readonly OperationSpec[] = [
   {name: 'commit_runtime_structured_hbs', capability: LITERATURE_STRUCTURED_RESOURCES_CAPABILITY, access: 'write'},
   {name: 'read_runtime_structured_hbs_preservation', capability: LITERATURE_STRUCTURED_RESOURCES_CAPABILITY, access: 'read'},
   {name: 'save_runtime_structured_hbs_preservation', capability: LITERATURE_STRUCTURED_RESOURCES_CAPABILITY, access: 'write'},
+  {name: 'inspect_runtime_text_resource', capability: LITERATURE_STRUCTURED_RESOURCES_CAPABILITY, access: 'read'},
+  {name: 'write_runtime_text_resource', capability: LITERATURE_STRUCTURED_RESOURCES_CAPABILITY, access: 'write'},
   WORD_LIST_OPERATION,
   WORD_SAVE_OPERATION,
   WORD_DELETE_OPERATION,

@@ -1013,6 +1013,185 @@ export function createLiteratureStructuredHandlers(): Readonly<Record<string, Op
         checkpointJson: encoded,
       });
     },
+
+    async inspect_runtime_text_resource(context) {
+      const raw = context.payload;
+      const unwrapped = asObject(raw) && 'request' in (asObject(raw)!) ? asObject((asObject(raw)!).request) : asObject(raw);
+      const record = unwrapped ?? requireObject(raw, '文本资源查询参数无效');
+      const action = requireString(record, 'action', '查询动作无效');
+      const CATALOG_PATH = 'source://agents/skills/edit-structured-resources/assets/reading';
+      const CATALOG_ID = 'global-reading-templates';
+
+      if (action === 'resolve') {
+        const rawPath = requireString(record, 'path', '路径无效');
+        if (rawPath === CATALOG_PATH || rawPath === `${CATALOG_PATH}/`) {
+          return {kind: 'catalog', id: CATALOG_ID, ownerId: null, resourceType: 'templateCatalog', title: '全局阅读模板（新建草稿）', sourceUri: CATALOG_PATH};
+        }
+        if (rawPath.startsWith(`${CATALOG_PATH}/`)) {
+          const rest = rawPath.slice(CATALOG_PATH.length + 1);
+          if (!rest.endsWith('.json') || rest.includes('/')) throw new BackendFailure('not_found', '找不到文件对象');
+          const templateId = rest.slice(0, -5);
+          const header = await getHeader(context, templateId);
+          if (header.kind !== 'readingTemplate' || header.paperId !== null) throw new BackendFailure('invalid_input', 'template does not belong to this catalog');
+          return {kind: 'object', id: header.id, ownerId: null, resourceType: header.kind, title: header.title, sourceUri: header.sourceUri};
+        }
+        if (rawPath.startsWith('source://library/')) {
+          const parts = rawPath.slice('source://library/'.length).split('/');
+          if (parts.length !== 2 || !parts[0] || !parts[1]) throw new BackendFailure('not_found', '找不到文件对象');
+          const paperId = decodeURIComponent(parts[0]), resourceId = decodeURIComponent(parts[1]);
+          const header = await getHeader(context, resourceId);
+          if (header.paperId !== paperId) throw new BackendFailure('invalid_input', 'structured object belongs to another paper');
+          return {kind: 'object', id: header.id, ownerId: header.paperId, resourceType: header.kind, title: header.title, sourceUri: header.sourceUri};
+        }
+        throw new BackendFailure('not_found', '找不到文件对象');
+      }
+
+      if (action === 'list') {
+        const ownerId = optionalString(record, 'ownerId', '归属标识无效');
+        const items = await listResources(context, ownerId);
+        return {
+          items: items.map(item => ({
+            id: item.id, kind: item.kind, ownerId: item.paperId, title: item.title, revision: item.revision, sourceUri: item.sourceUri,
+          })),
+        };
+      }
+
+      if (action === 'access') {
+        const id = requireString(record, 'id', '资源标识无效');
+        const conversationId = optionalString(record, 'conversationId', '对话标识无效');
+        const header = await getHeader(context, id);
+        let hasOwnedDraft = false;
+        if (conversationId !== null) {
+          const draft = await getDraft(context, id, null);
+          hasOwnedDraft = draft !== null && draft.creatorConversationId === conversationId;
+        }
+        return {id: header.id, kind: header.kind, ownerId: header.paperId, revision: header.revision, title: header.title, sourceUri: header.sourceUri, hasOwnedDraft};
+      }
+
+      if (action === 'read') {
+        const id = requireString(record, 'id', '资源标识无效');
+        const saved = record.saved === true;
+        const resource = await getResource(context, id);
+        const draft = saved ? null : await getDraft(context, id, null);
+        const text = draft !== null
+          ? draft.content
+          : resource.content === null ? '' : `${JSON.stringify(resource.content, null, 2)}\n`;
+        const version = `structured:${resource.revision}:${draft?.id ?? ''}:${draft?.revision ?? 0}`;
+        let templateRef: JsonValue = null;
+        if (resource.templateRef !== null) {
+          const tplHeader = await getHeader(context, resource.templateRef.resourceId);
+          templateRef = {resourceId: resource.templateRef.resourceId, revision: resource.templateRef.revision, sourceUrl: tplHeader.sourceUri};
+        }
+        const reference = resource.kind === 'portrait' ? 'references/portrait.md'
+          : resource.kind === 'structuredReading' ? 'references/reading.md' : 'references/templates.md';
+        return {
+          id: resource.id,
+          path: resource.sourceUri,
+          name: resource.title,
+          text,
+          version,
+          metadata: {
+            resourceId: resource.id,
+            resourceType: resource.kind,
+            savedRevision: resource.revision,
+            pendingFieldIds: [...resource.pendingFieldIds],
+            reviewedFieldIds: [...resource.reviewedFieldIds],
+            ...(templateRef === null ? {} : {templateRef}),
+            format: {
+              mediaType: 'application/json',
+              schemaVersion: 1,
+              skillSourceId: '.agents/skills/edit-structured-resources/SKILL.md',
+              reference,
+              sourceInstructions: 'For new citations, read an authorized PDF using research_read_source with view=structured to obtain exact evidenceItemId values and original quotes.',
+              instructions: 'Load the skill and its listed reference for the exact format. Preserve required fields and source references. Patch the candidate view.',
+            },
+            ...(draft === null ? {} : {draft: {id: draft.id, revision: draft.revision, baseRevision: draft.baseRevision, errors: draft.errors.map(e => ({code: e.code, path: e.path, message: e.message}))}}),
+          },
+        };
+      }
+
+      throw new BackendFailure('invalid_input', `不支持的文本资源查询动作：${action}`);
+    },
+
+    async write_runtime_text_resource(context) {
+      const raw = context.payload;
+      const unwrapped = asObject(raw) && 'request' in (asObject(raw)!) ? asObject((asObject(raw)!).request) : asObject(raw);
+      const record = unwrapped ?? requireObject(raw, '文本资源写入参数无效');
+      const isCreate = record.isCreate === true;
+      const afterText = requireString(record, 'afterText', '写入内容无效');
+      const requestId = requireString(record, 'requestId', '请求标识无效');
+      const conversationId = optionalString(record, 'conversationId', '对话标识无效');
+      const sourceSnapshotId = optionalString(record, 'sourceSnapshotId', '来源快照无效');
+      const submissionId = optionalString(record, 'submissionId', '提交标识无效');
+
+      const handlers = createLiteratureStructuredHandlers();
+      let targetId: string;
+      let expectedRevision: number;
+      let expectedDraftRevision: number | null;
+      if (isCreate) {
+        let title = '未命名阅读模板';
+        try {
+          const parsed = asObject(parseJson(afterText));
+          if (typeof parsed?.name === 'string' && parsed.name.trim() !== '') title = parsed.name.trim();
+        } catch {}
+        const created = await handlers.create_runtime_structured_template!({
+          ...context,
+          operation: 'create_runtime_structured_template',
+          payload: {title, requestId: `create:${requestId}`, ...(conversationId === null ? {} : {conversationId})},
+        });
+        const createdObj = requireObject(created, '模板创建结果无效');
+        targetId = requireString(createdObj, 'id', '新模板标识缺失');
+        expectedRevision = 0;
+        expectedDraftRevision = null;
+      } else {
+        targetId = requireString(record, 'targetId', '目标资源标识无效');
+        expectedRevision = requireNonNegInt(record, 'expectedRevision', '预期版本号无效');
+        expectedDraftRevision = optionalNonNegInt(record, 'expectedDraftRevision', '预期草稿版本无效');
+      }
+
+      const outcome = await handlers.write_runtime_structured_resource!({
+        ...context,
+        operation: 'write_runtime_structured_resource',
+        payload: {
+          draft: {
+            resourceId: targetId,
+            expectedRevision,
+            ...(expectedDraftRevision === null ? {} : {expectedDraftRevision}),
+            content: afterText,
+            requestId,
+            ...(conversationId === null ? {} : {conversationId}),
+            ...(sourceSnapshotId === null ? {} : {sourceSnapshotId}),
+            ...(submissionId === null ? {} : {submissionId}),
+            editorKind: 'agent',
+          },
+        },
+      });
+      const outObj = requireObject(outcome, '结构化资源写入结果无效');
+      const resObj = requireObject(outObj.resource, '结构化资源记录缺失');
+      const status = outObj.status === 'applied' ? 'applied' : 'failed';
+      return {
+        status,
+        resourceId: requireString(resObj, 'id', '资源标识缺失'),
+        ownerId: optionalString(resObj, 'paperId', '归属标识无效'),
+        name: requireString(resObj, 'title', '资源标题缺失'),
+        sourceUrl: requireString(resObj, 'sourceUri', '资源地址缺失'),
+        created: isCreate,
+        feedback: {
+          status: outObj.status ?? 'invalid',
+          resourceId: resObj.id ?? targetId,
+          sourceUrl: resObj.sourceUri ?? '',
+          revision: resObj.revision ?? 0,
+          draftId: asObject(outObj.draft)?.id ?? null,
+          draftRevision: asObject(outObj.draft)?.revision ?? null,
+          errors: Array.isArray(outObj.errors) ? outObj.errors : [],
+          receipt: outObj.receipt ?? null,
+          guidance: status === 'applied'
+            ? 'Saved with pending review. Keep/Undo remains available.'
+            : 'Draft retained. Read candidate view and patch the same source address to repair the listed errors.',
+        },
+        changeId: typeof asObject(outObj.receipt)?.requestId === 'string' ? (asObject(outObj.receipt)!.requestId as string) : null,
+      };
+    },
   };
 }
 
