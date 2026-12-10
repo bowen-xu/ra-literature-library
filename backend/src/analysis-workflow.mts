@@ -6,8 +6,8 @@ import type {SubmissionScopeV1} from './sdk-contracts/analysis-workflow/submissi
 import {createHash} from 'node:crypto';
 import type {CandidateRecoveryInputV1, CandidateRecoveryPolicyV1} from './sdk-contracts/analysis-workflow/recovery.mts';
 import type {CandidateInputV1, CandidateDecisionV1} from './sdk-contracts/analysis-workflow/candidate.mts';
-import {CandidatePayloadSerde, candidatePayloadKind, candidatePayloadCitationReferences} from '@research-assistant/workbench-backend-sdk/candidate-contracts';
-import {AiReadingProfileRefSerde, GENERIC_OVERVIEW_FIELDS, PaperTemplateSnapshotSerde} from '@research-assistant/workbench-backend-sdk/candidate-contracts';
+import {CandidatePayloadSerde, candidatePayloadKind, candidatePayloadCitationReferences} from './sdk-contracts/candidate-contracts/payloads.mts';
+import {AiReadingProfileRefSerde, PaperTemplateSnapshotSerde} from './sdk-contracts/candidate-contracts/template.mts';
 import {encodePrettyJsonValue} from '@research-assistant/workbench-backend-sdk/json-wire';
 import {CandidateInputV1Serde, CandidateDecisionV1Serde} from './sdk-contracts/analysis-workflow/candidate.mts';
 import {decodeAiCandidatePayload} from '@research-assistant/core/ai';
@@ -27,7 +27,8 @@ import {defineSerde, writeShape} from '@research-assistant/workbench-backend-sdk
 import type {ResearchPromptInputV1} from './sdk-contracts/analysis-workflow/research.mts';
 import type {SuggestionPromptV1} from './sdk-contracts/analysis-workflow.mts';
 import {SUGGESTION_CANDIDATE_KINDS} from '@research-assistant/workbench-backend-sdk/generation';
-import {RELATION_PREDICATE_KINDS} from '@research-assistant/workbench-backend-sdk/candidate-contracts';
+const GENERIC_OVERVIEW_FIELDS = ["research_question", "approach", "key_result", "conclusion", "limitation", "open_question"];
+const RELATION_PREDICATE_KINDS = ["broader_than", "narrower_than", "competes_with", "historically_derived_from", "approximately_corresponds_to", "defines", "discusses", "supports", "opposes", "related_to", "depends_on", "builds_on", "extends", "redefines", "contrasts_with", "part_of"];
 import type {MatrixContextInputV1, MatrixContextDecisionV1} from './sdk-contracts/analysis-workflow/matrix.mts';
 import type {ContextText} from '@research-assistant/workbench-backend-sdk/agent-shapes';
 import {CompletionProjectionV1Serde, type CompletionProjectionV1} from './sdk-contracts/analysis-workflow/submission.mts';

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createHash} from 'node:crypto';
-import {CandidatePayloadSerde} from '@research-assistant/workbench-backend-sdk/candidate-contracts';
+import {CandidatePayloadSerde} from './sdk-contracts/candidate-contracts/payloads.mts';
 import {AiTaskSpecDraftSerde} from '@research-assistant/workbench-backend-sdk/generation';
 import {PaperTaskPromptSerde, TaskPromptInputV1Serde} from './sdk-contracts/analysis-workflow/prompt.mts';
 import {AnalysisWorkflowErrorSerde} from './sdk-contracts/analysis-workflow.mts';
