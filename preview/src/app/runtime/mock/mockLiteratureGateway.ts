@@ -1,5 +1,5 @@
 import type { LiteratureGateway } from "../../../../../src/public/literatureGateway.ts";
-import { emptyLiteratureDraft, type AttachmentSummary, type ImportJob, type LiteratureDraft, type LiteratureItem, type MetadataPreview, type PageText } from "@research-assistant/core/literature";
+import { emptyLiteratureDraft, type AttachmentSummary, type ImportJob, type LiteratureDraft, type LiteratureItem, type MetadataPreview, type PageText } from "../../../../../src/domain/literature/literature";
 import {readSamplePdf} from "@research-assistant/workbench-preview/preview-assets";
 import {hashPreviewBytes as writingDiffDemoHash} from "@research-assistant/workbench-preview/preview-assets";
 import { previewLiteratureFixtures } from "./previewLiteratureFixtures";

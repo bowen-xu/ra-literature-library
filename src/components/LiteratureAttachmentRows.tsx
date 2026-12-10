@@ -1,6 +1,6 @@
 import { useId, type MouseEvent, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, FileText } from "lucide-react";
-import type { AttachmentSummary, LiteratureItem } from "@research-assistant/core/literature";
+import type { AttachmentSummary, LiteratureItem } from "../domain/literature/literature";
 
 /** The disclosure is a sibling of the selectable row, so it never changes batch selection. */
 export function LiteratureAttachmentRows({ item, expanded, isFileDropTarget = false, onExpandedChange, onOpen, onContextMenu, children }: {

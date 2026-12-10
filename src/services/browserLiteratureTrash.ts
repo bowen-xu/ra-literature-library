@@ -1,5 +1,5 @@
 import { getAppStorage } from "@research-assistant/workbench-sdk/storage";
-import type { LiteratureItem } from "@research-assistant/core/literature";
+import type { LiteratureItem } from "../domain/literature/literature";
 
 /** Stage the complete batch before touching storage; undo the first write if the second fails. */
 export function trashBrowserLiterature(

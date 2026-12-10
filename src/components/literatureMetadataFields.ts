@@ -1,4 +1,4 @@
-import type { LiteratureDraft, LiteratureItem, LiteratureMetadataPatch } from "@research-assistant/core/literature";
+import type { LiteratureDraft, LiteratureItem, LiteratureMetadataPatch } from "../domain/literature/literature";
 import { creatorRoleLabel, primaryCreatorRoleForLiteratureType } from "./literatureDetailModel";
 import { typeLabel } from "./literatureWorkspaceModel";
 type MetadataFieldName = LiteratureMetadataPatch["fieldName"];

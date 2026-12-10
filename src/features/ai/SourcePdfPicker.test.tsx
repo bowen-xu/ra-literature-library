@@ -2,7 +2,7 @@
 import { act, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AttachmentSummary } from "@research-assistant/core/literature";
+import type { AttachmentSummary } from "../../domain/literature/literature";
 import { SourcePdfPicker } from "./SourcePdfPicker";
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const attachments: readonly AttachmentSummary[] = [

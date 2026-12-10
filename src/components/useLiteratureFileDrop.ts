@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent, type RefObject } from "react";
 import { subscribeWindowFileDrop } from "@research-assistant/workbench-sdk/library-capture";
-import type { LiteratureItem } from "@research-assistant/core/literature";
+import type { LiteratureItem } from "../domain/literature/literature";
 import { isDesktopRuntime } from "@research-assistant/workbench-sdk/environment";
 import { desktopDropClientPosition } from "@research-assistant/workbench-sdk/library-capture";
 import type { LiteratureGateway } from "../public/literatureGateway";

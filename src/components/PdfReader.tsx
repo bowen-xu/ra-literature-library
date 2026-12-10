@@ -6,7 +6,7 @@ import { useAttachmentTextIndex } from "../features/reader/useAttachmentTextInde
 import type {
   AttachmentSummary,
   LiteratureItem,
-} from "@research-assistant/core/literature";
+} from "../domain/literature/literature";
 import type { ReaderSourceNavigation } from "../features/reader/ReaderSourceNavigation";
 import {
   readerCommandForKey,

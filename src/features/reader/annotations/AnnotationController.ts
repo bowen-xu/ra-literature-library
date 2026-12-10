@@ -8,7 +8,7 @@ import type {
 } from "@research-assistant/core/notes";
 import { NotesGatewayError } from "@research-assistant/data/notes";
 import { createNoteDocumentFromText, noteBlockId, isPositionReadingNote, readingNoteSourceAt } from "@research-assistant/core/notes";
-import type { SourceRect } from "@research-assistant/core/literature";
+import type { SourceRect } from "../../../domain/literature/literature";
 
 export type AnnotationSaveState = "saved" | "dirty" | "saving" | "failed" | "conflict";
 export type AnnotationSelectionOrigin = "page" | "sidebar";

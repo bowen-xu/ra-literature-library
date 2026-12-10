@@ -1,5 +1,5 @@
 import { decodePaperPortrait, type AiCandidate, type AiTaskPreview, type AiEvidenceItem, type PaperOverviewFieldV1 } from "@research-assistant/core/ai";
-import type { LiteratureItem } from "@research-assistant/core/literature";
+import type { LiteratureItem } from "../../../../../src/domain/literature/literature";
 import data from "./visionByLogicFixtureData.json";
 
 type Attachment = LiteratureItem["attachments"][number];

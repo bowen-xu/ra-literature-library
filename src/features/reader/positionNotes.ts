@@ -1,5 +1,5 @@
 import type { PdfSelection } from "@research-assistant/core/pdf-view";
-import type { SourceRect } from "@research-assistant/core/literature";
+import type { SourceRect } from "../../domain/literature/literature";
 export { isPositionReadingNote as isPositionNote } from "@research-assistant/core/notes";
 
 export function positionNoteSelection(pageIndex: number, rect: SourceRect): PdfSelection {

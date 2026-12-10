@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { AttachmentSummary } from "@research-assistant/core/literature";
+import type { AttachmentSummary } from "../../domain/literature/literature";
 import type { LiteratureGateway } from "../../services/literatureGateway";
 import type { ReaderSessionController } from "./session/ReaderSessionController";
 

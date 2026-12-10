@@ -1,4 +1,4 @@
-import type { LiteratureItem } from "@research-assistant/core/literature";
+import type { LiteratureItem } from "../domain/literature/literature";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getLiteratureGateway, literatureItemMatchesQuery } from "./literatureGateway";

@@ -5,7 +5,7 @@ import { isDictionaryQuery, normalizeDictionaryQuery, type DictionaryGateway, ty
 import { getWordExplanationGateway } from "@research-assistant/workbench-sdk/dictionary";
 import { createDictionaryGateway } from "@research-assistant/workbench-sdk/dictionary";
 import { DictionaryLookup } from "@research-assistant/workbench-sdk/dictionary";
-import type { SourceRect } from "@research-assistant/core/literature";
+import type { SourceRect } from "../../domain/literature/literature";
 import type { PdfSelectionTextLocation } from "@research-assistant/core/pdf-view";
 import type { AiRun } from "@research-assistant/core/ai";
 import { ControlHint } from "@research-assistant/workbench-sdk/overlay";

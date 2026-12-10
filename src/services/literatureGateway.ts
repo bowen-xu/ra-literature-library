@@ -6,7 +6,7 @@ import { getAppStorage } from "@research-assistant/workbench-sdk/storage";
 import { purgeBrowserCollections } from "./browserCollectionStorage";
 import { purgeBrowserNal } from "./browserNalStorage";
 import { trashBrowserLiterature } from "./browserLiteratureTrash";
-import type {LiteratureItem} from "@research-assistant/core/literature";
+import type {LiteratureItem} from "../domain/literature/literature";
 import {
   decodeReaderViewStateV2,
   type ReaderViewStateV2,

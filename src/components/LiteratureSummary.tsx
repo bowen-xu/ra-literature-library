@@ -1,6 +1,6 @@
 import { ControlHint } from "@research-assistant/workbench-sdk/overlay";
 import { FileSearch2, Settings2 } from "lucide-react";
-import type { LiteratureItem, LiteratureType } from "@research-assistant/core/literature";
+import type { LiteratureItem, LiteratureType } from "../domain/literature/literature";
 
 import { LiteratureBasicFieldPicker } from "./LiteratureBasicFieldPicker";
 import { ActionMenu } from "@research-assistant/workbench-sdk/overlay";

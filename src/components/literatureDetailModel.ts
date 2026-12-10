@@ -1,4 +1,4 @@
-import type { LiteratureType, MetadataSource } from "@research-assistant/core/literature";
+import type { LiteratureType, MetadataSource } from "../domain/literature/literature";
 import type { ContentTrustNode, ContentTrustStatus } from "@research-assistant/core/content-trust";
 
 export const LITERATURE_DETAIL_PREFERENCES_STORAGE_KEY =
@@ -155,7 +155,7 @@ export function defaultBasicFieldsForLiteratureType(
   return DEFAULT_LITERATURE_BASIC_FIELDS.filter((field) => applicable.includes(field));
 }
 
-export {primaryCreatorRoleForLiteratureType} from "@research-assistant/core/literature";
+export {primaryCreatorRoleForLiteratureType} from "../domain/literature/literature";
 
 export function creatorRolesForLiteratureType(itemType: LiteratureType): readonly string[] {
   return CREATOR_ROLES_BY_TYPE[itemType];

@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getCollectionGateway } from "./collectionGateway";
 import { getLiteratureGateway } from "./literatureGateway";
-import { emptyLiteratureDraft } from "@research-assistant/core/literature";
+import { emptyLiteratureDraft } from "../domain/literature/literature";
 import { COLLECTION_STORAGE_KEY } from "./browserCollectionStorage";
 const gateway = getCollectionGateway();
 beforeEach(() => {

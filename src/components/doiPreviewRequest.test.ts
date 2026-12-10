@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { emptyLiteratureDraft, type MetadataPreview } from "@research-assistant/core/literature";
+import { emptyLiteratureDraft, type MetadataPreview } from "../domain/literature/literature";
 import { DoiPreviewRequest } from "./doiPreviewRequest";
 
 function deferred<T>() {

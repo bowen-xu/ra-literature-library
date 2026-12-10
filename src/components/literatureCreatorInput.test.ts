@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyLiteratureDraft } from "@research-assistant/core/literature";
+import { emptyLiteratureDraft } from "../domain/literature/literature";
 
 import {
   applyLiteratureCreatorInput,

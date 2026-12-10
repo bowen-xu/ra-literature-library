@@ -64,6 +64,10 @@
   },
   "dependencies": {
     "@ariakit/react": "0.4.35",
+    "@citation-js/core": "0.8.2",
+    "@citation-js/plugin-bibtex": "0.8.2",
+    "@citation-js/plugin-csl": "0.8.2",
+    "@citation-js/plugin-ris": "0.8.2",
     "@noble/hashes": "2.4.0",
     "@research-assistant/agent-api": "0.1.0",
     "@research-assistant/core": "0.1.0",

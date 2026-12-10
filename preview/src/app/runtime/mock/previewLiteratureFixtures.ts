@@ -1,4 +1,4 @@
-import type { LiteratureCreator, LiteratureDraft, LiteratureItem } from "@research-assistant/core/literature";
+import type { LiteratureCreator, LiteratureDraft, LiteratureItem } from "../../../../../src/domain/literature/literature";
 
 interface PreviewLiteratureFixture {
   readonly pdfUrl: string;

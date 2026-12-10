@@ -12,7 +12,7 @@ import { DialogHeading } from "@ariakit/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type AiTaskSpecDraft, type LlmModelSelection } from "@research-assistant/core/ai";
 import { DEFAULT_PORTRAIT_CATALOG, portraitGenerationGoal, type CustomPortraitDimension, type PortraitCatalog, type PortraitTagCatalog, type PortraitTagDimension, selectPaperPortraitTemplate, type AiCandidate, type PaperPortraitCandidateV1, type PaperTemplateSnapshot } from "../../domain/ai";
-import type { LiteratureItem } from "@research-assistant/core/literature";
+import type { LiteratureItem } from "../../domain/literature/literature";
 import type { AiAssistanceGateway } from "@research-assistant/workbench-sdk/ai-assistance";
 import { aiAssistanceErrorMessage } from "@research-assistant/workbench-sdk/ai-assistance";
 import { notify } from "@research-assistant/workbench-sdk/feedback";

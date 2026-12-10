@@ -7,7 +7,7 @@ import type {
   MetadataCandidateFieldDecision,
   MetadataCandidateTrust,
   MetadataPreview,
-} from "@research-assistant/core/literature";
+} from "../domain/literature/literature";
 
 import { LiteratureCreatorEditor, normalizedLiteratureCreators } from "./LiteratureCreatorEditor";
 import { LITERATURE_TYPE_OPTIONS } from "./literatureWorkspaceModel";

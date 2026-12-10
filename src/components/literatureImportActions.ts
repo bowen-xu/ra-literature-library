@@ -7,7 +7,7 @@ import type {
   LiteratureItem,
   MetadataPreview,
   PdfImportCandidate,
-} from "@research-assistant/core/literature";
+} from "../domain/literature/literature";
 
 import type { LiteratureGateway } from "../services/literatureGateway";
 import type { DoiPreviewRequest } from "./doiPreviewRequest";

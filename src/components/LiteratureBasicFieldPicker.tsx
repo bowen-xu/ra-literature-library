@@ -1,5 +1,5 @@
 import { ActionMenuItem } from "@research-assistant/workbench-sdk/overlay";
-import type { LiteratureType } from "@research-assistant/core/literature";
+import type { LiteratureType } from "../domain/literature/literature";
 
 import {
   LITERATURE_BASIC_FIELDS,

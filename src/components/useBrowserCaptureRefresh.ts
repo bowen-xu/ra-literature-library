@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { DuplicateCandidate, LiteratureItem } from "@research-assistant/core/literature";
+import type { DuplicateCandidate, LiteratureItem } from "../domain/literature/literature";
 
 import { isDesktopRuntime } from "@research-assistant/workbench-sdk/environment";
 import { listenBrowserCaptures } from "@research-assistant/workbench-sdk/library-capture";

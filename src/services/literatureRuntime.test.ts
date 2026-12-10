@@ -1,5 +1,5 @@
 import {expect, it, vi} from "vitest";
-import type {ImportJob, LiteratureItem, MetadataPreview} from "@research-assistant/core/literature";
+import type {ImportJob, LiteratureItem, MetadataPreview} from "../domain/literature/literature";
 import type {ReferenceRecord, ReferenceRecordDraft} from "../domain/synthesis/index";
 import {emptyNalState} from "../domain/nal/index";
 import type {BuiltinCapabilityContract} from "@research-assistant/workbench-sdk";

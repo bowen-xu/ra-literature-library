@@ -1,4 +1,4 @@
-import type { LiteratureItem } from "@research-assistant/core/literature";
+import type { LiteratureItem } from "../domain/literature/literature";
 
 export type LiteratureFileDropTarget =
   | { readonly kind: "item"; readonly item: LiteratureItem; readonly area: "row" | "detail" }

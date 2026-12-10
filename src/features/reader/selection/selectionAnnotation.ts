@@ -1,6 +1,6 @@
 import { decodeAgentEvidenceInput, type AgentEvidenceInput } from "@research-assistant/core/agent";
 import { formatSourceLink } from "@research-assistant/core/source";
-import type { SourceRect } from "@research-assistant/core/literature";
+import type { SourceRect } from "../../../domain/literature/literature";
 import type { PdfPendingSelection } from "../../knowledge/PdfSelectionActions";
 import type { ReaderSessionController } from "../session/ReaderSessionController";
 import { captureEvidenceImage } from "@research-assistant/workbench-sdk/agent-ui";

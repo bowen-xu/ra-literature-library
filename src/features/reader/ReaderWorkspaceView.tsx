@@ -26,7 +26,7 @@ import {
   ZoomOut,
 } from "lucide-react";
 import type { AiRun } from "@research-assistant/core/ai";
-import type { AttachmentSummary, LiteratureItem, SourceRect } from "@research-assistant/core/literature";
+import type { AttachmentSummary, LiteratureItem, SourceRect } from "../../domain/literature/literature";
 import type { ReadingNoteBlock } from "@research-assistant/core/notes";
 import type { ReaderCommand, ReaderUiSessionState } from "../../domain/reader/index";
 

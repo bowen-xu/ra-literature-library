@@ -1,5 +1,5 @@
 import {afterEach, expect, it, vi} from "vitest";
-import type {ImportJob, LiteratureItem, MergeOperation, MetadataPreview} from "@research-assistant/core/literature";
+import type {ImportJob, LiteratureItem, MergeOperation, MetadataPreview} from "../domain/literature/literature";
 import type {ReferenceRecord, ReferenceRecordDraft} from "../domain/synthesis/index";
 import {emptyNalState} from "../domain/nal/index";
 import type {RuntimeLiteraturePort} from "./literatureRuntime";

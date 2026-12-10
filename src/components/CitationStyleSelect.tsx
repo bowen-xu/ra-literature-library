@@ -1,6 +1,6 @@
 import { Select, SelectItem, SelectPopover, SelectProvider } from "@ariakit/react";
 import { Check, ChevronDown } from "lucide-react";
-import type { CitationStyle } from "@research-assistant/core/citation";
+import type { CitationStyle } from "../domain/literature/citation";
 
 const options = [{value:"apa",label:"APA"},{value:"nature",label:"Nature"},{value:"ieee",label:"IEEE"}] as const;
 

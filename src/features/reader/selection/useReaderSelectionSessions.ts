@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type { AiRun } from "@research-assistant/core/ai";
-import type { AttachmentSummary, LiteratureItem, SourceRect } from "@research-assistant/core/literature";
+import type { AttachmentSummary, LiteratureItem, SourceRect } from "../../../domain/literature/literature";
 import type { NoteBlockId, ReadingNoteBlock } from "@research-assistant/core/notes";
 
 import type { ConceptCaptureValue } from "../../knowledge/ConceptCapturePanel";

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { emptyLiteratureDraft, type LiteratureItem } from "@research-assistant/core/literature";
+import { emptyLiteratureDraft, type LiteratureItem } from "../../../domain/literature/literature";
 import { LIBRARY_SESSION_KEY, loadLibrarySession, restoreLibrarySession, saveLibrarySession } from "./librarySessionStorage";
 import { ReaderSessionRegistry } from "./ReaderSessionRegistry";
 

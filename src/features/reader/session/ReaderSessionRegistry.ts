@@ -1,4 +1,4 @@
-import type { LiteratureItem } from "@research-assistant/core/literature";
+import type { LiteratureItem } from "../../../domain/literature/literature";
 import type { ReadingNoteSource } from "@research-assistant/core/notes";
 import type { ReaderLifecycleState } from "../../../domain/reader/index";
 

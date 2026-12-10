@@ -1,4 +1,4 @@
-import type { SourceRect } from "@research-assistant/core/literature";
+import type { SourceRect } from "../../../domain/literature/literature";
 import { noteBlockId } from "@research-assistant/core/notes";
 import { decodeReaderViewStateV2, type ReaderViewStateV2 } from "../../../domain/reader/index";
 

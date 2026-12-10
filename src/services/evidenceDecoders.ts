@@ -4,7 +4,7 @@ import type {
   EvidenceStance,
   SourceAnchorSummary,
 } from "../domain/evidence";
-import type { SourceRect } from "@research-assistant/core/literature";
+import type { SourceRect } from "../domain/literature/literature";
 
 type JsonObject = Readonly<Record<string, unknown>>;
 

@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { emptyLiteratureDraft, type LiteratureItem } from "@research-assistant/core/literature";
+import { emptyLiteratureDraft, type LiteratureItem } from "../../../domain/literature/literature";
 import type { LiteratureGateway } from "../../../services/literatureGateway";
 import { LIBRARY_SESSION_KEY, loadLibrarySession } from "./librarySessionStorage";
 import { useLibrarySessions } from "./useLibrarySessions";

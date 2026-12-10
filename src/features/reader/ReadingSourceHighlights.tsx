@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import type { AttachmentSummary } from "@research-assistant/core/literature";
+import type { AttachmentSummary } from "../../domain/literature/literature";
 import type { PdfNormalizedRect } from "@research-assistant/core/pdf-view";
 import type { ReaderSessionController } from "./session/ReaderSessionController";
 import { readingFieldColor, type ReadingFieldSource } from "../ai/readingFieldSources";

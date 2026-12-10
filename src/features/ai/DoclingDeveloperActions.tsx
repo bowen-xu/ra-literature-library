@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Braces, FileCog } from "lucide-react";
-import type { LiteratureItem } from "@research-assistant/core/literature";
+import type { LiteratureItem } from "../../domain/literature/literature";
 import { getDoclingParserGateway, doclingErrorMessage, runDoclingParse, type DoclingParserGateway } from "@research-assistant/workbench-sdk/docling";
 import { openTextDocument } from "@research-assistant/workbench-sdk/text-documents";
 import { ActionMenu, ActionMenuItem } from "@research-assistant/workbench-sdk/overlay";

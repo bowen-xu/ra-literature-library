@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { X } from "lucide-react";
 import type { AiEvidenceItem, AiRun, AiTaskPreview, AiTaskSpecDraft, LlmModelSelection } from "@research-assistant/core/ai";
 import type { AiCandidate, AiKnowledgeCandidatePayloadV1, AiSuggestionCandidateKind } from "../../domain/ai";
-import type { LiteratureItem } from "@research-assistant/core/literature";
+import type { LiteratureItem } from "../../domain/literature/literature";
 
 import {
   aiAssistanceErrorMessage,

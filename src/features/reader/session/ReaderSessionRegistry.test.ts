@@ -1,4 +1,4 @@
-import type { LiteratureItem } from "@research-assistant/core/literature";
+import type { LiteratureItem } from "../../../domain/literature/literature";
 import { describe, expect, it } from "vitest";
 
 import {

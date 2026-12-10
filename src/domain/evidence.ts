@@ -1,4 +1,4 @@
-import type { SourceRect } from "@research-assistant/core/literature";
+import type { SourceRect } from "./literature/literature";
 import type { KnowledgeEpistemicRole, KnowledgeProvenanceKind } from "./knowledge/index";
 
 export type ClaimOrigin = "user" | "ai";

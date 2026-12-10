@@ -21,7 +21,7 @@ import {
   resolveLiteratureDetailWidth,
   type LiteratureBasicFieldKey,
 } from "./literatureDetailModel";
-import type { LiteratureType } from "@research-assistant/core/literature";
+import type { LiteratureType } from "../domain/literature/literature";
 import { useVisibleLayoutMeasurement } from "@research-assistant/workbench-sdk/layout";
 
 function loadPreferences() {

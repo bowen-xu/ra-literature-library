@@ -3,7 +3,7 @@ import {
   getDocument,
 } from "pdfjs-dist/legacy/build/pdf.mjs";
 import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.mjs?url";
-import type { SourceRect } from "@research-assistant/core/literature";
+import type { SourceRect } from "../../../domain/literature/literature";
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 

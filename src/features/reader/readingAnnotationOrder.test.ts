@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { readingNoteSourceAt, type ReadingNoteBlock } from "@research-assistant/core/notes";
-import type { SourceRect } from "@research-assistant/core/literature";
+import type { SourceRect } from "../../domain/literature/literature";
 import { orderedReadingAnnotations } from "./readingAnnotationOrder";
 
 const rect = (x: number, y: number): SourceRect => ({ x, y, width: .05, height: .02 });

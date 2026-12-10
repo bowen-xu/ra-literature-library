@@ -2,7 +2,7 @@ import { createPortal } from "react-dom";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { NotebookPen, ScanText, Trash2, X } from "lucide-react";
 import type { StoredWordExplanation } from "@research-assistant/core/dictionary";
-import type { SourceRect } from "@research-assistant/core/literature";
+import type { SourceRect } from "../../domain/literature/literature";
 import type { ReaderSessionController, ReaderSessionSnapshot } from "./session/ReaderSessionController";
 import type { PdfPendingSelection } from "../knowledge/PdfSelectionActions";
 import { ControlHint } from "@research-assistant/workbench-sdk/overlay";

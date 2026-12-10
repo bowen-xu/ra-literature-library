@@ -1,4 +1,4 @@
-import { LITERATURE_TYPES, type ImportJob, type MetadataPreview } from "@research-assistant/core/literature";
+import { LITERATURE_TYPES, type ImportJob, type MetadataPreview } from "../domain/literature/literature";
 import { describe, expect, it } from "vitest";
 
 import {

@@ -1,6 +1,6 @@
 import {invoke} from "@research-assistant/workbench-preview/platform-core";
 import type {LiteratureGateway} from "../../../../../src/public/contracts/literatureGateway.ts";
-import type {AttachmentSummary, AttachmentRemovalResult, DuplicateCandidate, ImportJob, LiteratureItem, MergeOperation, MetadataPreview} from "@research-assistant/core/literature";
+import type {AttachmentSummary, AttachmentRemovalResult, DuplicateCandidate, ImportJob, LiteratureItem, MergeOperation, MetadataPreview} from "../../../../../src/domain/literature/literature";
 import {literatureCommandError as desktopCommandError} from "../../../../../src/public/transportDecoders.ts";
 import {attachmentBytes, readingState, readingStateArguments, type AttachmentByteResponse, type ReadingPositionResponse} from "../../../../../src/services/literatureAttachmentTransport.ts";
 

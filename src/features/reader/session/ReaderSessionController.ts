@@ -8,8 +8,8 @@ import {
   type ReaderLocation,
   type ReaderViewStateV2,
 } from "../../../domain/reader/index";
-import type { PageText } from "@research-assistant/core/literature";
-import type { SourceRect } from "@research-assistant/core/literature";
+import type { PageText } from "../../../domain/literature/literature";
+import type { SourceRect } from "../../../domain/literature/literature";
 
 import type { PdfThumbnailSource } from "../../../components/PdfPageThumbnail";
 import type { PdfPageCharacterStore } from "@research-assistant/workbench-sdk/pdf";

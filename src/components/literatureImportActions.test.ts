@@ -1,4 +1,4 @@
-import type { ImportJob, LiteratureDraft, LiteratureItem, MetadataPreview } from "@research-assistant/core/literature";
+import type { ImportJob, LiteratureDraft, LiteratureItem, MetadataPreview } from "../domain/literature/literature";
 import { describe, expect, it, vi } from "vitest";
 
 import type { LiteratureGateway } from "../services/literatureGateway";

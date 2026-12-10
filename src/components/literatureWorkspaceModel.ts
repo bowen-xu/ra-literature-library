@@ -5,8 +5,8 @@ import type {
   LiteratureItem,
   MetadataPreview,
   PdfImportCandidate,
-} from "@research-assistant/core/literature";
-import { LITERATURE_TYPE_OPTIONS } from "@research-assistant/core/literature";
+} from "../domain/literature/literature";
+import { LITERATURE_TYPE_OPTIONS } from "../domain/literature/literature";
 
 export type ImportPanel = "pdf" | "bibtex" | "doi" | "manual" | undefined;
 export type LibraryFilter = "all" | "with-pdf" | "unread" | "reading" | "read" | "active-project" | "trash";
@@ -36,7 +36,7 @@ export function creatorLabel(item: LiteratureItem): string {
   return names.length > 2 ? `${names[0]} 等` : names.join("、");
 }
 
-export {LITERATURE_TYPE_OPTIONS} from "@research-assistant/core/literature";
+export {LITERATURE_TYPE_OPTIONS} from "../domain/literature/literature";
 
 export function typeLabel(type: LiteratureItem["itemType"]): string { return LITERATURE_TYPE_OPTIONS.find(option => option.value === type)!.label; }
 

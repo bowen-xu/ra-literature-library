@@ -1,6 +1,6 @@
 import { StickyNote } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import type { SourceRect } from "@research-assistant/core/literature";
+import type { SourceRect } from "../../domain/literature/literature";
 import type { ReadingNoteBlock } from "@research-assistant/core/notes";
 import { ControlHint } from "@research-assistant/workbench-sdk/overlay";
 import { notify } from "@research-assistant/workbench-sdk/feedback";

@@ -5,7 +5,7 @@ import {isDesktopRuntime} from "@research-assistant/workbench-sdk/environment";
 import type {PluginActivationContext} from "@research-assistant/workbench-sdk/activation";
 import type {AgentDomainExtensionFacets, AgentExtensionRequest} from "@research-assistant/workbench-sdk/agent-extensions";
 import type {LiteratureInteroperability} from "./public/contracts/literatureGateway";
-import type {LiteratureDraft, LiteratureMetadataPatch} from "@research-assistant/core/literature";
+import type {LiteratureDraft, LiteratureMetadataPatch} from "./domain/literature/literature";
 import {LiteratureWorkspace} from "./public/workspace";
 import {ReadingNoteResearchActions} from "./public/research";
 import {ReadingTemplateDialog, requestPortraitDetail, libraryNavigationRestore} from "./public/navigation";

@@ -1,6 +1,6 @@
 import { ControlHint } from "@research-assistant/workbench-sdk/overlay";
 import { FileText, Plus, X } from "lucide-react";
-import type { LiteratureItem } from "@research-assistant/core/literature";
+import type { LiteratureItem } from "../../domain/literature/literature";
 import { ActionMenu, ActionMenuItem } from "@research-assistant/workbench-sdk/overlay";
 
 export function PortraitSources({ attachments, selectedIds, disabled, onChange }: {

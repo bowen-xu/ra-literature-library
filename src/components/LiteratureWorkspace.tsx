@@ -45,7 +45,7 @@ import {
   parseBibtex,
   type CitationStyle,
   type StructuredExportFormat,
-} from "@research-assistant/core/citation";
+} from "../domain/literature/citation";
 import {
   emptyLiteratureDraft,
   type AttachmentSummary,
@@ -60,7 +60,7 @@ import {
   type MetadataCandidateTrust,
   type MetadataPreview,
   type PdfImportCandidate,
-} from "@research-assistant/core/literature";
+} from "../domain/literature/literature";
 import type { ResearchProject } from "@research-assistant/core/project";
 import type { ReadingNoteSource } from "@research-assistant/core/notes";
 

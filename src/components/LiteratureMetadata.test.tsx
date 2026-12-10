@@ -2,7 +2,7 @@
 
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import type { LiteratureItem, MetadataPreview } from "@research-assistant/core/literature";
+import type { LiteratureItem, MetadataPreview } from "../domain/literature/literature";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LiteratureMetadataDialog } from "./LiteratureMetadataDialog";

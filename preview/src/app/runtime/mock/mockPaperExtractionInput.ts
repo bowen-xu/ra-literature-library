@@ -3,7 +3,7 @@ import { decodePaperTemplateSnapshot } from "@research-assistant/core/ai";
 import { PROFILED_OVERVIEW_FIELDS, selectPaperPortraitTemplate, type AiCandidate, type AiEvidenceItem,
   type PaperOverviewUnitCandidateV1 } from "@research-assistant/core/ai";
 import type { PaperAnalysisStartDraft } from "../../../../../src/services/paperReadingTypes";
-import type { LiteratureItem } from "@research-assistant/core/literature";
+import type { LiteratureItem } from "../../../../../src/domain/literature/literature";
 import { browserReadingProfiles, getBrowserPaperProfileSelection } from "../../../../../src/services/browserReadingProfiles";
 
 export interface MockPaperExtractionInput {

@@ -1,6 +1,6 @@
 import type {Claim, SourceAnchorSummary, EvidenceLink} from "../domain/evidence";
 import type {WordExplanationStore} from "@research-assistant/core/dictionary";
-import type {AttachmentRemovalResult, AttachmentSummary, ImportJob, LiteratureItem, MergeOperation, MetadataPreview} from "@research-assistant/core/literature";
+import type {AttachmentRemovalResult, AttachmentSummary, ImportJob, LiteratureItem, MergeOperation, MetadataPreview} from "../domain/literature/literature";
 import type {DerivedResearchView, EvidenceMatrix, EvidenceMatrixCell, ReferenceRecord} from "../domain/synthesis/index";
 import type {ConceptAlgorithmRun, Concept, ConceptIdentityEvent, ConceptMergeDraft, ConceptMergeImpact, ConceptSplitDraft, ConceptCaptureResult, DefinitionClaim, RelationAssertion, RelationNodeSummary, ResearchObjectRevision, StructuredReadingUnit} from "../domain/knowledge/index";
 import {decodeNalQueryDefinitions, decodeNalState} from "../domain/nal/index";

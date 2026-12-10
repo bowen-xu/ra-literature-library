@@ -1,4 +1,4 @@
-import type { LiteratureItem } from "@research-assistant/core/literature";
+import type { LiteratureItem } from "../../domain/literature/literature";
 import type { NalConceptKind, NalVocabulary } from "../../domain/nal/index";
 
 /** Presentation metadata leaves title-based syntax lookup and stable IDs unchanged. */

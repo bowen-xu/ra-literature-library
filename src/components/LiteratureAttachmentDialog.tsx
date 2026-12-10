@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import type { AttachmentSummary } from "@research-assistant/core/literature";
+import type { AttachmentSummary } from "../domain/literature/literature";
 import { Dialog } from "@research-assistant/workbench-sdk/overlay";
 import "./LiteratureAttachmentDialog.css";
 

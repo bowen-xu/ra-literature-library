@@ -1,7 +1,7 @@
 import { useNotificationState } from "@research-assistant/workbench-sdk/feedback";
 import { useEffect, useState } from "react";
 import { detectDoclingReferences, type DetectedReference } from "../../domain/synthesis/index";
-import type { LiteratureItem } from "@research-assistant/core/literature";
+import type { LiteratureItem } from "../../domain/literature/literature";
 import type { DoclingParserGateway } from "@research-assistant/workbench-sdk/docling";
 import { ContentTrustIndicator } from "@research-assistant/workbench-sdk/ui";
 import { subscribePaperReadingChanged } from "../ai/readingPanelEvents";

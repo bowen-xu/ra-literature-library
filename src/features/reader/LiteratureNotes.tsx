@@ -1,7 +1,7 @@
 import { useNotificationState } from "@research-assistant/workbench-sdk/feedback";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { SquarePen, Trash2 } from "lucide-react";
-import type { LiteratureItem } from "@research-assistant/core/literature";
+import type { LiteratureItem } from "../../domain/literature/literature";
 import { useNoteResources, useNoteResourceVersion, requestNotePageTrash } from "@research-assistant/workbench-sdk/note-resources";
 import { getLiteratureNotesGateway, type LiteratureNoteSummary } from "../../services/literatureNotesGateway";
 import { notify } from "@research-assistant/workbench-sdk/feedback";

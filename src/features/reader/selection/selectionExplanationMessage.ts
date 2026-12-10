@@ -1,4 +1,4 @@
-import type { AttachmentSummary, LiteratureItem } from "@research-assistant/core/literature";
+import type { AttachmentSummary, LiteratureItem } from "../../../domain/literature/literature";
 import type { PdfPendingSelection } from "../../knowledge/PdfSelectionActions";
 import { selectionDoclingContext, type SelectionDoclingContext } from "./selectionDoclingContext";
 import type { DoclingParserGateway } from "@research-assistant/workbench-sdk/docling";

@@ -1,4 +1,4 @@
-import type { ImportJob } from "@research-assistant/core/literature";
+import type { ImportJob } from "../domain/literature/literature";
 
 import { notify } from "@research-assistant/workbench-sdk/feedback";
 import { retryableImportResults, terminalImportStates } from "./literatureWorkspaceModel";

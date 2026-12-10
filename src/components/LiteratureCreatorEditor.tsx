@@ -1,5 +1,5 @@
 import { Check, Plus, Trash2, X } from "lucide-react";
-import type { LiteratureCreator } from "@research-assistant/core/literature";
+import type { LiteratureCreator } from "../domain/literature/literature";
 
 import { creatorRoleLabel } from "./literatureDetailModel";
 

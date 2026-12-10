@@ -1,4 +1,4 @@
-import type { MetadataPreview } from "@research-assistant/core/literature";
+import type { MetadataPreview } from "../domain/literature/literature";
 import type { LiteratureGateway } from "../services/literatureGateway";
 
 // Two sequential HTTP requests can each take 20 seconds. Bound the whole UI

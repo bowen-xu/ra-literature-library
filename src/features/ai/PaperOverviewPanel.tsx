@@ -13,7 +13,7 @@ import { Sparkles, Trash2, RefreshCw, Square } from "lucide-react";
 import type { AiTaskSpecDraft, LlmModelSelection } from "@research-assistant/core/ai";
 import type { AiCandidate } from "../../domain/ai";
 import type { PaperAnalysisWorkflow } from "../../services/paperReadingTypes";
-import type { LiteratureItem } from "@research-assistant/core/literature";
+import type { LiteratureItem } from "../../domain/literature/literature";
 import type {
   KnowledgeEpistemicRole,
   PaperReadingProfileSelection,

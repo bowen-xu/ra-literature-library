@@ -1,5 +1,5 @@
 import type {AppRuntime} from "@research-assistant/workbench-preview/app-runtime";
-import type {LiteratureItem} from "@research-assistant/core/literature";
+import type {LiteratureItem} from "../../../../../src/domain/literature/literature";
 import {getAiAssistanceTransport} from "@research-assistant/workbench-preview/ai-assistance-gateway";
 import {getDoclingGateway} from "@research-assistant/workbench-preview/docling-gateway";
 import {LITERATURE_HOST_PORTS as ports} from "../../../../../src/public/hostPorts.ts";
