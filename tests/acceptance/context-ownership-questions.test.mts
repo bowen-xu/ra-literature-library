@@ -31,7 +31,7 @@ import {agentCancelUnregisteredSteeringHandoff, agentReadSteeringHandoffs} from 
 import {SteeringHandoffIntent} from '../../../../ra-workbench/services/core/src/data-interface/sql-immediate/steering-handoff.mts';
 import {FinishSteeringHandoff} from '../../../../ra-workbench/services/core/src/data-interface/sql-immediate/steering-handoff-finish.mts';
 import {SqliteConversationCatalog} from '../../../../ra-workbench/services/core/src/agent/repository/catalog.mts';
-import {agentPreviewReadingNoteContext} from '../../../../ra-workbench/services/core/src/notes/linked-agent-context.mts';
+import {agentPreviewLinkedNoteContext} from '../../../../ra-workbench/services/core/src/notes/linked-agent-context.mts';
 import {listNoteBacklinks, listNoteLinks, upsertNoteLink} from '../../../../ra-workbench/services/core/src/notes/commands.mts';
 import {NotesCommandError, NotesError} from '../../../../ra-workbench/services/core/src/notes/error.mts';
 import {digestSnapshot} from '../../backend/src/paper-context-preview.mts';
@@ -452,7 +452,7 @@ test('general context-session recommendation, configuration, preparation, and to
     assert.equal(outgoing.length, 4);
     assert.equal(outgoing.every(item => item.isBroken === false), true);
 
-    // 11. `agentPreviewReadingNoteContext`, `noteSubmission` (`Page` + `Reading`), and `agentListHostResources` (`readingNote`) operate without Core `reading_note_sources` SQL.
+    // 11. `agentPreviewLinkedNoteContext`, `noteSubmission` (`Page` + `Reading`), and `agentListHostResources` (`readingNote`) operate without Core `reading_note_sources` SQL.
     const revGuard = await store.connection();
     let currentReadingRev = 0n;
     try {
@@ -460,7 +460,7 @@ test('general context-session recommendation, configuration, preparation, and to
       currentReadingRev = BigInt(revRow?.revision ?? 0n);
       await revGuard.raw.run('update note_blocks set revision=?1 where id=?2', [currentReadingRev, readingBlock]);
     } finally {await revGuard.close();}
-    const readingPreview = await agentPreviewReadingNoteContext(store, {readingNoteId: readingBlock, expectedRevision: currentReadingRev});
+    const readingPreview = await agentPreviewLinkedNoteContext(store, {readingNoteId: readingBlock, expectedRevision: currentReadingRev});
     assert.equal(readingPreview.source.sourceId, `reading-note:${readingBlock}`);
     assert.equal(readingPreview.source.text.includes('"paperTitle":"Left Paper"'), true);
 
