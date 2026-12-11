@@ -600,9 +600,6 @@ packages:
       sonner:
         optional: true
 
-  '@research-assistant/writing@file:.dependencies/sdk/web/writing':
-    resolution: {directory: .dependencies/sdk/web/writing, type: directory}
-
   '@rolldown/binding-android-arm64@1.2.1':
     resolution: {integrity: sha512-02hOeOSryYxVrOIphmLAsqnCJWxwlzFk+pEt/N/i6OgT3lShHO7xGCU5cpgchRDHboAEbSjzgGh+O/u1GswQmA==}
     engines: {node: ^20.19.0 || >=22.12.0}
@@ -2425,16 +2422,11 @@ snapshots:
 
   '@research-assistant/core@file:.dependencies/sdk/web/core':
     dependencies:
-      '@citation-js/core': 0.8.2
-      '@citation-js/plugin-bibtex': 0.8.2(@citation-js/core@0.8.2)
-      '@citation-js/plugin-csl': 0.8.2(@citation-js/core@0.8.2)
-      '@citation-js/plugin-ris': 0.8.2(@citation-js/core@0.8.2)
       daff: 1.4.2
 
   '@research-assistant/data@file:.dependencies/sdk/web/data':
     dependencies:
       '@research-assistant/core': file:.dependencies/sdk/web/core
-      '@research-assistant/writing': file:.dependencies/sdk/web/writing
 
   '@research-assistant/semantic-engine-api@file:.dependencies/sdk/web/semantic-engine-api': {}
 
@@ -2449,7 +2441,6 @@ snapshots:
     dependencies:
       '@research-assistant/core': file:.dependencies/sdk/web/core
       '@research-assistant/data': file:.dependencies/sdk/web/data
-      '@research-assistant/writing': file:.dependencies/sdk/web/writing
       '@types/react': 19.2.14
       react: 19.2.8
     optionalDependencies:
@@ -2462,10 +2453,6 @@ snapshots:
       '@codemirror/view': 6.43.7
       '@tiptap/pm': 3.29.2
       sonner: 2.0.7(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
-
-  '@research-assistant/writing@file:.dependencies/sdk/web/writing':
-    dependencies:
-      '@research-assistant/core': file:.dependencies/sdk/web/core
 
   '@rolldown/binding-android-arm64@1.2.1':
     optional: true

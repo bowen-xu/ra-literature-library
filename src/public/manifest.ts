@@ -7,6 +7,18 @@ export const literatureLibraryManifest = {
   apiVersion: 1,
   displayName: "文献管理",
   description: "整理文献、阅读 PDF，管理来源与研究证据。",
+  contributes: {
+    views: [{id: "library", title: "文献", icon: "library-big", priority: 300, sourceRole: "reader", homeTabId: "library"}],
+  },
+  activationEvents: [
+    "onView:library",
+    "onSourceRole:reader",
+    "onCapability:source.catalog",
+    "onCapability:source.citations",
+    "onCapability:source.retrieval",
+    "onCapability:source.readingNotes",
+    "onCapability:source.structuredResources",
+  ],
   dependencies: { required: [], optional: [] },
   provides: [
     { id: "source.catalog", version: 1 },
