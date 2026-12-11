@@ -185,12 +185,13 @@ export function LiteratureWorkspace({ active = true, navigationTabId, onNavigate
   const detailLayout = useLiteratureDetailLayout();
   const [items, setItems] = useState<readonly LiteratureItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const relations = useNal(items, !loading);
+  const [query, setQuery] = useWorkspaceState("library-search","",workspaceString);
+  const [filter, setFilter] = useWorkspaceState<LibraryFilter>("library-filter","all",value=>["all","with-pdf","unread","reading","read","active-project","trash"].includes(String(value))?value as LibraryFilter:"all");
+  const relations = useNal(items, !loading, query.trim() === "" && filter !== "trash");
   const openAnnotation = useNalAnnotation(relations);
   const [relationSidebarOpen, setRelationSidebarOpen] = useState(() => getAppStorage().getItem("research-assistant:relation-sidebar") !== "closed");
   const [relationItems, setRelationItems] = useState<readonly string[]>();
   const [selectedId, setSelectedId] = useWorkspaceState<string | undefined>("library-selected",undefined,value=>typeof value === "string" ? value : undefined);
-  const [query, setQuery] = useWorkspaceState("library-search","",workspaceString);
   const [panel, setPanel] = useState<ImportPanel>();
   const [importPopoverPosition, setImportPopoverPosition] = useState<ImportPopoverPosition>();
   const [bibtex, setBibtex] = useState("");
@@ -224,7 +225,6 @@ export function LiteratureWorkspace({ active = true, navigationTabId, onNavigate
     readonly y: number;
   }>();
   const [attachmentAction, setAttachmentAction] = useState<{readonly mode: "rename" | "remove"; readonly itemId: string; readonly attachment: AttachmentSummary}>();
-  const [filter, setFilter] = useWorkspaceState<LibraryFilter>("library-filter","all",value=>["all","with-pdf","unread","reading","read","active-project","trash"].includes(String(value))?value as LibraryFilter:"all");
   const [mergeHistory, setMergeHistory] = useState<readonly MergeOperation[]>([]);
   const [trashingId, setTrashingId] = useState<string>();
   const [isBasicFieldPickerOpen, setIsBasicFieldPickerOpen] = useState(false);

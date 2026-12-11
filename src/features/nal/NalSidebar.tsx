@@ -17,7 +17,9 @@ export function NalSidebar({controller,onAnnotate}:{readonly controller:NalContr
       </div>
     </header></div>
     <NalQueryDirectory controller={controller}/>
-    {!controller.ready && <p>关系尚未载入，请刷新重试。</p>}
+    {!controller.ready && (controller.loading
+      ? <p role="status">正在载入关系…</p>
+      : <p role="alert">关系尚未载入，请刷新重试。<button type="button" onClick={()=>void controller.refresh()}>重试</button></p>)}
     {managing && <NalManagementPanel controller={controller} onClose={()=>setManaging(false)} onAnnotate={onAnnotate}/>}
   </aside>;
 }

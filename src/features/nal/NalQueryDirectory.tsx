@@ -45,7 +45,7 @@ export function NalQueryDirectory({controller}:{readonly controller:NalControlle
   return <nav className="nal-query-directory" aria-label="文献视图">
     <ul><li><div className="nal-query-row" data-selected={!controller.query}>
       <span className="nal-query-disclosure-space"/>
-      <button type="button" className="nal-query-select" aria-label="全部文献" aria-current={!controller.query ? "page" : undefined} onClick={()=>controller.setQuery(undefined)}><span>全部文献</span><small>{controller.vocabulary.filter(v=>v.atom.kind === "paper").length}</small></button>
+      <button type="button" className="nal-query-select" aria-label="全部文献" aria-current={!controller.query ? "page" : undefined} onClick={()=>controller.setQuery(undefined)}><span>全部文献</span><small>{!controller.ready && controller.loading ? "—" : controller.vocabulary.filter(v=>v.atom.kind === "paper").length}</small></button>
       <span className="nal-query-actions-space" aria-hidden="true"/>
     </div></li>{render()}</ul>
     {controller.cacheError && <p role="status">查询缓存更新失败：{controller.cacheError}<button onClick={()=>void controller.refresh()}>重试</button></p>}
