@@ -259,4 +259,20 @@ describe("PDF thumbnail list", () => {
     expect(first.querySelector("canvas")?.width).toBe(0);
     expect(first.querySelector(".thumbnail-placeholder")).not.toBeNull();
   });
+
+  it("keeps the existing thumbnail visible without flashing a gray placeholder during same-page revision redraws", async () => {
+    await renderList(1, true, () => "rev-1");
+    const first = container.querySelector('[aria-label="第 1 页"]');
+    if (!first) throw new Error("thumbnail missing");
+    await act(async () => setVisibility(first));
+    expect(first.querySelector(".thumbnail-placeholder")).toBeNull();
+    expect(first.querySelector("canvas")?.classList.contains("pending")).toBe(false);
+
+    let finishSecond = (): void => undefined;
+    renderThumbnail.mockImplementationOnce(() => new Promise(resolve => { finishSecond = resolve; }));
+    await renderList(1, true, () => "rev-2");
+    expect(first.querySelector(".thumbnail-placeholder")).toBeNull();
+    expect(first.querySelector("canvas")?.classList.contains("pending")).toBe(false);
+    await act(async () => finishSecond());
+  });
 });

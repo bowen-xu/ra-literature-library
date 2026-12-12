@@ -4,15 +4,14 @@ import { submitSelectionAnnotation } from "./selection/submitSelectionAnnotation
 import { getDoclingParserGateway } from "@research-assistant/workbench-sdk/docling";
 import { PdfPageControls } from "@research-assistant/workbench-sdk/pdf";
 import { createPortal } from "react-dom";
-import { useRef } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Popover } from "@research-assistant/workbench-sdk/overlay";
+import { EditorSearchBar } from "@research-assistant/workbench-sdk/ui";
 import { usePopoverStore } from "@ariakit/react";
 import type { ReactNode, CSSProperties, PointerEvent as ReactPointerEvent, RefObject } from "react";
 import {
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ChevronUp,
   FileText,
   List,
   ListTree,
@@ -20,6 +19,7 @@ import {
   PanelRight,
   Redo2,
   Search,
+  SquareDashed,
   Undo2,
   X,
   ZoomIn,
@@ -28,7 +28,7 @@ import {
 import type { AiRun } from "@research-assistant/core/ai";
 import type { AttachmentSummary, LiteratureItem, SourceRect } from "../../domain/literature/literature";
 import type { ReadingNoteBlock } from "@research-assistant/core/notes";
-import type { ReaderCommand, ReaderUiSessionState } from "../../domain/reader/index";
+import type { ReaderCommand, ReaderTool, ReaderUiSessionState } from "../../domain/reader/index";
 
 import type { ConceptCaptureValue } from "../knowledge/ConceptCapturePanel";
 import { PdfSelectionActions, type PdfSelectionActionDraft } from "../knowledge/PdfSelectionActions";
@@ -48,11 +48,15 @@ import { ReaderSidebarPages } from "./ReaderSidebarPages";
 import { LiteratureNotes } from "./LiteratureNotes";
 import { AnnotationSaveFeedback } from "./AnnotationSaveFeedback";
 import { PositionNoteMarker } from "./PositionNoteMarker";
+import { AreaHighlightMarker } from "./AreaHighlightMarker";
 import { WordExplanationMarkers } from "./WordExplanationMarkers";
 import { useWordExplanationRecords } from "./useWordExplanationRecords";
 import { wordExplanationForSelection } from "@research-assistant/core/dictionary";
 import { isPositionNote, positionNoteSelection } from "./positionNotes";
+import { formatAreaSelectionLabel, isAreaSelectionQuote } from "./selection/areaSelection";
+import type { AreaSelectionPreview } from "./selection/usePdfAreaSelection";
 import { orderedReadingAnnotations } from "./readingAnnotationOrder";
+import { useListFlipAnimation } from "./useListFlipAnimation";
 import { StructuredBlocksToggle } from "./pdf/StructuredBlocksToggle";
 
 interface ReaderWorkspaceViewProps {
@@ -73,7 +77,6 @@ interface ReaderWorkspaceViewProps {
   readonly pageInput: string;
   readonly search: string;
   readonly searchOpen: boolean;
-  readonly searchHighlightAll: boolean;
   readonly searchCaseSensitive: boolean;
   readonly searchEntireWord: boolean;
   readonly pageNote: string;
@@ -83,6 +86,10 @@ interface ReaderWorkspaceViewProps {
   readonly startSelection: () => void;
   readonly completeSelection: (selection: PdfSelection) => void;
   readonly openSavedHighlight: (note: ReadingNoteBlock, pageIndex: number, rect: SourceRect) => void;
+  readonly tool?: ReaderTool;
+  readonly onToggleAreaTool?: () => void;
+  readonly areaSelectionPreview?: AreaSelectionPreview | undefined;
+  readonly onCaptureAreaScreenshot?: (pageIndex: number, rect: SourceRect) => Promise<void>;
   readonly structuredOverlayEnabled: boolean;
   readonly structuredOverlayPreparing: boolean;
   readonly knowledgeGateway: ResearchKnowledgeGateway;
@@ -97,7 +104,6 @@ interface ReaderWorkspaceViewProps {
   readonly onToggleStructuredOverlay: () => void;
   readonly setPageInput: (value: string) => void;
   readonly setSearch: (value: string) => void;
-  readonly setSearchHighlightAll: (value: boolean) => void;
   readonly setSearchCaseSensitive: (value: boolean) => void;
   readonly setSearchEntireWord: (value: boolean) => void;
   readonly setPageNote: (value: string) => void;
@@ -133,7 +139,6 @@ export function ReaderWorkspaceView({
   pageInput,
   search,
   searchOpen,
-  searchHighlightAll,
   searchCaseSensitive,
   searchEntireWord,
   thumbnailRevisionByPage,
@@ -142,6 +147,10 @@ export function ReaderWorkspaceView({
   startSelection,
   completeSelection,
   openSavedHighlight,
+  tool = "select",
+  onToggleAreaTool,
+  areaSelectionPreview,
+  onCaptureAreaScreenshot,
   structuredOverlayEnabled,
   structuredOverlayPreparing,
   knowledgeGateway,
@@ -156,7 +165,6 @@ export function ReaderWorkspaceView({
   onToggleStructuredOverlay,
   setPageInput,
   setSearch,
-  setSearchHighlightAll,
   setSearchCaseSensitive,
   setSearchEntireWord,
   executeReaderCommand,
@@ -173,7 +181,9 @@ export function ReaderWorkspaceView({
   captureReference,
 }: ReaderWorkspaceViewProps): React.JSX.Element {
   const searchTrigger = useRef<HTMLButtonElement>(null);
-  const searchPopover = usePopoverStore({open: searchOpen, placement: "bottom-end"});
+  const [draggingAnnotationId, setDraggingAnnotationId] = useState<string>();
+  const searchVisible = active && searchOpen;
+  const searchPopover = usePopoverStore({open: searchVisible, placement: "bottom-end"});
   const sendChatMessage = useAgentCanvasMessage();
   async function annotateSelection(session: PdfSelectionSession, comment: string, intent?: "send" | "silent") {
     await submitSelectionAnnotation({paperId:item.id, attachmentId:attachment.id, title:attachment.displayName, pending:session.pending,
@@ -186,7 +196,19 @@ export function ReaderWorkspaceView({
   const sidebarOpen = uiSession.navigationSidebar.open;
   const notesOpen = uiSession.notesSidebar.open;
   const sidebarView = uiSession.navigationSidebar.view;
-  const searchMatches = reader.findTotal === 0 ? "0 / 0" : `${reader.findCurrent} / ${reader.findTotal}`;
+  const orderedAnnotations = useMemo(() => orderedReadingAnnotations(annotations), [annotations]);
+  const registerAnnotationItem = useListFlipAnimation(useMemo(() => orderedAnnotations.map((annotation) => annotation.id), [orderedAnnotations]));
+  const executeReaderCommandRef = useRef(executeReaderCommand);
+  executeReaderCommandRef.current = executeReaderCommand;
+  const handleSelectThumbnailPage = useCallback((pageIndex: number) => {
+    executeReaderCommandRef.current("reader.navigate", { pageIndex });
+  }, []);
+  const revisionForThumbnailPage = useCallback((pageIndex: number) => (
+    thumbnailRevisionByPage.get(pageIndex) ?? ""
+  ), [thumbnailRevisionByPage]);
+  const hasSearchQuery = search.trim().length > 0;
+  const searchStatusText = !hasSearchQuery ? "" : reader.findTotal > 0 ? `${reader.findCurrent} / ${reader.findTotal}` : "无结果";
+  const searchStatusEmpty = hasSearchQuery && reader.findTotal === 0;
   return (
     <div
       aria-label={`${item.title} PDF 阅读器`}
@@ -198,6 +220,7 @@ export function ReaderWorkspaceView({
       data-reader-resource-api={reader.resources.resourceApiAvailable ? "available" : "unavailable"}
       data-reader-save-state={annotationState.saveState}
       data-reader-status={reader.status}
+      data-reader-tool={tool}
       onFocusCapture={(event) => onFocusTarget(event.target)}
       ref={workspaceRef}
       role="region"
@@ -221,6 +244,10 @@ export function ReaderWorkspaceView({
           <ControlHint content="放大 PDF" shortcut="Cmd/Ctrl+Shift++"><button aria-label="放大" onClick={() => executeReaderCommand("reader.zoom.in")} type="button"><ZoomIn /></button></ControlHint>
           <ControlHint content="PDF 适合宽度" shortcut="Cmd/Ctrl+Shift+0"><button aria-label="适合宽度" onClick={() => executeReaderCommand("reader.zoom.fitWidth")} type="button"><Maximize2 /></button></ControlHint>
           <span className="reader-zoom-label">{reader.scalePercent}%</span>
+          {onToggleAreaTool !== undefined && <>
+            <span className="reader-toolbar-separator" />
+            <ControlHint content="框选区域" shortcut="Esc 退出"><button aria-label="框选区域" aria-pressed={tool === "area"} className={tool === "area" ? "active" : ""} onClick={onToggleAreaTool} type="button"><SquareDashed aria-hidden="true" /></button></ControlHint>
+          </>}
         </div>
         <div className="reader-page-control">
           <PdfPageControls horizontal label="页码" inputRef={pageInputRef} pageIndex={pageNumber - 1} pageCount={pageCount}
@@ -231,10 +258,9 @@ export function ReaderWorkspaceView({
           <StructuredBlocksToggle enabled={structuredOverlayEnabled} preparing={structuredOverlayPreparing} onToggle={onToggleStructuredOverlay} />
           <ControlHint content={reader.status}><span aria-live="polite" className="reader-status">{reader.status}</span></ControlHint>
           <div className="reader-find-control">
-            <ControlHint content="查找（⌘F）"><button ref={searchTrigger} aria-controls="reader-find-popover" aria-expanded={searchOpen} aria-label="在文档中查找" className={searchOpen ? "active" : ""} onClick={() => executeReaderCommand(searchOpen ? "reader.find.close" : "reader.find.open")} type="button"><Search /></button></ControlHint>
-            {searchOpen && <Popover store={searchPopover} fixed modal={false} hideOnInteractOutside={false} autoFocusOnHide={false}
+            <ControlHint content="查找（⌘F）"><button ref={searchTrigger} aria-controls="reader-find-popover" aria-expanded={searchVisible} aria-label="在文档中查找" className={searchVisible ? "active" : ""} onClick={() => executeReaderCommand(searchOpen ? "reader.find.close" : "reader.find.open")} type="button"><Search /></button></ControlHint>
+            {searchVisible && <Popover store={searchPopover} fixed modal={false} hideOnInteractOutside={false} hideOnEscape={false} autoFocusOnHide={false}
               initialFocus={searchInputRef} getAnchorRect={() => searchTrigger.current?.getBoundingClientRect() ?? null} gutter={8}
-              onClose={() => executeReaderCommand("reader.find.close")}
               onKeyDown={event => {
                 if (event.nativeEvent.isComposing || !(event.metaKey || event.ctrlKey)) return;
                 const key = event.key.toLowerCase();
@@ -242,22 +268,22 @@ export function ReaderWorkspaceView({
                 event.preventDefault(); event.stopPropagation();
                 if (key === "f") searchInputRef.current?.focus(); else runFind(event.shiftKey);
               }} data-reader-focus-group="popup" aria-label="文档查找" className="reader-search-popover" id="reader-find-popover" role="search">
-              <div className="reader-search-row">
-                <div className="reader-search-input" data-focus-shell>
-                  <input aria-label="在文档中查找" autoComplete="off" onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") runFind(event.shiftKey); }} placeholder="在文档中查找" ref={searchInputRef} value={search} />
-                </div>
-                <div className="reader-search-navigation">
-                  <button aria-label="上一个匹配项" disabled={search.trim().length === 0} onClick={() => executeReaderCommand("reader.find.previous")} type="button"><ChevronUp /></button>
-                  <button aria-label="下一个匹配项" disabled={search.trim().length === 0} onClick={() => executeReaderCommand("reader.find.next")} type="button"><ChevronDown /></button>
-                  <button aria-label="关闭查找" onClick={() => executeReaderCommand("reader.find.close")} type="button"><X /></button>
-                </div>
-              </div>
-              <div className="reader-search-options">
-                <label><input checked={searchHighlightAll} onChange={(event) => setSearchHighlightAll(event.target.checked)} type="checkbox" />全部高亮</label>
-                <label><input checked={searchCaseSensitive} onChange={(event) => setSearchCaseSensitive(event.target.checked)} type="checkbox" />区分大小写</label>
-                <label><input checked={searchEntireWord} onChange={(event) => setSearchEntireWord(event.target.checked)} type="checkbox" />全词匹配</label>
-                {search.length > 0 && <span aria-live="polite">{searchMatches || "正在查找…"}</span>}
-              </div>
+              <EditorSearchBar
+                replaceMode="hidden"
+                query={search}
+                onQueryChange={setSearch}
+                searchInputRef={searchInputRef}
+                searchPlaceholder="在文档中查找"
+                searchInputAriaLabel="在文档中查找"
+                caseSensitive={{ active: searchCaseSensitive, onToggle: () => setSearchCaseSensitive(!searchCaseSensitive) }}
+                wholeWord={{ active: searchEntireWord, onToggle: () => setSearchEntireWord(!searchEntireWord) }}
+                statusText={searchStatusText}
+                statusEmpty={searchStatusEmpty}
+                canNavigate={hasSearchQuery}
+                onFindPrevious={() => executeReaderCommand("reader.find.previous")}
+                onFindNext={() => executeReaderCommand("reader.find.next")}
+                onClose={() => executeReaderCommand("reader.find.close")}
+              />
             </Popover>}
           </div>
           <ControlHint content="切换笔记侧栏"><button aria-label={notesOpen ? "隐藏笔记侧栏" : "显示笔记侧栏"} className={notesOpen ? "active" : ""} onClick={() => executeReaderCommand("reader.sidebar.toggleNotes")} type="button"><PanelRight /></button></ControlHint>
@@ -271,7 +297,7 @@ export function ReaderWorkspaceView({
             <ControlHint content="目录"><button aria-label="目录" aria-selected={sidebarView === "outline"} disabled={reader.outline.length === 0} onClick={() => executeReaderCommand("reader.sidebar.showOutline")} role="tab" type="button"><List /></button></ControlHint>
           </div>
           {sidebarView === "outline" && <nav aria-label="PDF 目录">{reader.outline.map((entry, index) => <button key={`${entry.pageNumber}-${index}`} onClick={() => executeReaderCommand("reader.navigate", { pageIndex: entry.pageNumber - 1 })} type="button">{entry.title}</button>)}</nav>}
-          {sidebarView === "thumbnails" && reader.pageCount > 0 && <PdfThumbnailList currentPageNumber={pageNumber} onSelectPage={(pageIndex) => executeReaderCommand("reader.navigate", { pageIndex })} renderingEnabled={active} revisionForPage={(pageIndex) => thumbnailRevisionByPage.get(pageIndex) ?? ""} source={controller} />}
+          {sidebarView === "thumbnails" && reader.pageCount > 0 && <PdfThumbnailList currentPageNumber={pageNumber} onSelectPage={handleSelectThumbnailPage} renderingEnabled={active} revisionForPage={revisionForThumbnailPage} source={controller} />}
         </aside>}
         <main className="pdf-stage" onPointerDownCapture={(event) => {
           if (event.button !== 0 || (event.target instanceof Element && event.target.closest(".saved-highlight, .saved-position-note, .word-explanation-marker"))) return;
@@ -291,8 +317,9 @@ export function ReaderWorkspaceView({
             heading={<strong>高亮与笔记<span>{annotations.length}</span></strong>}
             feedback={<AnnotationSaveFeedback state={annotationState.saveState} error={annotationState.error} onRetry={() => void annotationController.retry()} />} />
           <div className="annotation-list">
-            {orderedReadingAnnotations(annotations).map((annotation) => <button aria-pressed={annotation.id === selectedReadingId}
+            {orderedAnnotations.map((annotation) => <button aria-pressed={annotation.id === selectedReadingId}
               className={annotation.id === selectedReadingId ? "selected" : ""} key={annotation.id}
+              ref={registerAnnotationItem(annotation.id)}
               style={{ "--annotation-color": annotation.color } as CSSProperties}
               onClick={() => executeReaderCommand("annotation.select", { id: annotation.id, origin: "sidebar", navigate: true })}
               onDoubleClick={() => executeReaderCommand("annotation.select", { id: annotation.id, origin: "sidebar", openEditor: true })}
@@ -308,31 +335,77 @@ export function ReaderWorkspaceView({
         </aside>
       </div>
       {pageHosts.map((host) => createPortal(<>
+        {areaSelectionPreview?.pageIndex === host.pageIndex && areaSelectionPreview.rect.width > 0 && areaSelectionPreview.rect.height > 0 && (
+          <span
+            aria-hidden="true"
+            className="pdf-area-selection-preview"
+            style={{
+              left: `${areaSelectionPreview.rect.x * 100}%`,
+              top: `${areaSelectionPreview.rect.y * 100}%`,
+              width: `${areaSelectionPreview.rect.width * 100}%`,
+              height: `${areaSelectionPreview.rect.height * 100}%`,
+            }}
+          />
+        )}
         {selectionSessions.filter((session) => !session.active).flatMap((session) => session.pending.segments
           .filter((segment) => segment.pageIndex === host.pageIndex).flatMap((segment) => segment.rects.map((rect, index) =>
             <span aria-hidden="true" className="draft-selection-highlight" key={`${session.id}-${index}`}
               style={{ left: `${rect.x * 100}%`, top: `${rect.y * 100}%`, width: `${rect.width * 100}%`, height: `${rect.height * 100}%` }} />)))}
-        {annotations.filter(annotation => !isPositionNote(annotation)).flatMap((annotation) => readingNoteSegments(annotation.source)
-          .filter((segment) => segment.pageIndex === host.pageIndex).flatMap((segment) => segment.rects.map((rect, index) =>
-            <button aria-label={annotation.body || annotation.source.quoteExact} aria-pressed={annotation.id === selectedReadingId}
-              className="saved-highlight"
-              data-pdf-text-selection="true"
-              key={`${annotation.id}-${index}`}
-              onClick={(event) => {
-                if (event.metaKey && event.button === 0) {
-                  executeReaderCommand("annotation.select", { id: annotation.id, origin: "page", openEditor: true });
-                  return;
-                }
-                if (event.detail >= 2 || event.defaultPrevented) return;
-                if (executeReaderCommand("annotation.select", { id: annotation.id, origin: "page" })) openSavedHighlight(annotation, host.pageIndex, rect);
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  executeReaderCommand("annotation.select", { id: annotation.id, origin: "page", openEditor: true });
-                }
-              }}
-              style={{ left: `${rect.x * 100}%`, top: `${rect.y * 100}%`, width: `${rect.width * 100}%`, height: `${rect.height * 100}%`, background: annotation.color }} type="button" />)))}
+        {annotations.filter(annotation => !isPositionNote(annotation)).flatMap((annotation) => {
+          const isAreaHighlight = isAreaSelectionQuote(annotation.source.quoteExact);
+          return readingNoteSegments(annotation.source)
+            .filter((segment) => segment.pageIndex === host.pageIndex).flatMap((segment) => segment.rects.map((rect, index) => (
+              isAreaHighlight ? (
+                <AreaHighlightMarker
+                  key={`${annotation.id}-${index}`}
+                  note={annotation}
+                  rect={rect}
+                  selected={annotation.id === selectedReadingId}
+                  getPageBounds={() => controller.clientRectForPageRect(host.pageIndex, { x: 0, y: 0, width: 1, height: 1 })}
+                  onSelect={() => executeReaderCommand("annotation.select", { id: annotation.id, origin: "page" })}
+                  onOpenPopover={(currentRect) => openSavedHighlight(annotation, host.pageIndex, currentRect)}
+                  onOpenEditor={() => executeReaderCommand("annotation.select", { id: annotation.id, origin: "page", openEditor: true })}
+                  onDragStart={() => setDraggingAnnotationId(annotation.id)}
+                  onDragEnd={() => setDraggingAnnotationId((current) => current === annotation.id ? undefined : current)}
+                  onMove={async (nextRect) => {
+                    if (!annotationController.update(annotation.id, { position: nextRect })) throw new Error("当前区域框选无法移动");
+                    const optimistic = annotationController.getSnapshot().annotations.find((item) => item.id === annotation.id);
+                    const shouldRepositionPopover = annotation.id === selectedReadingId
+                      || selectionSessions.some((session) => session.active && session.annotationId === annotation.id);
+                    if (optimistic !== undefined && shouldRepositionPopover) {
+                      openSavedHighlight(optimistic, host.pageIndex, nextRect);
+                    }
+                    await annotationController.flush(annotation.id);
+                    if (annotationController.getSnapshot().saveState === "conflict") {
+                      await annotationController.retry();
+                    }
+                    const state = annotationController.getSnapshot();
+                    if (state.saveState === "failed" || state.saveState === "conflict") throw new Error(state.error ?? "区域框选位置未保存，请重试");
+                  }}
+                />
+              ) : (
+                <button aria-label={annotation.body || annotation.source.quoteExact} aria-pressed={annotation.id === selectedReadingId}
+                  className="saved-highlight"
+                  data-pdf-text-selection="true"
+                  key={`${annotation.id}-${index}`}
+                  onClick={(event) => {
+                    if (event.metaKey && event.button === 0) {
+                      executeReaderCommand("annotation.select", { id: annotation.id, origin: "page", openEditor: true });
+                      return;
+                    }
+                    if (event.detail >= 2 || event.defaultPrevented) return;
+                    if (executeReaderCommand("annotation.select", { id: annotation.id, origin: "page" })) openSavedHighlight(annotation, host.pageIndex, rect);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      executeReaderCommand("annotation.select", { id: annotation.id, origin: "page", openEditor: true });
+                    }
+                  }}
+                  style={{ left: `${rect.x * 100}%`, top: `${rect.y * 100}%`, width: `${rect.width * 100}%`, height: `${rect.height * 100}%`, background: annotation.color }} type="button" />
+              )
+            )));
+        })}
       </>, host.element))}
       {pageHosts.map(host => createPortal(<>
         {annotations.filter(annotation => isPositionNote(annotation) && annotation.source.pageIndex === host.pageIndex
@@ -345,30 +418,48 @@ export function ReaderWorkspaceView({
             onMove={async position => {
               if (!annotationController.update(annotation.id, { position })) throw new Error("当前位置笔记无法移动");
               await annotationController.flush(annotation.id);
+              if (annotationController.getSnapshot().saveState === "conflict") {
+                await annotationController.retry();
+              }
               const state = annotationController.getSnapshot();
               if (state.saveState === "failed" || state.saveState === "conflict") throw new Error(state.error ?? "便签位置未保存，请重试");
             }} />;
         })}
       </>, host.interactionElement ?? host.element))}
-      {selectionDrafts.length > 0 && <div aria-label="选区草稿" className="selection-draft-tray"><strong>{selectionDrafts.length} 个未完成草稿</strong>{selectionDrafts.map((session) => <div key={session.id}><ControlHint content={session.pending.text}><button onClick={() => activateSelectionDraft(session.id)} type="button">第 {session.pending.pageLabel}{session.pending.segments.length > 1 ? `–${session.pending.segments.at(-1)?.pageLabel}` : ""} 页 · {session.pending.text.slice(0, 24)}</button></ControlHint><button aria-label="丢弃选区草稿" onClick={() => discardSelection(session.id)} type="button"><X /></button></div>)}</div>}
+      {selectionDrafts.length > 0 && <div aria-label="选区草稿" className="selection-draft-tray"><strong>{selectionDrafts.length} 个未完成草稿</strong>{selectionDrafts.map((session) => {
+        const draftLabel = session.pending.kind === "area"
+          ? formatAreaSelectionLabel(session.pending.pageLabel)
+          : session.pending.text;
+        return <div key={session.id}><ControlHint content={draftLabel}><button onClick={() => activateSelectionDraft(session.id)} type="button">第 {session.pending.pageLabel}{session.pending.segments.length > 1 ? `–${session.pending.segments.at(-1)?.pageLabel}` : ""} 页 · {draftLabel.slice(0, 24)}</button></ControlHint><button aria-label="丢弃选区草稿" onClick={() => discardSelection(session.id)} type="button"><X /></button></div>;
+      })}</div>}
       <WordExplanationMarkers key={`${attachment.id}:${attachment.contentSha256}`} records={words.records} reader={reader} controller={controller}
         onDelete={words.remove}
         boundaryRef={viewerContainerRef} workspaceRef={workspaceRef} active={active}
         onWriteNote={pending => saveSelection({ id: `word-note-${crypto.randomUUID()}`, active: true, dirty: false, pending }, "", { openEditor: false })} />
-      {selectionSessions.map((session) => <PdfSelectionPopover active={session.active} annotation={session.actionDraft?.mode === "annotation"} {...(session.pending.text === "" ? { preferredWidth: session.annotationId === undefined ? 68 : 38, centerOnAnchor: true, anchorControlCenter: session.annotationId === undefined ? 25 : 19 } : {})} compact={(session.actionDraft?.mode ?? "actions") === "actions"} anchorElement={pageHosts.find((host) => host.pageIndex === session.pending.popupPageIndex)?.element} boundaryRef={viewerContainerRef} getAnchorClientRect={() => controller.clientRectForPageRect(session.pending.popupPageIndex, session.pending.popupRect)} key={session.id} onRestoreFocus={() => controller.focus()} workspaceRef={workspaceRef}>
-        <div onMouseUp={(event) => event.stopPropagation()}>
-          {session.active && (session.actionDraft?.mode ?? "actions") !== "actions" && session.actionDraft?.mode !== "annotation" && <ControlHint content="关闭选区操作" shortcut="Esc"><button aria-label="关闭选区操作" className="reader-selection-close" onClick={() => executeReaderCommand("reader.popup.cancel")} type="button"><X /></button></ControlHint>}
-          <PdfSelectionActions active={session.active} {...(() => { const existing = wordExplanationForSelection(words.records, session.pending.segments); return existing ? { existingWordExplanation: existing.explanation } : {}; })()}
-            onDeleteWordExplanation={async () => { const existing = wordExplanationForSelection(words.records, session.pending.segments); if (existing) await words.remove(existing); }}
-            onWordExplanation={result => words.save(session.pending, result)} onDeleteNote={async () => {
-            if (!session.annotationId || !annotationController.setStatus(session.annotationId, "trashed")) throw new Error("当前便签无法删除");
-            await annotationController.flush(session.annotationId);
-            const state = annotationController.getSnapshot();
-            if (state.saveState === "failed" || state.saveState === "conflict") throw new Error(state.error ?? "便签删除失败，请重试");
-            discardSelection(session.id);
-          }} positionOnly={session.pending.text === ""} {...(session.actionDraft === undefined ? {} : { initialDraft: session.actionDraft })} editingNote={session.annotationId !== undefined} {...(session.highlightColor === undefined ? {} : { highlightColor: session.highlightColor })} onClose={() => executeReaderCommand("reader.popup.cancel")} knowledgeGateway={knowledgeGateway} onCaptureConcept={(value) => captureConcept(session, value)} onCaptureReference={(value) => captureReference(session, value)} onExplain={async () => { const input = await prepareSelectionExplanationInput(item, attachment, session.pending, getDoclingParserGateway(), controller); await sendChatMessage(input.text, [{kind:"paper",resourceId:item.id,attachmentId:attachment.id}], {mode:"draft", evidence:input.evidence}); discardSelection(session.id); }} onAnnotate={(comment, intent) => annotateSelection(session, comment, intent)} onEnsureAiAnchor={() => ensureAiAnchor(session)} onAiRunStarted={(run) => aiRunStarted(session.id, run)} onWriteNote={(color) => saveSelection(session, session.actionDraft?.note ?? "", { openEditor: session.pending.text !== "", ...(color === undefined ? {} : { color }) })} onHighlight={(color) => saveSelection(session, "", { color })} onDraftChange={(draft, dirty) => updateSelectionDraftState(session.id, draft, dirty)} paperId={item.id} pending={session.pending} />
-        </div>
-      </PdfSelectionPopover>)}
+      {selectionSessions.map((session) => {
+        const isArea = session.pending.kind === "area";
+        const isPosition = !isArea && session.pending.text === "";
+        const selectionKind = isArea ? "area" : isPosition ? "position" : "text";
+        const isCompactActions = (session.actionDraft?.mode ?? "actions") === "actions";
+        const popoverSizing = isPosition && isCompactActions
+          ? { centerOnAnchor: true, anchorControlCenter: session.annotationId === undefined ? 25 : 19 }
+          : {};
+        const popoverActive = session.active && !(session.annotationId !== undefined && session.annotationId === draggingAnnotationId);
+        return <PdfSelectionPopover active={popoverActive} annotation={session.actionDraft?.mode === "annotation"} {...popoverSizing} compact={isCompactActions} anchorElement={pageHosts.find((host) => host.pageIndex === session.pending.popupPageIndex)?.element} boundaryRef={viewerContainerRef} getAnchorClientRect={() => controller.clientRectForPageRect(session.pending.popupPageIndex, session.pending.popupRect)} key={session.id} onRestoreFocus={() => controller.focus()} workspaceRef={workspaceRef}>
+          <div onMouseUp={(event) => event.stopPropagation()}>
+            {session.active && (session.actionDraft?.mode ?? "actions") !== "actions" && session.actionDraft?.mode !== "annotation" && <ControlHint content="关闭选区操作" shortcut="Esc"><button aria-label="关闭选区操作" className="reader-selection-close" onClick={() => executeReaderCommand("reader.popup.cancel")} type="button"><X /></button></ControlHint>}
+            <PdfSelectionActions active={session.active} {...(() => { const existing = wordExplanationForSelection(words.records, session.pending.segments); return existing ? { existingWordExplanation: existing.explanation } : {}; })()}
+              onDeleteWordExplanation={async () => { const existing = wordExplanationForSelection(words.records, session.pending.segments); if (existing) await words.remove(existing); }}
+              onWordExplanation={result => words.save(session.pending, result)} onDeleteNote={async () => {
+              if (!session.annotationId || !annotationController.setStatus(session.annotationId, "trashed")) throw new Error("当前便签无法删除");
+              await annotationController.flush(session.annotationId);
+              const state = annotationController.getSnapshot();
+              if (state.saveState === "failed" || state.saveState === "conflict") throw new Error(state.error ?? "便签删除失败，请重试");
+              discardSelection(session.id);
+            }} positionOnly={isPosition} selectionKind={selectionKind} {...(isArea && onCaptureAreaScreenshot !== undefined ? { onCaptureScreenshot: () => onCaptureAreaScreenshot(session.pending.popupPageIndex, session.pending.popupRect) } : {})} {...(session.actionDraft === undefined ? {} : { initialDraft: session.actionDraft })} editingNote={session.annotationId !== undefined} {...(session.highlightColor === undefined ? {} : { highlightColor: session.highlightColor })} onClose={() => executeReaderCommand("reader.popup.cancel")} knowledgeGateway={knowledgeGateway} onCaptureConcept={(value) => captureConcept(session, value)} onCaptureReference={(value) => captureReference(session, value)} onExplain={async () => { const input = await prepareSelectionExplanationInput(item, attachment, session.pending, getDoclingParserGateway(), controller); await sendChatMessage(input.text, [{kind:"paper",resourceId:item.id,attachmentId:attachment.id}], {mode:"draft", evidence:input.evidence}); discardSelection(session.id); }} onAnnotate={(comment, intent) => annotateSelection(session, comment, intent)} onEnsureAiAnchor={() => ensureAiAnchor(session)} onAiRunStarted={(run) => aiRunStarted(session.id, run)} onWriteNote={(color) => saveSelection(session, session.actionDraft?.note ?? "", { openEditor: !isPosition, ...(color === undefined ? {} : { color }) })} onHighlight={(color) => saveSelection(session, "", { color })} onDraftChange={(draft, dirty) => updateSelectionDraftState(session.id, draft, dirty)} paperId={item.id} pending={session.pending} />
+          </div>
+        </PdfSelectionPopover>;
+      })}
     </div>
   );
 }

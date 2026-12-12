@@ -1,4 +1,5 @@
-import { selectPaperPortraitTemplate, type AiAtomicStatementV1, type AiCandidateRevision, type AiEvidenceItem, type PaperOverviewFieldV1 } from "@research-assistant/core/ai";
+import type { AiEvidenceItem } from "@research-assistant/core/ai";
+import { selectPaperPortraitTemplate, type AiAtomicStatementV1, type AiCandidateRevision, type PaperOverviewFieldV1 } from "../../../../../src/domain/ai";
 import type { ReadingProfileRef } from "../../../../../src/domain/knowledge/index";
 import type { StructuredLegacyImport, StructuredResource, StructuredResourceWrite } from "@research-assistant/core/structured-resources";
 import { getLiteratureAiCandidateGateway } from "../../../../../src/public/aiCandidateGateway.ts";
@@ -8,7 +9,7 @@ import { importMockLegacyTemplate } from "./mockStructuredLegacyTemplate";
 
 /** Imports the user's selected mixed candidate view, including manual field bodies. */
 export async function importMockStructuredPaper(
-  request: StructuredLegacyImport & {paperId: string},
+  request: StructuredLegacyImport & {ownerId: string},
   resources: readonly StructuredResource[],
   put: (resource: StructuredResource) => void,
   get: (id: string) => StructuredResource,
@@ -19,17 +20,17 @@ export async function importMockStructuredPaper(
   },
 ): Promise<void> {
   const candidates = await getLiteratureAiCandidateGateway().listCandidates();
-  const portraitSelection = selectPaperPortraitTemplate(candidates, request.paperId);
+  const portraitSelection = selectPaperPortraitTemplate(candidates, request.ownerId);
   const portrait = portraitSelection?.candidate.revisions
     .find(value => value.revision === portraitSelection.revision)?.payload;
   const owned = candidates.filter(candidate =>
     candidate.candidateKind === "paper_overview_unit_v1" && candidate.reviewState !== "rejected" &&
-    candidate.evidenceBundle.items.every((source: AiEvidenceItem) => source.paperId === request.paperId),
+    candidate.evidenceBundle.items.every((source: AiEvidenceItem) => source.ownerId === request.ownerId),
   ).sort((left, right) => right.createdAt.localeCompare(left.createdAt));
   const latest = owned[0];
   const readingPayload = latest?.revisions.find((value: AiCandidateRevision) => value.revision === latest.currentRevision)?.payload;
-  const units = await getResearchKnowledgeGateway().listReadingUnits(undefined, request.paperId);
-  const paperResources = resources.filter(value => value.paperId === request.paperId);
+  const units = await getResearchKnowledgeGateway().listReadingUnits(undefined, request.ownerId);
+  const paperResources = resources.filter(value => value.ownerId === request.ownerId);
   const template = paperResources.find(value => value.kind === "readingTemplate")!;
   const resolvedTemplate = importMockLegacyTemplate(
     request, owned, profiles.selection, units.length > 0, template, profiles.resolveProfile, put,
@@ -92,5 +93,5 @@ export async function importMockStructuredPaper(
     fields: portrait.template.map(({claimIds: _, ...field}) => field),
   };
   await profiles.proposeTemplate({resourceId: template.id, expectedRevision: get(template.id).revision,
-    requestId: `legacy-template-proposal:${request.paperId}`, content: JSON.stringify(content), editorKind: "agent"});
+    requestId: `legacy-template-proposal:${request.ownerId}`, content: JSON.stringify(content), editorKind: "agent"});
 }

@@ -5,7 +5,8 @@ import { ControlHint } from "@research-assistant/workbench-sdk/overlay";
 
 const colors = [
   { label: "黄色", color: "#f4cf65" }, { label: "绿色", color: "#91d5a3" },
-  { label: "蓝色", color: "#91bde8" }, { label: "粉色", color: "#efa4bf" }, { label: "紫色", color: "#c3a5e8" },
+  { label: "蓝色", color: "#91bde8" }, { label: "红色", color: "#e88484" },
+  { label: "粉色", color: "#efa4bf" }, { label: "紫色", color: "#c3a5e8" },
 ] as const;
 
 export function PdfSelectionHighlightControl({ disabled, onHighlight, initialColor = "#f4cf65" }: {

@@ -67,6 +67,7 @@ import type { ReadingNoteSource } from "@research-assistant/core/notes";
 import { PaperOverviewPanel } from "../features/ai/PaperOverviewPanel";
 import { LiteratureDetailContent } from "./LiteratureDetailContent";
 import { LiteratureCitationActions } from "./LiteratureCitationActions";
+import { writeLiteratureClipboardText } from "./literatureClipboard";
 import { LiteratureAttachmentRows } from "./LiteratureAttachmentRows";
 import { LiteratureAttachmentDialog } from "./LiteratureAttachmentDialog";
 import { getLiteratureGateway } from "../services/literatureGateway";
@@ -103,6 +104,7 @@ import {
   type LiteratureColumnKey,
 } from "./literatureTableModel";
 import { useLiteratureTableLayout } from "./useLiteratureTableLayout";
+import { useLiteratureSearchShortcut } from "./useLiteratureSearchShortcut";
 import {
   LIBRARY_TAB_ID,
   readerSessionId,
@@ -198,6 +200,7 @@ export function LiteratureWorkspace({ active = true, navigationTabId, onNavigate
   const [pdfCandidates, setPdfCandidates] = useState<readonly PdfImportCandidate[]>([]);
   const [pdfCreatorInputs, setPdfCreatorInputs] = useState<Readonly<Record<string, LiteratureCreatorInput>>>({});
   const fileDropRoot = useRef<HTMLElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [doi, setDoi] = useState("");
   const [manual, setManual] = useState<LiteratureDraft>(emptyLiteratureDraft());
   const [manualCreatorInput, setManualCreatorInput] = useState(() => createLiteratureCreatorInput([]));
@@ -280,6 +283,12 @@ export function LiteratureWorkspace({ active = true, navigationTabId, onNavigate
     window.addEventListener("research-assistant:show-library", showLibrary);
     return () => window.removeEventListener("research-assistant:show-library", showLibrary);
   }, [active, activateTab, sessionsReady]);
+
+  useLiteratureSearchShortcut({
+    enabled: active && sessionsReady && activeTabId === LIBRARY_TAB_ID,
+    inputRef: searchInputRef,
+    workspaceRef: fileDropRoot,
+  });
 
   const commitCloseReader = useCallback((tabId: string): void => {
     setReaderRegistry((current) => current.close(tabId));
@@ -627,7 +636,7 @@ export function LiteratureWorkspace({ active = true, navigationTabId, onNavigate
       ? formatInTextCitation([selected], style)
       : formatBibliography([selected], style);
     try {
-      await navigator.clipboard.writeText(text);
+      await writeLiteratureClipboardText(text);
       setNotice(kind === "citation" ? "已复制文内引用" : "已复制参考文献条目");
     } catch (reason) {
       setError(`复制失败：${reason instanceof Error ? reason.message : String(reason)}`);
@@ -637,8 +646,12 @@ export function LiteratureWorkspace({ active = true, navigationTabId, onNavigate
   async function copySelectedBibliography(): Promise<void> {
     const chosen = items.filter((item) => batchIds.has(item.id));
     if (chosen.length === 0) return;
-    await navigator.clipboard.writeText(formatBibliography(chosen, style));
-    setNotice(`已复制 ${chosen.length} 条参考文献`);
+    try {
+      await writeLiteratureClipboardText(formatBibliography(chosen, style));
+      setNotice(`已复制 ${chosen.length} 条参考文献`);
+    } catch (reason) {
+      setError(`复制失败：${reason instanceof Error ? reason.message : String(reason)}`);
+    }
   }
 
   function exportSelected(format: StructuredExportFormat): void {
@@ -1007,7 +1020,7 @@ export function LiteratureWorkspace({ active = true, navigationTabId, onNavigate
           <ControlHint content="从 BibTeX 添加"><button aria-label="从 BibTeX 添加" aria-controls="literature-import-popover" aria-expanded={panel === "bibtex"} aria-haspopup="dialog" className={panel === "bibtex" ? "library-tool-button active" : "library-tool-button"} onClick={(event) => toggleImportPanel("bibtex", event.currentTarget)} type="button"><FileText aria-hidden="true" size={20} strokeWidth={1.7} /></button></ControlHint>
           <ControlHint content="手动添加文献"><button aria-label="手动添加文献" aria-controls="literature-import-popover" aria-expanded={panel === "manual"} aria-haspopup="dialog" className={panel === "manual" ? "library-tool-button active" : "library-tool-button"} onClick={(event) => toggleImportPanel("manual", event.currentTarget)} type="button"><SquarePen aria-hidden="true" size={20} strokeWidth={1.7} /></button></ControlHint>
         </div>
-        <div className="library-search" data-focus-shell><Search aria-hidden="true" size={18} strokeWidth={1.7} /><input aria-label="搜索文献" onChange={(event) => setQuery(event.target.value)} placeholder="标题、作者或年份" value={query} /></div>
+        <div className="library-search" data-focus-shell><Search aria-hidden="true" size={18} strokeWidth={1.7} /><input aria-label="搜索文献" onChange={(event) => setQuery(event.target.value)} placeholder="标题、作者或年份" ref={searchInputRef} value={query} /></div>
       </div>
 
       {panel !== undefined && <OverlayPortal><form aria-busy={importSubmitting || doiLoading} aria-label={panel === "pdf" ? "检查 PDF 元数据" : panel === "bibtex" ? "从 BibTeX 添加文献" : panel === "doi" ? "通过 DOI 添加文献" : "手动添加文献"} aria-modal="false" className={`import-panel ${panel}`} id="literature-import-popover" onKeyDown={panel === "manual" ? navigateManualImportFields : undefined} onSubmit={(event) => { event.preventDefault(); submitImportPanel(); }} ref={importPopoverRef} role="dialog" style={{ left: importPopoverPosition?.left ?? 8, top: importPopoverPosition?.top ?? 50, visibility: importPopoverPosition === undefined ? "hidden" : "visible", width: importPopoverPosition?.width ?? 560 }}>

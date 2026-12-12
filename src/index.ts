@@ -53,7 +53,7 @@ export function activate(context: PluginActivationContext): void {
     ...createRuntimeLiteraturePort(transport, {exact: desktop}),
     ...(wordExplanations !== undefined ? {wordExplanations} : {}),
   };
-  context.onDispose(configureLiteratureServices(port));
+  if (port !== undefined) context.onDispose(configureLiteratureServices(port));
   const citations = {
     list: (query?: string) => getLiteratureGateway().list(query),
     get: (id: string) => getLiteratureGateway().get(id),

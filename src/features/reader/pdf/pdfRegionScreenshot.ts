@@ -7,12 +7,35 @@ import type { SourceRect } from "../../../domain/literature/literature";
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
+function resolvePdfJsAssetUrl(
+  directory: "wasm" | "cmaps" | "standard_fonts" | "iccs",
+  baseHref: string | undefined = globalThis.location?.href,
+): string {
+  const pathname = `/pdfjs/${directory}/`;
+  if (typeof baseHref === "string" && baseHref.length > 0 && baseHref !== "about:blank") {
+    try {
+      const resolved = new URL(pathname, baseHref);
+      if (resolved.protocol !== "about:") return resolved.href;
+    } catch {
+      // Fall back to the root-relative path in non-URL environments.
+    }
+  }
+  return pathname;
+}
+
 export async function renderPdfRegionPng(
   bytes: Uint8Array,
   pageIndex: number,
   rect: SourceRect,
 ): Promise<string> {
-  const loadingTask = getDocument({ data: bytes.slice().buffer });
+  const loadingTask = getDocument({
+    data: bytes.slice().buffer,
+    wasmUrl: resolvePdfJsAssetUrl("wasm"),
+    cMapUrl: resolvePdfJsAssetUrl("cmaps"),
+    cMapPacked: true,
+    standardFontDataUrl: resolvePdfJsAssetUrl("standard_fonts"),
+    iccUrl: resolvePdfJsAssetUrl("iccs"),
+  });
   const document = await loadingTask.promise;
   try {
     const page = await document.getPage(pageIndex + 1);

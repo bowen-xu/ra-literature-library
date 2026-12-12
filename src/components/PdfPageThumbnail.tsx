@@ -1,5 +1,5 @@
 import { ControlHint } from "@research-assistant/workbench-sdk/overlay";
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 
 export interface PdfThumbnailSource {
   readonly pageCount: number;
@@ -16,7 +16,7 @@ interface PdfPageThumbnailProps {
   readonly onSelect: () => void;
 }
 
-export function PdfPageThumbnail({
+export const PdfPageThumbnail = memo(function PdfPageThumbnail({
   source,
   pageNumber,
   active,
@@ -69,10 +69,11 @@ export function PdfPageThumbnail({
     if (!cacheRetained || !isNearViewport || !renderingEnabled) return;
     const cached = rendered.current;
     if (cached?.source === source && cached.pageNumber === pageNumber && cached.revision === revision) return;
+    const samePageReRender = cached?.source === source && cached.pageNumber === pageNumber;
     const abortController = new AbortController();
     const generation = ++renderGeneration.current;
     rendered.current = undefined;
-    setIsRendered(false);
+    if (!samePageReRender) setIsRendered(false);
     setError(undefined);
     const canvas = canvasRef.current;
     if (canvas !== null) {
@@ -109,7 +110,7 @@ export function PdfPageThumbnail({
       <span>{pageNumber}</span>
     </button></ControlHint>
   );
-}
+});
 
 function releaseCanvas(canvas: HTMLCanvasElement | null): void {
   if (canvas === null) return;

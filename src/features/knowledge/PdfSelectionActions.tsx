@@ -1,11 +1,12 @@
 import { useNotificationState } from "@research-assistant/workbench-sdk/feedback";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookA, BookMarked, Network, NotebookPen, ScanText, Sparkles, Trash2 } from "lucide-react";
+import { BookA, BookMarked, Camera, Network, NotebookPen, ScanText, Sparkles, Trash2 } from "lucide-react";
 import { isDictionaryQuery, normalizeDictionaryQuery, type DictionaryGateway, type WordExplanationGateway, type WordExplanation } from "@research-assistant/core/dictionary";
 import { getWordExplanationGateway } from "@research-assistant/workbench-sdk/dictionary";
 import { createDictionaryGateway } from "@research-assistant/workbench-sdk/dictionary";
 import { DictionaryLookup } from "@research-assistant/workbench-sdk/dictionary";
 import type { SourceRect } from "../../domain/literature/literature";
+import type { PdfSelectionKind } from "../reader/selection/areaSelection";
 import type { PdfSelectionTextLocation } from "@research-assistant/core/pdf-view";
 import type { AiRun } from "@research-assistant/core/ai";
 import { ControlHint } from "@research-assistant/workbench-sdk/overlay";
@@ -28,6 +29,7 @@ import {
 } from "./ConceptCapturePanel";
 
 export interface PdfPendingSelection {
+  readonly kind?: PdfSelectionKind;
   readonly context?: { readonly before: string; readonly after: string };
   readonly text: string;
   readonly rects: readonly SourceRect[];
@@ -75,8 +77,10 @@ interface PdfSelectionActionsProps {
   readonly onClose?: () => void;
   readonly editingNote?: boolean;
   readonly positionOnly?: boolean;
+  readonly selectionKind?: PdfSelectionKind;
   readonly highlightColor?: string;
   readonly onHighlight: (color: string) => Promise<void>;
+  readonly onCaptureScreenshot?: () => Promise<void>;
   readonly onCaptureConcept: (value: ConceptCaptureValue) => Promise<void>;
   readonly onCaptureReference: (value: ReferenceCaptureValue) => Promise<void>;
   readonly onExplain?: () => Promise<void>;
@@ -99,10 +103,12 @@ export function PdfSelectionActions({
   pending,
   knowledgeGateway,
   onHighlight,
+  onCaptureScreenshot,
   onWriteNote,
   onDeleteNote,
   editingNote = false,
   positionOnly = false,
+  selectionKind,
   highlightColor,
   onCaptureConcept,
   onCaptureReference,
@@ -314,35 +320,41 @@ export function PdfSelectionActions({
     );
   }
 
-  if (mode === "annotation" && onAnnotate) return <SelectionAskAiEditor title="PDF 选区" disabled={!active} onCancel={() => setMode("actions")} onSubmit={onAnnotate} />;
+  const effectiveKind: PdfSelectionKind = selectionKind ?? pending.kind ?? (positionOnly ? "position" : "text");
+  const isPositionOnly = effectiveKind === "position";
+  const isAreaOnly = effectiveKind === "area";
+  const isTextSelection = effectiveKind === "text";
+
+  if (mode === "annotation" && onAnnotate) return <SelectionAskAiEditor title={isAreaOnly ? "PDF 区域框选" : "PDF 选区"} disabled={!active} onCancel={() => setMode("actions")} onSubmit={onAnnotate} />;
 
   return (
     <div className="selection-card selection-action-card">
 
-      <div className="selection-actions-toolbar" aria-label="选区操作">
+      <div className="selection-actions-toolbar" aria-label={isAreaOnly ? "区域框选操作" : "选区操作"}>
       <div className="selection-primary-actions">
-        {!positionOnly && <PdfSelectionHighlightControl key={`${pending.pageIndex}:${pending.text}`} {...(highlightColor === undefined ? {} : { initialColor: highlightColor })} disabled={saving} onHighlight={(color) => void run(() => onHighlight(color))} />}
-        {positionOnly && editingNote ? <ControlHint content="删除便签"><button aria-label="删除便签" disabled={saving || onDeleteNote === undefined} onClick={() => { if (onDeleteNote) void run(onDeleteNote); }} type="button"><Trash2 aria-hidden="true" size={18} /></button></ControlHint>
-          : positionOnly ? <PdfSelectionNoteControl key={`${pending.pageIndex}:${pending.popupRect.x}:${pending.popupRect.y}`} disabled={saving} {...(highlightColor === undefined ? {} : { initialColor: highlightColor })} onWriteNote={color => void run(() => onWriteNote(color))} />
+        {!isPositionOnly && <PdfSelectionHighlightControl key={`${pending.pageIndex}:${pending.text || `${pending.popupRect.x}:${pending.popupRect.y}:${pending.popupRect.width}:${pending.popupRect.height}`}`} {...(highlightColor === undefined ? {} : { initialColor: highlightColor })} disabled={saving} onHighlight={(color) => void run(() => onHighlight(color))} />}
+        {isPositionOnly && editingNote ? <ControlHint content="删除便签"><button aria-label="删除便签" disabled={saving || onDeleteNote === undefined} onClick={() => { if (onDeleteNote) void run(onDeleteNote); }} type="button"><Trash2 aria-hidden="true" size={18} /></button></ControlHint>
+          : isPositionOnly ? <PdfSelectionNoteControl key={`${pending.pageIndex}:${pending.popupRect.x}:${pending.popupRect.y}`} disabled={saving} {...(highlightColor === undefined ? {} : { initialColor: highlightColor })} onWriteNote={color => void run(() => onWriteNote(color))} />
           : <ControlHint content={editingNote ? "编辑笔记" : "写笔记"} {...(editingNote ? { shortcut: <MouseLeftShortcut modifier="⌘" /> } : {})}><button aria-label={editingNote ? "编辑笔记" : "写笔记"} disabled={saving} onClick={() => void run(() => onWriteNote())} type="button"><NotebookPen aria-hidden="true" size={18} /></button></ControlHint>}
-        {!positionOnly && <ControlHint content="离线查词"><button aria-label="离线查词" aria-expanded={mode === "dictionary"} disabled={saving} onClick={() => setMode(mode === "dictionary" ? "actions" : "dictionary")} type="button"><BookA aria-hidden="true" size={18} /></button></ControlHint>}
-        {!positionOnly && <ControlHint content="添加概念"><button aria-label="添加概念" disabled={saving} onClick={() => setMode("concept")} type="button"><Network aria-hidden="true" size={18} /></button></ControlHint>}
-        {!positionOnly && <ControlHint content="记录参考文献"><button aria-label="记录参考文献" disabled={saving} onClick={() => setMode("reference")} type="button"><BookMarked aria-hidden="true" size={18} /></button></ControlHint>}
+        {isTextSelection && <ControlHint content="离线查词"><button aria-label="离线查词" aria-expanded={mode === "dictionary"} disabled={saving} onClick={() => setMode(mode === "dictionary" ? "actions" : "dictionary")} type="button"><BookA aria-hidden="true" size={18} /></button></ControlHint>}
+        {!isPositionOnly && <ControlHint content="添加概念"><button aria-label="添加概念" disabled={saving} onClick={() => setMode("concept")} type="button"><Network aria-hidden="true" size={18} /></button></ControlHint>}
+        {isAreaOnly && onCaptureScreenshot !== undefined && <ControlHint content="复制区域截图" shortcut={/Mac|iPhone|iPad/u.test(globalThis.navigator?.platform ?? "") ? "⌘C" : "Ctrl+C"}><button aria-label="截图" disabled={saving} onClick={() => void run(onCaptureScreenshot)} type="button"><Camera aria-hidden="true" size={18} /></button></ControlHint>}
+        {isTextSelection && <ControlHint content="记录参考文献"><button aria-label="记录参考文献" disabled={saving} onClick={() => setMode("reference")} type="button"><BookMarked aria-hidden="true" size={18} /></button></ControlHint>}
       </div>
-      {(!positionOnly || onAnnotate) && <div className="selection-secondary-actions">
+      {(isTextSelection || onAnnotate) && <div className="selection-secondary-actions">
         {onAnnotate && <SelectionAskAiButton disabled={saving} onClick={() => setMode("annotation")} />}
-        {!positionOnly && (mode === "dictionary"
+        {isTextSelection && (mode === "dictionary"
           ? <ControlHint content="AI 语境释义：使用阅读模型解释这个词在原文中的含义"><button aria-label="AI 语境释义" disabled={saving || wordExplaining} onClick={() => void explainWord()} type="button"><ScanText aria-hidden="true" size={18} /></button></ControlHint>
           : <ControlHint content="AI 解释：将所选原文引用到聊天草稿"><button aria-label="AI 解释" disabled={saving} onClick={() => void explain()} type="button"><Sparkles aria-hidden="true" size={18} /></button></ControlHint>)}
       </div>}
       </div>
-      {mode === "dictionary" && <DictionaryLookup gateway={localDictionary} text={pending.text} explaining={wordExplaining}
+      {isTextSelection && mode === "dictionary" && <DictionaryLookup gateway={localDictionary} text={pending.text} explaining={wordExplaining}
         deleteDisabled={wordSaving || wordExplaining}
         onDeleteExplanation={async () => { await onDeleteWordExplanation?.(); setWordExplanation(undefined); setWordSaveFailed(false); }}
         context={{ word: normalizeDictionaryQuery(pending.text), before: pending.context?.before ?? pending.prefix, after: pending.context?.after ?? pending.suffix }}
         {...(wordExplanationGateway ? { explanationGateway: wordExplanationGateway } : {})}
         {...(wordExplanation ? { explanation: wordExplanation } : {})} />}
-      {mode === "dictionary" && wordSaveFailed && wordExplanation && <button type="button" disabled={wordSaving} onClick={() => void saveWordResult(wordExplanation)}>重试保存解释</button>}
+      {isTextSelection && mode === "dictionary" && wordSaveFailed && wordExplanation && <button type="button" disabled={wordSaving} onClick={() => void saveWordResult(wordExplanation)}>重试保存解释</button>}
     </div>
   );
 }

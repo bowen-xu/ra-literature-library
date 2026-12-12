@@ -1,10 +1,11 @@
 import { isVisionByLogicAttachment, visionByLogicEvidence, visionByLogicPortrait } from "./visionByLogicFixture";
 import { mockPaperTemplateGateway } from "./mockPaperTemplateGateway";
+import type { AiRun, AiTaskPreview, AiTaskSpecDraft } from "@research-assistant/core/ai";
 import {
   DEFAULT_PORTRAIT_TEMPLATE, DEFAULT_PORTRAIT_CATALOG, PORTRAIT_DIMENSIONS, portraitTagDefinition,
-  decodeAiCandidatePayload, decodePortraitCatalog, validatePortraitQuotes, type AiCandidate, type AiRun,
-  type AiTaskPreview, type AiTaskSpecDraft, type PaperPortraitCandidateV1,
-} from "@research-assistant/core/ai";
+  decodeAiCandidatePayload, decodePortraitCatalog, validatePortraitQuotes, type AiCandidate,
+  type PaperPortraitCandidateV1,
+} from "../../../../../src/domain/ai";
 import type { AiAssistanceGateway } from "@research-assistant/workbench-preview/ai-assistance-gateway";
 import type { LiteratureAiCandidateGateway } from "../../../../../src/services/aiCandidateGateway";
 import { getLiteratureGateway } from "../../../../../src/public/literatureGateway.ts";
@@ -51,7 +52,7 @@ export function mockPaperPortraitGateway(storage: Storage): Partial<AiAssistance
     const scopeHash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), value => value.toString(16).padStart(2, "0")).join("");
     const sources = attachments.flatMap(attachment => {
       const quote = attachment.displayName === "sample.pdf" ? "Synthetic Research Preview" : paper.title.split(/[ :]/u)[0] ?? paper.title;
-      return isVisionByLogicAttachment(attachment) ? visionByLogicEvidence(paper, attachment) : [{ citationKey: "E1", anchorId: `mock-portrait:${attachment.id}`, paperTitle: paper.title, attachmentId: attachment.id, contentSha256: attachment.contentSha256, pageIndex: 0, quoteExact: quote, contextText: quote, relationKind: "direct_quote" as const }];
+      return isVisionByLogicAttachment(attachment) ? visionByLogicEvidence(paper, attachment) : [{ citationKey: "E1", anchorId: `mock-portrait:${attachment.id}`, ownerTitle: paper.title, attachmentId: attachment.id, contentSha256: attachment.contentSha256, pageIndex: 0, quoteExact: quote, contextText: quote, relationKind: "direct_quote" as const }];
     }).map((source, index) => ({ ...source, citationKey: `E${index + 1}` }));
     const scope: AiTaskPreview = { taskKind: draft.taskKind, providerId: "fixture-generation", modelId: attachments.some(isVisionByLogicAttachment) ? "原文整理样例 · 非实时生成" : "mock-portrait", isCloud: false,
       scopeHash, inputItemCount: attachments.length, requiresCloudConsent: false, scopeItems: [],
@@ -65,7 +66,7 @@ export function mockPaperPortraitGateway(storage: Storage): Partial<AiAssistance
     listCandidates: async (_projectId, scope) => {
       await ensureSourceFixture();
       return candidates.filter(candidate => scope === undefined || candidate.evidenceBundle.items.length > 0 &&
-        candidate.evidenceBundle.items.every(source => source.paperId === scope.paperId));
+        candidate.evidenceBundle.items.every(source => source.ownerId === scope.paperId));
     },
     startRun: async draft => {
       const scope = previews.get(draft.confirmedScopeHash ?? "");
@@ -84,7 +85,7 @@ export function mockPaperPortraitGateway(storage: Storage): Partial<AiAssistance
         candidateKind: "paper_portrait_v1", schemaVersion: 1, currentRevision: 1, reviewState: "unreviewed", validationStatus: "valid",
         originalPayloadHash: "b".repeat(64), createdAt: now, updatedAt: now,
         evidenceBundle: { id: crypto.randomUUID(), runId: id, scopeHash: scope.scopeHash, retrievalConfigVersion: "mock-portrait-v1", validationStatus: "valid", createdAt: now,
-          items: [{ ...evidence, id: crypto.randomUUID(), ordinal: 0, paperId, quotePrefix: "", quoteSuffix: "", currentAnchorStatus: "page_level", validationStatus: "valid", createdAt: now }] },
+          items: [{ ...evidence, id: crypto.randomUUID(), ordinal: 0, ownerId: paperId, quotePrefix: "", quoteSuffix: "", currentAnchorStatus: "page_level", validationStatus: "valid", createdAt: now }] },
         revisions: [{ id: crypto.randomUUID(), revision: 1, payload, payloadHash: "b".repeat(64), editorKind: "ai", sourceRunId: id, changeReason: "mock_generation", createdAt: now }],
         decisions: [], attentionFeedback: [], suggestionItemDecisions: [], citationAssessments: [], overviewFieldConfirmations: [], inspectedEvidenceItemIds: [] };
       const original = candidate.revisions[0]?.payload;
@@ -101,7 +102,7 @@ export function mockPaperPortraitGateway(storage: Storage): Partial<AiAssistance
       const claims = mappedClaims.flatMap(claim => claim.dimension === "contribution" || claim.dimension === "structure" ? [] : [{ ...claim, description: portraitTagDefinition(config?.tags ?? DEFAULT_PORTRAIT_CATALOG.tags, claim.dimension, claim.label) }]);
       const customDimensions = config?.customDimensions;
       const generated: PaperPortraitCandidateV1 = { ...original, claims: [...claims, ...(customDimensions ?? []).map(dimension => ({ id: 'claim_' + dimension.id, dimension: dimension.id, label: "不确定", description: portraitTagDefinition(config?.tags ?? DEFAULT_PORTRAIT_CATALOG.tags, dimension.id, "不确定"), certainty: "uncertain" as const, evidence: [] }))], template, ...(customDimensions === undefined ? {} : { customDimensions }) };
-      const bundle = { ...candidate.evidenceBundle, scopeHash: scope.scopeHash, items: scope.evidencePreview.map((source, ordinal) => ({ ...source, id: crypto.randomUUID(), ordinal, paperId, quotePrefix: "", quoteSuffix: "", currentAnchorStatus: "page_level" as const, validationStatus: "valid" as const, createdAt: now })) };
+      const bundle = { ...candidate.evidenceBundle, scopeHash: scope.scopeHash, items: scope.evidencePreview.map((source, ordinal) => ({ ...source, id: crypto.randomUUID(), ordinal, ownerId: paperId, quotePrefix: "", quoteSuffix: "", currentAnchorStatus: "page_level" as const, validationStatus: "valid" as const, createdAt: now })) };
       validatePortraitQuotes(generated, bundle.items);
       candidate = { ...candidate, evidenceBundle: bundle, revisions: candidate.revisions.map((revision, index) => index === 0 ? { ...revision, payload: generated } : revision) };
       add(candidate);

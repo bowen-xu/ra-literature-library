@@ -6,6 +6,7 @@ import { useAttachmentTextIndex } from "../features/reader/useAttachmentTextInde
 import type {
   AttachmentSummary,
   LiteratureItem,
+  SourceRect,
 } from "../domain/literature/literature";
 import type { ReaderSourceNavigation } from "../features/reader/ReaderSourceNavigation";
 import {
@@ -46,7 +47,9 @@ import { loadReaderUiSessionState, saveReaderUiSessionState } from "../features/
 import { startReaderSidebarResize } from "../features/reader/session/readerSidebarResize";
 import { useReaderSelectionSessions } from "../features/reader/selection/useReaderSelectionSessions";
 import { useReaderSourceSelection } from "../features/reader/selection/useReaderSourceSelection";
-import { isEditableTarget, readingNoteLocation, readingNoteSegments } from "../features/reader/readerWorkspaceModel";
+import { usePdfAreaSelection } from "../features/reader/selection/usePdfAreaSelection";
+import { copyPdfAreaScreenshot, isAreaSelectionQuote } from "../features/reader/selection/areaSelection";
+import { isEditableTarget, readingNoteLocation } from "../features/reader/readerWorkspaceModel";
 import { getDoclingParserGateway, type DoclingOverlayItem, type DoclingPageOverlay } from "@research-assistant/workbench-sdk/docling";
 import { getResearchKnowledgeGateway } from "../services/knowledgeGateway";
 import { getReferenceRecordGateway } from "../services/referenceRecordGateway";
@@ -156,7 +159,6 @@ export function PdfReader({
   const [pageInput, setPageInput] = useState(String((initialPageIndex ?? 0) + 1));
   const [search, setSearch] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
-  const [searchHighlightAll, setSearchHighlightAll] = useState(true);
   const [searchCaseSensitive, setSearchCaseSensitive] = useState(false);
   const [searchEntireWord, setSearchEntireWord] = useState(false);
   const [pageNote, setPageNote] = useState(recoveryResult.draft?.pageNote ?? "");
@@ -217,6 +219,7 @@ export function PdfReader({
     drafts: selectionDrafts,
     startSelection,
     completeSelection,
+    completeAreaSelection,
     openSavedHighlight,
     discard: discardSelection,
     close: closeSelection,
@@ -242,6 +245,34 @@ export function PdfReader({
     setAnnouncement,
     initialSessions: recoveryResult.draft?.selectionSessions ?? [],
   });
+
+  const areaSelectionPreview = usePdfAreaSelection({
+    enabled: active && viewerReady && tool === "area",
+    containerRef: viewerContainerRef,
+    pageHosts: reader.pageHosts,
+    onStart: () => {
+      annotationController.select(undefined);
+      startSelection();
+    },
+    onComplete: completeAreaSelection,
+  });
+
+  const toggleAreaTool = useCallback(() => {
+    setTool((current) => {
+      const next = current === "area" ? "select" : "area";
+      setAnnouncement(next === "area" ? "已切换到区域框选工具，按 Esc 退出" : "已切换回默认选择工具");
+      return next;
+    });
+  }, []);
+
+  const captureAreaScreenshot = useCallback(async (pageIndex: number, rect: SourceRect): Promise<void> => {
+    try {
+      await copyPdfAreaScreenshot(pageIndex, rect, (page, region) => controller.renderPageRegionPng(page, region));
+      notify.success("已复制区域截图");
+    } catch (reason: unknown) {
+      notify.error(`复制区域截图失败：${reason instanceof Error ? reason.message : String(reason)}`);
+    }
+  }, [controller]);
 
   useEffect(() => {
     let alive = true;
@@ -506,17 +537,7 @@ export function PdfReader({
     () => annotationState.annotations.find((annotation) => annotation.id === selectedReadingId),
     [annotationState.annotations, selectedReadingId],
   );
-  const thumbnailRevisionByPage = useMemo(() => {
-    const revisions = new Map<number, string[]>();
-    annotations.forEach((annotation) => {
-      readingNoteSegments(annotation.source).forEach((segment) => {
-        const pageRevisions = revisions.get(segment.pageIndex) ?? [];
-        pageRevisions.push(`${annotation.id}:${annotation.revision}:${annotation.color}:${annotation.status}`);
-        revisions.set(segment.pageIndex, pageRevisions);
-      });
-    });
-    return new Map([...revisions].map(([pageIndex, values]) => [pageIndex, values.sort().join("|")]));
-  }, [annotations]);
+  const thumbnailRevisionByPage = useMemo(() => new Map<number, string>(), []);
 
   async function savePageNote(): Promise<void> {
     const body = pageNote.trim();
@@ -545,10 +566,10 @@ export function PdfReader({
       query,
       caseSensitive: searchCaseSensitive,
       entireWord: searchEntireWord,
-      highlightAll: searchHighlightAll,
+      highlightAll: true,
       findPrevious,
     });
-  }, [controller, search, searchCaseSensitive, searchEntireWord, searchHighlightAll]);
+  }, [controller, search, searchCaseSensitive, searchEntireWord]);
 
   const openFind = useCallback(() => {
     setSearchOpen(true);
@@ -563,6 +584,12 @@ export function PdfReader({
     controller.closeFind(workspaceRef.current ?? undefined);
     window.requestAnimationFrame(() => viewerContainerRef.current?.focus({ preventScroll: true }));
   }, [controller]);
+
+  useEffect(() => {
+    if (active || !searchOpen) return;
+    setSearchOpen(false);
+    controller.closeFind(workspaceRef.current ?? undefined);
+  }, [active, controller, searchOpen]);
 
   useEffect(() => {
     if (!searchOpen) return;
@@ -623,6 +650,24 @@ export function PdfReader({
     if (!active) return;
     const handleKeyDown = (event: KeyboardEvent): void => {
       if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+      const isCopyShortcut = !event.altKey && !event.shiftKey
+        && (platform === "macos" ? (event.metaKey && !event.ctrlKey) : (event.ctrlKey && !event.metaKey))
+        && event.key.toLowerCase() === "c";
+      if (isCopyShortcut && !isEditableTarget(event.target)) {
+        const areaTarget = activeSelectionSession?.pending.kind === "area"
+          ? { pageIndex: activeSelectionSession.pending.popupPageIndex, rect: activeSelectionSession.pending.popupRect }
+          : selectedReadingNote !== undefined
+            && isAreaSelectionQuote(selectedReadingNote.source.quoteExact)
+            && selectedReadingNote.source.rects[0] !== undefined
+            ? { pageIndex: selectedReadingNote.source.pageIndex, rect: selectedReadingNote.source.rects[0] }
+            : undefined;
+        if (areaTarget !== undefined) {
+          event.preventDefault();
+          event.stopPropagation();
+          void captureAreaScreenshot(areaTarget.pageIndex, areaTarget.rect);
+          return;
+        }
+      }
       const command = readerCommandForKey({
         key: event.key,
         code: event.code,
@@ -642,7 +687,7 @@ export function PdfReader({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [active, activeSelectionSession, annotationController, annotationState, attachment.id, changeScale, closeFind, fitToWidth, focusController, focusOwner, navigateHistory, onClose, onCommitClose, openFind, pageNumber, platform, reader, runFind, searchOpen, selectedReadingId, selectedReadingNote, tool, updateUiSession]);
+  }, [active, activeSelectionSession, annotationController, annotationState, attachment.id, captureAreaScreenshot, changeScale, closeFind, fitToWidth, focusController, focusOwner, navigateHistory, onClose, onCommitClose, openFind, pageNumber, platform, reader, runFind, searchOpen, selectedReadingId, selectedReadingNote, tool, updateUiSession]);
 
   const commitPageInput = (): void => {
     const target = parsePdfPageInput(pageInput, pageCount, pageLabels);
@@ -750,6 +795,10 @@ export function PdfReader({
     knowledgeGateway={knowledgeGateway}
     startSelection={startSelection}
     completeSelection={completeSelection}
+    tool={tool}
+    onToggleAreaTool={toggleAreaTool}
+    areaSelectionPreview={areaSelectionPreview}
+    onCaptureAreaScreenshot={captureAreaScreenshot}
     navigationRequestId={navigationRequestId}
     onFocusTarget={(target) => setFocusOwner(focusController.ownerForTarget(target))}
     pageInput={pageInput}
@@ -760,7 +809,6 @@ export function PdfReader({
     search={search}
     searchCaseSensitive={searchCaseSensitive}
     searchEntireWord={searchEntireWord}
-    searchHighlightAll={searchHighlightAll}
     searchInputRef={searchInputRef}
     searchOpen={searchOpen}
     selectedReadingId={selectedReadingId}
@@ -772,7 +820,6 @@ export function PdfReader({
     setSearch={setSearch}
     setSearchCaseSensitive={setSearchCaseSensitive}
     setSearchEntireWord={setSearchEntireWord}
-    setSearchHighlightAll={setSearchHighlightAll}
     startSidebarResize={startSidebarResize}
     thumbnailRevisionByPage={thumbnailRevisionByPage}
     uiSession={uiSession}

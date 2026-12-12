@@ -103,6 +103,8 @@ describe("reader semantic commands", () => {
       .toBe("reader.annotation.clearSelection");
     expect(readerCancellationCommand({ ...active, tool: "hand" }))
       .toBe("reader.tool.reset");
+    expect(readerCancellationCommand({ ...active, tool: "area" }))
+      .toBe("reader.tool.reset");
     expect(readerCancellationCommand({ ...active, editable: true })).toBeUndefined();
     expect(readerCancellationCommand(active)).toBe("reader.view.focus");
   });

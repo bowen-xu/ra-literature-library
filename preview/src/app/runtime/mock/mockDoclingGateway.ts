@@ -140,7 +140,7 @@ export function createMockDoclingGateway(storage: Storage, controls?: Pick<Previ
       const key = `${itemId}:${attachmentId}:${file?.contentSha256}:${mockDoclingIdentity(storage)}`;
       const existing = !options?.force ? flights.get(key) : undefined;
       if (existing) return existing;
-      const operation = runDoclingParse(gateway, itemId, attachmentId, { paperTitle: item.title, fileName }, options?.force ?? false).then(result => {
+      const operation = runDoclingParse(gateway, itemId, attachmentId, { sourceTitle: item.title, fileName }, options?.force ?? false).then(result => {
         if (!result) throw Object.assign(new Error("Docling 解析已终止"), {code: "cancelled"});
         return result;
       }).finally(() => {if (flights.get(key) === operation) flights.delete(key);});

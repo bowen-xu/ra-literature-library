@@ -1,7 +1,7 @@
 import { getStructuredResourceGateway } from "@research-assistant/workbench-preview/structured-resource-gateway";
-import { decodePaperTemplateSnapshot } from "@research-assistant/core/ai";
-import { PROFILED_OVERVIEW_FIELDS, selectPaperPortraitTemplate, type AiCandidate, type AiEvidenceItem,
-  type PaperOverviewUnitCandidateV1 } from "@research-assistant/core/ai";
+import type { AiEvidenceItem } from "@research-assistant/core/ai";
+import { decodePaperTemplateSnapshot, PROFILED_OVERVIEW_FIELDS, selectPaperPortraitTemplate, type AiCandidate,
+  type PaperOverviewUnitCandidateV1 } from "../../../../../src/domain/ai";
 import type { PaperAnalysisStartDraft } from "../../../../../src/services/paperReadingTypes";
 import type { LiteratureItem } from "../../../../../src/domain/literature/literature";
 import { browserReadingProfiles, getBrowserPaperProfileSelection } from "../../../../../src/services/browserReadingProfiles";
@@ -25,7 +25,7 @@ export async function mockPaperExtractionInput(draft: PaperAnalysisStartDraft, p
     const attachment=paper.attachments.find(value=>draft.attachmentIds.includes(value.id));
     if(!attachment)throw new Error("请至少选择一个来源 PDF");
     const quote=paper.title.split(/[ :]/u)[0]??paper.title;
-    const source=sources[0]??{id:crypto.randomUUID(),citationKey:"E1",ordinal:0,anchorId:`mock-template:${attachment.id}`,paperId:paper.id,paperTitle:paper.title,attachmentId:attachment.id,contentSha256:attachment.contentSha256,pageIndex:0,quoteExact:quote,quotePrefix:"",quoteSuffix:"",contextText:quote,relationKind:"direct_quote" as const,currentAnchorStatus:"page_level" as const,validationStatus:"valid" as const,createdAt:new Date().toISOString()};
+    const source=sources[0]??{id:crypto.randomUUID(),citationKey:"E1",ordinal:0,anchorId:`mock-template:${attachment.id}`,ownerId:paper.id,ownerTitle:paper.title,attachmentId:attachment.id,contentSha256:attachment.contentSha256,pageIndex:0,quoteExact:quote,quotePrefix:"",quoteSuffix:"",contextText:quote,relationKind:"direct_quote" as const,currentAnchorStatus:"page_level" as const,validationStatus:"valid" as const,createdAt:new Date().toISOString()};
     return {definition:{profileId:"paper_template_v1",paperTemplate:snapshot},fieldIds:snapshot.fields.map(field=>field.id),source,sources};
   }
   if (reference !== undefined && "portraitCandidateId" in reference) {
@@ -52,8 +52,8 @@ export async function mockPaperExtractionInput(draft: PaperAnalysisStartDraft, p
   const quote = attachment.displayName === "sample.pdf" ? "Synthetic Research Preview" : paper.title.split(/[ :]/u)[0] ?? paper.title;
   return { definition: { profileId: "reviewed_profile_composition_v1", profileRefs: selection.profiles },
     sources: [], fieldIds: PROFILED_OVERVIEW_FIELDS.filter(field => profiles.some(profile => profile.fieldKinds.includes(field))),
-    source: { id: crypto.randomUUID(), citationKey: "E1", ordinal: 0, anchorId: `mock-profile:${attachment.id}`, paperId: paper.id,
-      paperTitle: paper.title, attachmentId: attachment.id, contentSha256: attachment.contentSha256, pageIndex: 0,
+    source: { id: crypto.randomUUID(), citationKey: "E1", ordinal: 0, anchorId: `mock-profile:${attachment.id}`, ownerId: paper.id,
+      ownerTitle: paper.title, attachmentId: attachment.id, contentSha256: attachment.contentSha256, pageIndex: 0,
       quoteExact: quote, quotePrefix: "", quoteSuffix: "", contextText: quote, relationKind: "direct_quote",
       currentAnchorStatus: "page_level", validationStatus: "valid", createdAt: new Date().toISOString() } };
 }

@@ -79,7 +79,7 @@ function currentSuggestionPayload(candidate: AiCandidate): AiKnowledgeCandidateP
 
 function isPaperSuggestionCandidate(candidate: AiCandidate, paperId: string): boolean {
   return currentSuggestionPayload(candidate) !== undefined
-    && candidate.evidenceBundle.items.some((evidence) => evidence.paperId === paperId);
+    && candidate.evidenceBundle.items.some((evidence) => evidence.ownerId === paperId);
 }
 
 function runTimestamp(candidate: AiCandidate): number {
@@ -447,7 +447,7 @@ export function PaperSuggestionPanel({
                   {suggestionKinds.find((kind) => kind.kind === (
                     preview.suggestionCandidateKind
                     ?? preview.scopeItems.find((scope) => scope.itemKind === "suggestion_kind")?.objectId
-                    ?? selectedKind
+                    ?? candidateKind
                   ))?.label}
                   {` · ${preview.providerId} · ${preview.modelId}`}
                 </b>

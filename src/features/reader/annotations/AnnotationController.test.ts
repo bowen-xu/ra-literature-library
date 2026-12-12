@@ -282,3 +282,101 @@ it("preserves positional metadata in undo and recovery without copying document 
     controller.dispose(); restored.dispose();
   } finally { vi.useRealTimers(); }
 });
+
+it("allows moving area highlights and undoing their position", async () => {
+  const { readingNoteSourceAt } = await import("@research-assistant/core/notes");
+  const origin = { x: 0.1, y: 0.15, width: 0.3, height: 0.2 };
+  const target = { x: 0.45, y: 0.5, width: 0.3, height: 0.2 };
+  const initial = note({
+    noteType: "highlight",
+    source: { ...note().source, quoteExact: "区域框选（第 1 页）", rects: [origin] },
+  });
+  const notes = gateway(initial);
+  vi.mocked(notes.updateReadingNote).mockImplementation(async (request) => ({
+    ...initial,
+    revision: request.expectedRevision + 1,
+    source: request.position ? readingNoteSourceAt(initial.source, request.position) : initial.source,
+  }));
+  const controller = new AnnotationController({ gateway: notes });
+  await controller.load("paper-1", "attachment-1");
+  expect(controller.update(initial.id, { position: target })).toBe(true);
+  await controller.flush();
+  expect(notes.updateReadingNote).toHaveBeenLastCalledWith({
+    id: initial.id,
+    color: initial.color,
+    position: target,
+    expectedRevision: 0,
+  });
+  expect(controller.getSnapshot().annotations[0]?.source.rects).toEqual([target]);
+  await controller.undo();
+  await controller.flush();
+  expect(controller.getSnapshot().annotations[0]?.source.rects).toEqual([origin]);
+  controller.dispose();
+});
+
+it("handles consecutive and overlapping area moves without stale revision conflicts or stale load rollbacks", async () => {
+  const { readingNoteSourceAt } = await import("@research-assistant/core/notes");
+  const rect0 = { x: 0.1, y: 0.1, width: 0.25, height: 0.2 };
+  const rect1 = { x: 0.2, y: 0.2, width: 0.25, height: 0.2 };
+  const rect2 = { x: 0.35, y: 0.3, width: 0.25, height: 0.2 };
+  const rect3 = { x: 0.5, y: 0.4, width: 0.25, height: 0.2 };
+  let persisted = note({
+    noteType: "highlight",
+    revision: 0,
+    source: { ...note().source, quoteExact: "区域框选（第 1 页）", rects: [rect0] },
+  });
+  const notes = gateway(persisted);
+  vi.mocked(notes.updateReadingNote).mockImplementation(async (request) => {
+    if (request.expectedRevision !== persisted.revision) {
+      throw new NotesGatewayError("revision_conflict", `笔记已更新，当前版本为 ${persisted.revision}`, persisted.revision);
+    }
+    persisted = {
+      ...persisted,
+      revision: persisted.revision + 1,
+      ...(request.color === undefined ? {} : { color: request.color }),
+      ...(request.position === undefined ? {} : { source: readingNoteSourceAt(persisted.source, request.position) }),
+    };
+    return persisted;
+  });
+  vi.mocked(notes.getReadingNote).mockImplementation(async () => persisted);
+
+  const controller = new AnnotationController({ gateway: notes });
+  await controller.load("paper-1", "attachment-1");
+
+  // 1. Change color (rev 0 -> 1), then move twice back-to-back (rev 1 -> 2 -> 3)
+  expect(controller.update(persisted.id, { color: "#e88484" })).toBe(true);
+  await controller.flush(persisted.id);
+  expect(controller.update(persisted.id, { position: rect1 })).toBe(true);
+  const firstMove = controller.flush(persisted.id);
+  expect(controller.update(persisted.id, { position: rect2 })).toBe(true);
+  const secondMove = controller.flush(persisted.id);
+  await Promise.all([firstMove, secondMove]);
+  expect(controller.getSnapshot().saveState).toBe("saved");
+  expect(persisted.revision).toBe(3);
+  expect(persisted.source.rects).toEqual([rect2]);
+
+  // 2. Stale in-flight load returning an older revision must not roll back revision 3 -> 1
+  let resolveStaleLoad: ((value: readonly ReadingNoteBlock[]) => void) | undefined;
+  vi.mocked(notes.listReadingNotes)
+    .mockImplementationOnce(() => new Promise((resolve) => { resolveStaleLoad = resolve; }))
+    .mockResolvedValueOnce([]);
+  const staleLoad = controller.load("paper-1", "attachment-1");
+  expect(controller.update(persisted.id, { position: rect3 })).toBe(true);
+  await controller.flush(persisted.id);
+  expect(persisted.revision).toBe(4);
+  resolveStaleLoad?.([{ ...persisted, revision: 1, source: readingNoteSourceAt(persisted.source, rect1) }]);
+  await staleLoad;
+  expect(controller.getSnapshot().annotations[0]?.revision).toBe(4);
+  expect(controller.getSnapshot().annotations[0]?.source.rects).toEqual([rect3]);
+
+  // 3. External edit bumps revision (e.g. note document saved 4 -> 5), retry preserves moved position
+  persisted = { ...persisted, revision: 5 };
+  expect(controller.update(persisted.id, { position: rect0 })).toBe(true);
+  await controller.flush(persisted.id);
+  expect(controller.getSnapshot().saveState).toBe("conflict");
+  await controller.retry();
+  expect(controller.getSnapshot().saveState).toBe("saved");
+  expect(persisted.revision).toBe(6);
+  expect(persisted.source.rects).toEqual([rect0]);
+  controller.dispose();
+});

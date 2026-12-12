@@ -1,4 +1,5 @@
-import { decodePaperPortrait, type AiCandidate, type AiTaskPreview, type AiEvidenceItem, type PaperOverviewFieldV1 } from "@research-assistant/core/ai";
+import type { AiTaskPreview, AiEvidenceItem } from "@research-assistant/core/ai";
+import { decodePaperPortrait, type AiCandidate, type PaperOverviewFieldV1 } from "../../../../../src/domain/ai";
 import type { LiteratureItem } from "../../../../../src/domain/literature/literature";
 import data from "./visionByLogicFixtureData.json";
 
@@ -9,7 +10,7 @@ export function isVisionByLogicAttachment(attachment: Attachment): boolean {
 
 export function visionByLogicEvidence(paper: LiteratureItem, attachment: Attachment): AiTaskPreview["evidencePreview"] {
   return data.evidence.map(source => ({ ...source, anchorId: `mock-vision:${attachment.id}:${source.citationKey}`,
-    paperTitle: paper.title, attachmentId: attachment.id, contentSha256: attachment.contentSha256,
+    ownerTitle: paper.title, attachmentId: attachment.id, contentSha256: attachment.contentSha256,
     contextText: source.quoteExact, relationKind: "direct_quote" as const }));
 }
 
@@ -21,7 +22,7 @@ export function visionByLogicPortrait(paper: LiteratureItem, attachment: Attachm
     originalPayloadHash: data.sha256, createdAt: now, updatedAt: now,
     evidenceBundle: { id: crypto.randomUUID(), runId, scopeHash: data.sha256, retrievalConfigVersion: "vision-source-fixture-v1", validationStatus: "valid", createdAt: now,
       items: visionByLogicEvidence(paper, attachment).map((source, ordinal) => ({ ...source, id: crypto.randomUUID(), ordinal,
-        paperId: paper.id, quotePrefix: data.evidence[ordinal]!.quotePrefix, quoteSuffix: data.evidence[ordinal]!.quoteSuffix,
+        ownerId: paper.id, quotePrefix: data.evidence[ordinal]!.quotePrefix, quoteSuffix: data.evidence[ordinal]!.quoteSuffix,
         currentAnchorStatus: "page_level", validationStatus: "valid", createdAt: now })) },
     revisions: [{ id: crypto.randomUUID(), revision: 1, payload, payloadHash: data.sha256, editorKind: "ai", sourceRunId: runId,
       changeReason: "source_grounded_static_mock", createdAt: now }],

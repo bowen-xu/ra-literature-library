@@ -12,6 +12,12 @@ import type { ReferenceRecordGateway } from "../../../services/referenceRecordGa
 import type { PdfSelection as PdfCharacterSelection } from "@research-assistant/core/pdf-view";
 import type { AnnotationController } from "../annotations/AnnotationController";
 import type { ReaderSessionController } from "../session/ReaderSessionController";
+import {
+  createAreaSelection,
+  formatAreaSelectionLabel,
+  isAreaSelectionQuote,
+  type PdfSelectionKind,
+} from "./areaSelection";
 
 export interface PdfSelectionSession {
   readonly id: string;
@@ -50,7 +56,8 @@ export interface ReaderSelectionSessions {
   readonly activeSession: PdfSelectionSession | undefined;
   readonly drafts: readonly PdfSelectionSession[];
   readonly startSelection: () => void;
-  readonly completeSelection: (selection: PdfCharacterSelection) => void;
+  readonly completeSelection: (selection: PdfCharacterSelection, kind?: PdfSelectionKind) => void;
+  readonly completeAreaSelection: (pageIndex: number, rect: SourceRect) => void;
   readonly openSavedHighlight: (note: ReadingNoteBlock, pageIndex: number, rect: SourceRect) => void;
   readonly hasDirtyDrafts: () => boolean;
   readonly discard: (sessionId: string) => void;
@@ -68,6 +75,7 @@ export function createPdfSelectionSession(
   selection: PdfCharacterSelection,
   pageLabels: readonly string[],
   id: string,
+  kind?: PdfSelectionKind,
 ): PdfSelectionSession | undefined {
   const segments = selection.segments.map((segment) => ({
     ...(segment.location ? { location: segment.location } : {}),
@@ -85,6 +93,7 @@ export function createPdfSelectionSession(
     active: true,
     dirty: false,
     pending: {
+      ...(kind === undefined ? {} : { kind }),
       text: selection.text,
       rects: first.rects,
       prefix: first.prefix,
@@ -168,8 +177,8 @@ export function useReaderSelectionSessions({
       : [session]));
   }, [controller]);
 
-  const completeCharacterSelection = useCallback((selection: PdfCharacterSelection) => {
-    const session = createPdfSelectionSession(selection, pageLabels, window.crypto.randomUUID());
+  const completeCharacterSelection = useCallback((selection: PdfCharacterSelection, kind?: PdfSelectionKind) => {
+    const session = createPdfSelectionSession(selection, pageLabels, window.crypto.randomUUID(), kind);
     if (session === undefined) return;
     if (controller.viewController.getSnapshot().selection !== selection) controller.viewController.setSelection(selection);
     setSessions((current) => [
@@ -180,16 +189,19 @@ export function useReaderSelectionSessions({
     ]);
   }, [pageLabels, controller]);
 
-
+  const completeAreaSelection = useCallback((pageIndex: number, rect: SourceRect) => {
+    completeCharacterSelection(createAreaSelection(pageIndex, rect), "area");
+  }, [completeCharacterSelection]);
 
   const openSavedHighlight = useCallback((note: ReadingNoteBlock, pageIndex: number, rect: SourceRect): void => {
     const source = note.source;
+    const isArea = isAreaSelectionQuote(source.quoteExact);
     const segments = source.selector?.segments ?? [{ pageIndex: source.pageIndex, rects: source.rects, exactText: source.quoteExact, prefix: source.quotePrefix, suffix: source.quoteSuffix }];
     const selection = createPdfSelectionSession({
-      text: source.quoteExact,
-      segments: segments.map(segment => ({ pageIndex: segment.pageIndex, rects: segment.rects, text: segment.exactText, prefix: segment.prefix ?? "", suffix: segment.suffix ?? "" })),
+      text: isArea ? "" : source.quoteExact,
+      segments: segments.map(segment => ({ pageIndex: segment.pageIndex, rects: segment.rects, text: isArea ? "" : segment.exactText, prefix: segment.prefix ?? "", suffix: segment.suffix ?? "" })),
       focusPageIndex: pageIndex, focusRect: rect,
-    }, pageLabels, `annotation:${note.id}`);
+    }, pageLabels, `annotation:${note.id}`, isArea ? "area" : undefined);
     if (!selection) return;
     const anchorId = source.anchorId ?? source.selector?.anchorId;
     setSessions(current => {
@@ -212,6 +224,9 @@ export function useReaderSelectionSessions({
       return existing;
     }
     const { pending } = session;
+    const isArea = pending.kind === "area";
+    const isPosition = !isArea && pending.text === "";
+    const quoteExact = isArea ? formatAreaSelectionLabel(pending.pageLabel) : pending.text;
     const created = await annotationController.create({
       itemId: item.id,
       ...(session.anchorId === undefined ? {} : { sourceAnchorId: session.anchorId }),
@@ -219,7 +234,7 @@ export function useReaderSelectionSessions({
       pageIndex: pending.pageIndex,
       pageLabel: pending.pageLabel,
       rects: pending.rects,
-      quoteExact: pending.text,
+      quoteExact,
       quotePrefix: pending.prefix,
       quoteSuffix: pending.suffix,
       selector: {
@@ -229,16 +244,22 @@ export function useReaderSelectionSessions({
           pageIndex: segment.pageIndex,
           pageLabel: segment.pageLabel,
           rects: segment.rects,
-          exactText: segment.text,
+          exactText: isArea ? formatAreaSelectionLabel(segment.pageLabel) : segment.text,
           prefix: segment.prefix,
           suffix: segment.suffix,
         })),
       },
-      noteType: pending.text === "" || body.length > 0 || options?.openEditor ? "annotation" : "highlight",
+      noteType: isPosition || body.length > 0 || options?.openEditor ? "annotation" : "highlight",
       body,
       ...(options?.color === undefined ? {} : { color: options.color }),
     });
-    setAnnouncement(pending.text === "" ? "位置便签已创建，双击打开笔记" : options?.openEditor || body.length > 0 ? "批注已创建" : "高亮已创建");
+    setAnnouncement(
+      isPosition
+        ? "位置便签已创建，双击打开笔记"
+        : isArea
+          ? (options?.openEditor || body.length > 0 ? "区域批注已创建" : "区域高亮已创建")
+          : (options?.openEditor || body.length > 0 ? "批注已创建" : "高亮已创建"),
+    );
     if (options?.openEditor) window.dispatchEvent(new CustomEvent("research-assistant:open-reading-note", { detail: created.id }));
     return created;
   }, [annotationController, attachment.contentSha256, attachment.id, item.id, setAnnouncement]);
@@ -296,7 +317,7 @@ export function useReaderSelectionSessions({
       contentSha256: attachment.contentSha256,
       pageIndex: pending.pageIndex,
       pageLabel: pending.pageLabel,
-      quoteExact: pending.text,
+      quoteExact: pending.kind === "area" ? formatAreaSelectionLabel(pending.pageLabel) : pending.text,
     });
     const destination = result.concept === undefined
       ? "未消歧语词"
@@ -338,6 +359,7 @@ export function useReaderSelectionSessions({
     drafts,
     startSelection: startCharacterSelection,
     completeSelection: completeCharacterSelection,
+    completeAreaSelection,
     openSavedHighlight,
     hasDirtyDrafts: () => dirtySessionIdsRef.current.size > 0,
     discard,

@@ -39,7 +39,7 @@ export type ReaderCommand =
 
 export type ReaderFocusOwner = "toolbar" | "view" | "navigation-sidebar" | "notes-sidebar" | "popup";
 export type ReaderActiveLayer = "reader" | "find" | "annotation-editor" | "popup";
-export type ReaderTool = "select" | "hand" | "highlight";
+export type ReaderTool = "select" | "hand" | "highlight" | "area";
 
 export interface ReaderCommandContext {
   readonly platform: "macos" | "other";

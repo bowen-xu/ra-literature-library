@@ -17,7 +17,7 @@ export function createMockResearchContexts(_storage: Storage): {readonly note: A
   const reading: AppGateways["agentReadingNoteContextGateway"] = { preview: async (request: AgentReadingNoteContextRequest) => {
     const value = await getNotesGateway().getReadingNote(noteBlockId(request.readingNoteId));
     if (value.revision !== request.expectedRevision) throw new Error("批注已更新，请重新预览上下文");
-    const source = { anchorId: value.source.anchorId ?? value.id, paperId: value.source.paperId, paperTitle: value.source.paperTitle, attachmentId: value.source.attachmentId, contentSha256: value.source.contentSha256, pageIndex: value.source.pageIndex, pageLabel: value.source.pageLabel ?? "1", rects: value.source.rects, quoteExact: value.source.quoteExact, quotePrefix: value.source.quotePrefix, quoteSuffix: value.source.quoteSuffix, selector: value.source.selector ?? null, locatorVersion: value.source.selector ? 2 : 1 };
+    const source = { anchorId: value.source.anchorId ?? value.id, paperId: value.source.sourceId, paperTitle: value.source.sourceTitle, attachmentId: value.source.attachmentId, contentSha256: value.source.contentSha256, pageIndex: value.source.pageIndex, pageLabel: value.source.pageLabel ?? "1", rects: value.source.rects, quoteExact: value.source.quoteExact, quotePrefix: value.source.quotePrefix, quoteSuffix: value.source.quoteSuffix, selector: value.source.selector ?? null, locatorVersion: value.source.selector ? 2 : 1 };
     if (!value.pageId) throw new Error("阅读笔记未迁移");
     const snapshot = await getNotesGateway().loadDocument(value.pageId);
     if (snapshot.page.status !== "active" || snapshot.page.revision !== request.expectedRevision) throw new Error("笔记已变化");

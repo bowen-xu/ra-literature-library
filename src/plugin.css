@@ -435,3 +435,17 @@
 
 @media (hover: none) { .literature-note-trash { opacity: 1; }
 }
+
+.reader-workspace[data-reader-tool="area"] .pdf-viewer-container { cursor: crosshair; user-select: none; }
+
+.pdf-area-selection-preview { position: absolute; z-index: 4; box-sizing: border-box; border: 1.5px dashed #3f6e50; border-radius: 3px; background: rgb(79 138 98 / 16%); pointer-events: none; }
+
+.saved-highlight.is-area-highlight { box-sizing: border-box; opacity: 1; background: transparent; border: 2px solid color-mix(in srgb, var(--area-highlight-color, #f4cf65) 72%, transparent); border-radius: 3px; cursor: grab; transition: background-color 120ms ease, border-color 120ms ease; }
+
+.saved-highlight.is-area-highlight:hover { border-color: color-mix(in srgb, var(--area-highlight-color, #f4cf65) 92%, #1d2620 12%); }
+
+.saved-highlight.is-area-highlight[aria-pressed="true"] { opacity: 1; background: color-mix(in srgb, var(--area-highlight-color, #f4cf65) 28%, transparent); border-color: color-mix(in srgb, var(--area-highlight-color, #f4cf65) 95%, #1d2620 18%); box-shadow: 0 0 0 1px color-mix(in srgb, var(--area-highlight-color, #f4cf65) 40%, transparent); }
+
+.saved-highlight.is-area-highlight.is-dragging { cursor: grabbing; will-change: transform; transition: none; background: color-mix(in srgb, var(--area-highlight-color, #f4cf65) 24%, transparent); }
+
+.reader-selection-popover.is-compact { width: max-content; overflow: visible; }

@@ -13,6 +13,9 @@ overrides:
   '@research-assistant/writing': file:.dependencies/sdk/web/writing
   '@research-assistant/workbench-sdk': file:.dependencies/sdk/web/workbench-sdk
 
+patchedDependencies:
+  pdfjs-dist@6.1.200: 3fb83b2f4d918308fca097c5bd958c525e29716177256081359276b15c38bafc
+
 importers:
 
   .:
@@ -64,7 +67,7 @@ importers:
         version: 1.28.0(react@19.2.8)
       pdfjs-dist:
         specifier: 6.1.200
-        version: 6.1.200
+        version: 6.1.200(patch_hash=3fb83b2f4d918308fca097c5bd958c525e29716177256081359276b15c38bafc)
       react:
         specifier: 19.2.8
         version: 19.2.8
@@ -3529,7 +3532,7 @@ snapshots:
 
   pathe@2.0.3: {}
 
-  pdfjs-dist@6.1.200:
+  pdfjs-dist@6.1.200(patch_hash=3fb83b2f4d918308fca097c5bd958c525e29716177256081359276b15c38bafc):
     optionalDependencies:
       '@napi-rs/canvas': 1.0.3
 

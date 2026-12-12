@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { memo, useRef } from "react";
 import { PdfPageThumbnail } from "./PdfPageThumbnail";
 import type { PdfThumbnailSource } from "./PdfPageThumbnail";
 import { usePdfThumbnailCacheWindow } from "@research-assistant/workbench-sdk/pdf";
@@ -11,7 +11,7 @@ interface PdfThumbnailListProps {
   readonly revisionForPage?: (pageIndex: number) => string | number;
 }
 
-export function PdfThumbnailList({
+export const PdfThumbnailList = memo(function PdfThumbnailList({
   currentPageNumber,
   source,
   onSelectPage,
@@ -39,4 +39,4 @@ export function PdfThumbnailList({
       })}
     </div>
   );
-}
+});

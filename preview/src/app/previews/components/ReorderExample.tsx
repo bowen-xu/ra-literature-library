@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { AgentQueueEdit, AgentQueueState } from "@research-assistant/core/agent";
-import type { PortraitTemplateField } from "@research-assistant/core/ai";
+import type { PortraitTemplateField } from "../../../../../src/domain/ai";
 import { AppToaster } from "@research-assistant/workbench-preview/app-toaster";
 import { WorkspaceTabBar, WorkspaceTabsProvider, usePublishWorkspaceTabs } from "@research-assistant/workbench-preview/workspace-tabs";
 import { AgentInputQueue } from "@research-assistant/workbench-preview/agent-input-queue";

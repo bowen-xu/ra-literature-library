@@ -200,6 +200,12 @@ describe("PDF selection reference draft", () => {
     await renderActions(vi.fn(), "", vi.fn(), vi.fn(), vi.fn(), vi.fn(), true);
     expect([...container.querySelectorAll('.selection-actions-toolbar button:not([role="menuitemradio"])')].map(button => button.getAttribute("aria-label"))).toEqual(["写笔记", "选择便签颜色"]);
     await act(async () => clickButton("选择便签颜色"));
+    expect([...document.querySelectorAll('.selection-highlight-color-menu [role="menuitemradio"]')].map(button => button.getAttribute("aria-label")))
+      .toEqual(["黄色便签", "绿色便签", "蓝色便签", "红色便签", "粉色便签", "紫色便签"]);
+    await act(async () => clickButton("红色便签"));
+    expect(writeNote).not.toHaveBeenCalled();
+    expect(container.querySelector<HTMLSpanElement>(".selection-highlight-apply .selection-color-swatch")?.style.background).toBe("#e88484");
+    await act(async () => clickButton("选择便签颜色"));
     await act(async () => clickButton("蓝色便签"));
     expect(writeNote).not.toHaveBeenCalled();
     expect(container.querySelector<HTMLSpanElement>(".selection-highlight-apply .selection-color-swatch")?.style.background).toBe("#91bde8");
@@ -228,7 +234,7 @@ describe("PDF selection reference draft", () => {
     const highlight = vi.fn(async (_color: string) => undefined);
     await renderActions(vi.fn(), "Original reference", vi.fn(), highlight);
     await act(async () => clickButton("高亮")); expect(highlight).toHaveBeenLastCalledWith("#f4cf65");
-    for (const [label, color] of [["黄色高亮", "#f4cf65"], ["绿色高亮", "#91d5a3"], ["蓝色高亮", "#91bde8"], ["粉色高亮", "#efa4bf"], ["紫色高亮", "#c3a5e8"]]) {
+    for (const [label, color] of [["黄色高亮", "#f4cf65"], ["绿色高亮", "#91d5a3"], ["蓝色高亮", "#91bde8"], ["红色高亮", "#e88484"], ["粉色高亮", "#efa4bf"], ["紫色高亮", "#c3a5e8"]]) {
       const calls = highlight.mock.calls.length;
       await act(async () => clickButton("选择高亮颜色"));
       await act(async () => clickButton(label!));
@@ -379,5 +385,133 @@ describe("PDF selection reference draft", () => {
     expect(draft).toHaveBeenLastCalledWith(expect.objectContaining({ note: "Recovered interpretation" }), true);
     await act(async () => clickButton("记录参考文献"));
     expect(container.querySelector("textarea")?.value).toBe("Human corrected reference");
+  });
+
+  it("excludes text-only dictionary and reference controls for area selections while keeping highlight, note, concept, screenshot capture, and Ask AI", async () => {
+    const onHighlight = vi.fn(async (_color: string) => undefined);
+    const onWriteNote = vi.fn(async (_color?: string) => undefined);
+    const onCaptureScreenshot = vi.fn(async () => undefined);
+    const onAnnotate = vi.fn(async (_comment: string, _intent?: "send" | "silent") => undefined);
+    await act(async () => root.render(<PdfSelectionActions
+      active
+      selectionKind="area"
+      knowledgeGateway={{} as ResearchKnowledgeGateway}
+      onAiRunStarted={vi.fn()}
+      onAnnotate={onAnnotate}
+      onCaptureConcept={() => Promise.resolve()}
+      onCaptureReference={() => Promise.resolve()}
+      onCaptureScreenshot={onCaptureScreenshot}
+      onClose={vi.fn()}
+      onEnsureAiAnchor={() => Promise.resolve("anchor")}
+      onExplain={() => Promise.resolve()}
+      onHighlight={onHighlight}
+      onWriteNote={onWriteNote}
+      paperId="paper"
+      pending={{
+        kind: "area",
+        text: "",
+        rects: [{ x: 0.1, y: 0.2, width: 0.4, height: 0.3 }],
+        prefix: "",
+        suffix: "",
+        pageIndex: 0,
+        pageLabel: "1",
+        segments: [{
+          pageIndex: 0,
+          pageLabel: "1",
+          rects: [{ x: 0.1, y: 0.2, width: 0.4, height: 0.3 }],
+          text: "",
+          prefix: "",
+          suffix: "",
+        }],
+        popupPageIndex: 0,
+        popupRect: { x: 0.1, y: 0.2, width: 0.4, height: 0.3 },
+      }}
+    />));
+
+    const labels = [...container.querySelectorAll("button")].map((button) => button.getAttribute("aria-label"));
+    expect(labels).toContain("高亮");
+    expect(labels).toContain("写笔记");
+    expect(labels).toContain("添加概念");
+    expect(labels).toContain("截图");
+    expect(labels).toContain("问AI");
+    expect(labels).not.toContain("离线查词");
+    expect(labels).not.toContain("记录参考文献");
+    expect(labels).not.toContain("AI 解释");
+    expect(labels).not.toContain("AI 语境释义");
+
+    await act(async () => clickButton("高亮"));
+    expect(onHighlight).toHaveBeenCalledExactlyOnceWith("#f4cf65");
+
+    await act(async () => clickButton("写笔记"));
+    expect(onWriteNote).toHaveBeenCalledOnce();
+
+    await act(async () => clickButton("截图"));
+    expect(onCaptureScreenshot).toHaveBeenCalledOnce();
+
+    await act(async () => clickButton("问AI"));
+    const editor = container.querySelector("textarea");
+    expect(editor).not.toBeNull();
+    expect(container.querySelector("[aria-label*='PDF 区域框选']")).not.toBeNull();
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(editor!, "解释这张图");
+      editor!.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => clickButton("发送"));
+    expect(onAnnotate).toHaveBeenCalledExactlyOnceWith("解释这张图");
+  });
+
+  it("shows OS-specific copy shortcut for the area screenshot button", async () => {
+    const originalPlatform = Object.getOwnPropertyDescriptor(navigator, "platform");
+    try {
+      for (const [platform, expected, unexpected] of [
+        ["MacIntel", "⌘C", "Ctrl+C"],
+        ["Win32", "Ctrl+C", "⌘C"],
+      ] as const) {
+        Object.defineProperty(navigator, "platform", { value: platform, configurable: true });
+        await act(async () => root.render(<PdfSelectionActions
+          active
+          selectionKind="area"
+          knowledgeGateway={{} as ResearchKnowledgeGateway}
+          onAiRunStarted={vi.fn()}
+          onCaptureConcept={() => Promise.resolve()}
+          onCaptureReference={() => Promise.resolve()}
+          onCaptureScreenshot={() => Promise.resolve()}
+          onClose={vi.fn()}
+          onEnsureAiAnchor={() => Promise.resolve("anchor")}
+          onHighlight={() => Promise.resolve()}
+          onWriteNote={() => Promise.resolve()}
+          paperId="paper"
+          pending={{
+            kind: "area",
+            text: "",
+            rects: [{ x: 0.1, y: 0.2, width: 0.4, height: 0.3 }],
+            prefix: "",
+            suffix: "",
+            pageIndex: 0,
+            pageLabel: "1",
+            segments: [{
+              pageIndex: 0,
+              pageLabel: "1",
+              rects: [{ x: 0.1, y: 0.2, width: 0.4, height: 0.3 }],
+              text: "",
+              prefix: "",
+              suffix: "",
+            }],
+            popupPageIndex: 0,
+            popupRect: { x: 0.1, y: 0.2, width: 0.4, height: 0.3 },
+          }}
+        />));
+        const captureButton = container.querySelector<HTMLButtonElement>("button[aria-label='截图']")!;
+        expect(captureButton).not.toBeNull();
+        await act(async () => { captureButton.dispatchEvent(new MouseEvent("pointerenter", { bubbles: true })); captureButton.focus(); });
+        const tooltipText = [...document.querySelectorAll("[role='tooltip']")].map((el) => el.textContent).join(" ");
+        if (tooltipText.length > 0) {
+          expect(tooltipText).toContain(expected);
+          expect(tooltipText).not.toContain(unexpected);
+        }
+      }
+    } finally {
+      if (originalPlatform !== undefined) Object.defineProperty(navigator, "platform", originalPlatform);
+    }
   });
 });

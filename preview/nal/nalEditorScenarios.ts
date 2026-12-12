@@ -1,4 +1,4 @@
-import { emptyNalState, type NalConcept, type NalPattern, type NalQuery, type NalQueryBlock, type NalVocabulary } from "@research-assistant/core/nal";
+import { emptyNalState, type NalConcept, type NalPattern, type NalQuery, type NalQueryBlock, type NalVocabulary } from "../../src/domain/nal/index";
 import { newStatementDraft } from "../../src/features/nal/nalQueryBuilderModel";
 
 const concepts: readonly Pick<NalConcept, "id" | "label" | "conceptKind">[] = [

@@ -9,6 +9,14 @@ import type {
 import { NotesGatewayError } from "@research-assistant/data/notes";
 import { createNoteDocumentFromText, noteBlockId, isPositionReadingNote, readingNoteSourceAt } from "@research-assistant/core/notes";
 import type { SourceRect } from "../../../domain/literature/literature";
+import { isAreaSelectionQuote } from "../selection/areaSelection";
+
+function isMovableReadingNote(note: ReadingNoteBlock): boolean {
+  if (isPositionReadingNote(note)) return true;
+  return (note.noteType === "highlight" || note.noteType === "annotation")
+    && note.source.rects.length === 1
+    && isAreaSelectionQuote(note.source.quoteExact);
+}
 
 export type AnnotationSaveState = "saved" | "dirty" | "saving" | "failed" | "conflict";
 export type AnnotationSelectionOrigin = "page" | "sidebar";
@@ -55,7 +63,7 @@ interface PendingMutation {
 
 type AnnotationMetadata = Pick<ReadingNoteBlock, "id" | "color" | "status"> & { readonly position?: SourceRect };
 function metadata(note: ReadingNoteBlock): AnnotationMetadata { return { id: note.id, color: note.color, status: note.status,
-  ...(isPositionReadingNote(note) ? { position: note.source.rects[0] } : {}) }; }
+  ...(isMovableReadingNote(note) ? { position: note.source.rects[0] } : {}) }; }
 function withMetadata(note: ReadingNoteBlock, value: AnnotationMetadata): ReadingNoteBlock {
   return { ...note, id: value.id, color: value.color, status: value.status,
     ...(value.position ? { source: readingNoteSourceAt(note.source, value.position) } : {}) };
@@ -102,6 +110,7 @@ export class AnnotationController {
   #snapshot: AnnotationControllerSnapshot;
   #undo: AnnotationTransaction[] = [];
   #redo: AnnotationTransaction[] = [];
+  #loadGeneration = 0;
   #disposed = false;
 
   constructor(options: AnnotationControllerOptions) {
@@ -120,13 +129,14 @@ export class AnnotationController {
   readonly getSnapshot = (): AnnotationControllerSnapshot => this.#snapshot;
 
   async load(paperId: string, attachmentId: string): Promise<void> {
+    const generation = ++this.#loadGeneration;
     const annotations = (await Promise.all([
       this.#gateway.listReadingNotes({ sourceId: paperId, status: "active" }),
       this.#gateway.listReadingNotes({ sourceId: paperId, status: "trashed" }),
     ]))
       .flat()
       .filter((annotation) => annotation.source.attachmentId === attachmentId);
-    if (this.#disposed) return;
+    if (this.#disposed || generation !== this.#loadGeneration) return;
     const dirty = new Set(this.#pending.keys());
     const merged = [...new Map(annotations.map((annotation) => [annotation.id, annotation])).values()]
       .map((annotation) => { const pending = this.#pending.get(annotation.id); return pending ? withMetadata(annotation, metadata(pending.optimistic)) : annotation; });
@@ -151,6 +161,7 @@ export class AnnotationController {
     this.#assertWritable();
     const created = await this.#gateway.createReadingNote(draft);
     if (this.#disposed) return created;
+    this.#loadGeneration += 1;
     this.#undo.push({ before: { ...metadata(created), status: "trashed" }, after: metadata(created) });
     this.#redo = [];
     this.#onCommitted();
@@ -168,7 +179,7 @@ export class AnnotationController {
     if (this.#snapshot.readOnly) return false;
     const current = this.#annotation(id);
     if (current === undefined || current.status !== "active") return false;
-    if (patch.position && (!isPositionReadingNote(current) || current.source.state !== "exact")) return false;
+    if (patch.position && (!isMovableReadingNote(current) || current.source.state !== "exact")) return false;
     const optimistic = { ...current, ...(patch.color === undefined ? {} : { color: patch.color }),
       ...(patch.position ? { source: readingNoteSourceAt(current.source, patch.position) } : {}) };
     if (optimistic.color === current.color && JSON.stringify(optimistic.source.rects) === JSON.stringify(current.source.rects)) return true;
@@ -230,7 +241,7 @@ export class AnnotationController {
       const current = await this.#gateway.getReadingNote(id);
       this.#pending.set(id, {
         base: current,
-        optimistic: { ...current, ...metadata(pending.optimistic) },
+        optimistic: withMetadata(current, metadata(pending.optimistic)),
         kind: pending.optimistic.status === current.status ? "update" : "status",
       });
       this.#conflicted.delete(id);
@@ -273,7 +284,7 @@ export class AnnotationController {
       id: optimistic.id,
       baseRevision: base.revision,
       color: optimistic.color,
-      ...(isPositionReadingNote(optimistic) ? { position: optimistic.source.rects[0] } : {}),
+      ...(isMovableReadingNote(optimistic) ? { position: optimistic.source.rects[0] } : {}),
       status: optimistic.status === "trashed" ? "trashed" : "active",
     }));
   }
@@ -390,6 +401,9 @@ export class AnnotationController {
     const activeFlush = this.#inflight.get(id);
     if (activeFlush !== undefined) {
       await activeFlush;
+      if (!this.#disposed && this.#pending.has(id) && !this.#conflicted.has(id)) {
+        return this.#flushOne(id);
+      }
       return;
     }
     const operation = this.#performFlush(id);
@@ -409,7 +423,7 @@ export class AnnotationController {
     try {
       let expectedRevision = pending.base.revision;
       const position = pending.optimistic.source.rects[0];
-      if (pending.kind === "status" && isPositionReadingNote(pending.optimistic) && position
+      if (pending.kind === "status" && isMovableReadingNote(pending.optimistic) && position
         && JSON.stringify(pending.base.source.rects) !== JSON.stringify(pending.optimistic.source.rects)) {
         const moved = await this.#gateway.updateReadingNote({ id, position, color: pending.optimistic.color, expectedRevision });
         expectedRevision = moved.revision;
@@ -423,10 +437,11 @@ export class AnnotationController {
         : await this.#gateway.updateReadingNote({
             id,
             color: pending.optimistic.color,
-            ...(isPositionReadingNote(pending.optimistic) ? { position: pending.optimistic.source.rects[0] } : {}),
+            ...(isMovableReadingNote(pending.optimistic) ? { position: pending.optimistic.source.rects[0] } : {}),
             expectedRevision,
           });
       const current = this.#pending.get(id);
+      this.#loadGeneration += 1;
       this.#conflicted.delete(id);
       if (current === pending) {
         this.#pending.delete(id);

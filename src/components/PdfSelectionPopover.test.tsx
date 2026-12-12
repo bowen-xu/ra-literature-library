@@ -117,4 +117,43 @@ describe("PDF selection popover", () => {
     boundary.dispatchEvent(new Event("scroll"));await act(async()=>vi.runAllTimers());
     expect(annotation.style.width).toBe("230px");
   });
+
+  it("marks compact action toolbars with is-compact and max-content width without affecting scrollable detail panels", async () => {
+    await act(async () => root.render(
+      <PdfSelectionPopover
+        active
+        compact
+        anchorElement={anchor}
+        boundaryRef={{ current: boundary }}
+        getAnchorClientRect={() => anchorRect}
+        onRestoreFocus={() => anchor.focus()}
+        workspaceRef={{ current: workspace }}
+      >
+        <span>position actions</span>
+      </PdfSelectionPopover>,
+    ));
+    await act(async () => vi.runAllTimers());
+    const compactPopover = document.querySelector<HTMLDivElement>(".reader-selection-popover");
+    expect(compactPopover?.classList.contains("is-compact")).toBe(true);
+    expect(compactPopover?.style.width).toBe("max-content");
+    expect(compactPopover?.style.maxWidth).toBe("780px");
+
+    await act(async () => root.render(
+      <PdfSelectionPopover
+        active
+        compact={false}
+        anchorElement={anchor}
+        boundaryRef={{ current: boundary }}
+        getAnchorClientRect={() => anchorRect}
+        onRestoreFocus={() => anchor.focus()}
+        workspaceRef={{ current: workspace }}
+      >
+        <span>dictionary panel</span>
+      </PdfSelectionPopover>,
+    ));
+    await act(async () => vi.runAllTimers());
+    const expandedPopover = document.querySelector<HTMLDivElement>(".reader-selection-popover");
+    expect(expandedPopover?.classList.contains("is-compact")).toBe(false);
+    expect(expandedPopover?.style.width).toBe("380px");
+  });
 });

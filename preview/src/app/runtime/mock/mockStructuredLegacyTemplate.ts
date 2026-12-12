@@ -1,4 +1,4 @@
-import type { AiCandidate, PaperOverviewUnitCandidateV1 } from "@research-assistant/core/ai";
+import type { AiCandidate, PaperOverviewUnitCandidateV1 } from "../../../../../src/domain/ai";
 import type { ReadingProfileRef } from "../../../../../src/domain/knowledge/index";
 import type { StructuredLegacyImport, StructuredResource } from "@research-assistant/core/structured-resources";
 
@@ -11,7 +11,7 @@ const references = (payload: PaperOverviewUnitCandidateV1): readonly ReadingProf
 
 /** Reconstruct the precise displayed field composition, before looking at later portrait suggestions. */
 export function importMockLegacyTemplate(
-  request: StructuredLegacyImport & {paperId: string},
+  request: StructuredLegacyImport & {ownerId: string},
   candidates: readonly AiCandidate[],
   selection: readonly ReadingProfileRef[],
   hasManualBody: boolean,

@@ -172,3 +172,31 @@ test('NAL query saves cannot overwrite an unsafe cache; stale revisions still co
   await assert.rejects(() => handlers.save_runtime_nal_query_collections!(stale.context),
     (cause: unknown) => (cause as {details?: {queryErrorKind?: string}}).details?.queryErrorKind === 'nal_query_cas_conflict');
 });
+
+test('list_runtime_literature_notes excludes all reading_note_sources including position notes', async () => {
+  const sql = readFileSync(path.join(root, 'backend/data/literature-note-excluded-reading-pages.v1.sql'), 'utf8').trim();
+  assert.doesNotMatch(sql, /quote_exact|note_type/u, 'position notes and page notes in reading_note_sources must also be excluded from literature notes');
+
+  const handlers = createLiteratureBackendHandlers();
+  const participantCalls: {participant: string; action: string; payload: unknown}[] = [];
+  const base = makeContext({
+    operation: 'list_runtime_literature_notes',
+    access: 'read',
+    payload: {paperId: 'paper-1'},
+    reads: {'literature-note-excluded-reading-pages': [[text('page-highlight')], [text('page-position-note')]]},
+  });
+  const context: OperationContext = {
+    ...base.context,
+    async callParticipant(participant, action, payload) {
+      participantCalls.push({participant, action, payload});
+      return [];
+    },
+  };
+  await handlers.list_runtime_literature_notes!(context);
+  assert.deepEqual(base.calls, [{kind: 'read', statement: 'literature-note-excluded-reading-pages', args: [text('paper-1')]}]);
+  assert.deepEqual(participantCalls, [{
+    participant: 'core.notes',
+    action: 'listDerivedPages',
+    payload: {targetKind: 'paper', targetId: 'paper-1', excludePageIds: ['page-highlight', 'page-position-note']},
+  }]);
+});

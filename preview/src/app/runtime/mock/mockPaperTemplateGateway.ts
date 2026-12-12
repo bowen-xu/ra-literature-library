@@ -1,5 +1,5 @@
 import { isVisionByLogicAttachment, visionByLogicReadingFields } from "./visionByLogicFixture";
-import { decodeAiCandidatePayload, overviewFieldTitle, type AiCandidate } from "@research-assistant/core/ai";
+import { decodeAiCandidatePayload, overviewFieldTitle, type AiCandidate } from "../../../../../src/domain/ai";
 import type { PaperAnalysisWorkflow } from "../../../../../src/services/paperReadingTypes";
 import type { AiAssistanceGateway } from "@research-assistant/workbench-preview/ai-assistance-gateway";
 import type { AiOverviewConfirmationBatch, LiteratureAiCandidateGateway } from "../../../../../src/services/aiCandidateGateway";
@@ -76,7 +76,7 @@ export function mockPaperTemplateGateway(storage: Storage, store: CandidateStore
       if (candidate.currentRevision !== draft.candidateRevision || ["accepted_unchanged", "accepted_after_edit", "rejected"].includes(candidate.reviewState)) throw new Error("候选版本冲突");
       const payload = candidate.revisions.find(value => value.revision === draft.candidateRevision)?.payload;
       if (payload?.kind !== "paper_overview_unit_v1") throw new Error("候选结构错误");
-      const template = payload.paperTemplate; const paperId = candidate.evidenceBundle.items[0]?.paperId;
+      const template = payload.paperTemplate; const paperId = candidate.evidenceBundle.items[0]?.ownerId;
       if (paperId === undefined || draft.fieldKinds.length === 0 || new Set(draft.fieldKinds).size !== draft.fieldKinds.length) throw new Error("确认字段无效");
       const fields = draft.fieldKinds.map((id: string) => {
         const field = payload.fields.find(value => value.field === id);

@@ -22,7 +22,7 @@ export function configureLiteratureWorkbench(runtime: AppRuntime): void {
   if (literature) runtime.gateways.doclingAttachmentMetadata ??= {
     async describe(itemId, attachmentId) {
       const item = await literature.get(itemId);
-      return {paperTitle: item.title, fileName: item.attachments.find((value: LiteratureItem["attachments"][number]) => value.id === attachmentId)?.displayName ?? "PDF"};
+      return {sourceTitle: item.title, fileName: item.attachments.find((value: LiteratureItem["attachments"][number]) => value.id === attachmentId)?.displayName ?? "PDF"};
     },
   };
   runtime.gateways.getAiAssistanceGateway ??= createPreparedPaperGenerationGateway(getAiAssistanceTransport(), getDoclingGateway);

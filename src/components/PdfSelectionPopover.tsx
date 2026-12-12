@@ -49,10 +49,12 @@ export function PdfSelectionPopover({
   const getAnchorRef = useRef(getAnchorClientRect);
   const restoreFocusRef = useRef(onRestoreFocus);
   const widthRef = useRef(380);
+  const autoWidthRef = useRef(false);
   const centerRef = useRef(centerOnAnchor);
   const controlCenterRef = useRef(anchorControlCenter);
   controlCenterRef.current = anchorControlCenter;
   centerRef.current = centerOnAnchor;
+  autoWidthRef.current = compact && !annotation && preferredWidth === undefined;
   widthRef.current = annotation ? 295 : preferredWidth ?? (compact ? 236 : 380);
   getAnchorRef.current = getAnchorClientRect;
   restoreFocusRef.current = onRestoreFocus;
@@ -79,6 +81,7 @@ export function PdfSelectionPopover({
       boundary,
       getAnchorClientRect: () => getAnchorRef.current(),
       getPreferredWidth: () => widthRef.current,
+      autoWidth: () => autoWidthRef.current,
       centerOnAnchor: () => centerRef.current,
       getAnchorControlCenter: () => controlCenterRef.current,
       onPosition: acceptPosition,
@@ -94,7 +97,7 @@ export function PdfSelectionPopover({
   const workspaceBounds = workspaceRef.current?.getBoundingClientRect();
   return createPortal(
     <div
-      className={active ? `reader-selection-popover${annotation ? " is-annotation" : ""}` : "selection-draft-state-host"}
+      className={active ? `reader-selection-popover${annotation ? " is-annotation" : ""}${compact && !annotation ? " is-compact" : ""}` : "selection-draft-state-host"}
       data-reader-focus-group={active ? "popup" : undefined}
       data-placement={active ? position?.placement : undefined}
       ref={popoverRef}

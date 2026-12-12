@@ -1,6 +1,7 @@
 import type {NotePage} from "@research-assistant/core/notes";
 import type {NoteDocumentSnapshot} from "@research-assistant/data/notes";
 import type {NoteResourceAccess} from "@research-assistant/workbench-sdk/note-resources";
+import {getAppStorage} from "@research-assistant/workbench-sdk/storage";
 import {runtimeLiteratureNotesGateway} from "./configureLiteratureServices";
 
 export interface LiteratureNoteSummary {
@@ -13,6 +14,35 @@ export interface LiteratureNotesGateway {
   create(paperId: string): Promise<NoteDocumentSnapshot>;
 }
 
+const fallbackLinksKey = (paperId: string) => `research-assistant.literature-note-links.v1:${paperId}`;
+const fallbackMemoryLinks = new Map<string, Set<string>>();
+
+function readFallbackLinkedPageIds(paperId: string): readonly string[] {
+  const memory = fallbackMemoryLinks.get(paperId);
+  try {
+    const saved: unknown = JSON.parse(getAppStorage().getItem(fallbackLinksKey(paperId)) ?? "[]");
+    const persisted = Array.isArray(saved) && saved.every((id): id is string => typeof id === "string") ? saved : [];
+    return [...new Set([...persisted, ...(memory ?? [])])];
+  } catch {
+    return memory ? [...memory] : [];
+  }
+}
+
+function recordFallbackLinkedPageId(paperId: string, pageId: string): void {
+  const next = [...new Set([pageId, ...readFallbackLinkedPageIds(paperId)])];
+  let set = fallbackMemoryLinks.get(paperId);
+  if (!set) {
+    set = new Set<string>();
+    fallbackMemoryLinks.set(paperId, set);
+  }
+  set.add(pageId);
+  try {
+    getAppStorage().setItem(fallbackLinksKey(paperId), JSON.stringify(next));
+  } catch {
+    // Keep in-memory association when storage is unavailable.
+  }
+}
+
 /** Browser-preview fallback when no packaged literature backend is active. */
 export function createFallbackLiteratureNotesGateway(notes: NoteResourceAccess): LiteratureNotesGateway {
   return {
@@ -21,13 +51,18 @@ export function createFallbackLiteratureNotesGateway(notes: NoteResourceAccess):
         notes.links.listBacklinks("paper", paperId),
         notes.gateway.listPages({status: "active"}),
       ]);
-      const linkedIds = new Set(links.filter(link => link.sourceBlockId === null && link.relation === "derived_from").map(link => link.sourcePageId));
+      const linkedIds = new Set<string>([
+        ...links.filter(link => link.sourceBlockId == null && link.relation === "derived_from").map(link => link.sourcePageId),
+        ...readFallbackLinkedPageIds(paperId),
+      ]);
       return pages
         .filter(page => linkedIds.has(page.id))
         .map(page => ({page, preview: ""}));
     },
-    async create(_paperId: string): Promise<NoteDocumentSnapshot> {
-      return notes.mutate(gateway => gateway.createPage({title: "文献笔记"}));
+    async create(paperId: string): Promise<NoteDocumentSnapshot> {
+      const created = await notes.mutate(gateway => gateway.createPage({title: "文献笔记"}));
+      recordFallbackLinkedPageId(paperId, created.page.id);
+      return created;
     },
   };
 }

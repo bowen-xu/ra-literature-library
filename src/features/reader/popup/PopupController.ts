@@ -8,6 +8,7 @@ export interface PopupControllerInput {
   readonly boundary: HTMLElement;
   readonly getAnchorClientRect: () => DOMRect | undefined;
   readonly getPreferredWidth?: () => number;
+  readonly autoWidth?: () => boolean;
   readonly centerOnAnchor?: () => boolean;
   readonly getAnchorControlCenter?: () => number | undefined;
   readonly onPosition: (position: PdfSelectionPopoverPosition | undefined) => void;
@@ -75,7 +76,14 @@ export class PopupController {
     }
     const boundaryRect = input.boundary.getBoundingClientRect();
     const workspaceRect = input.workspace.getBoundingClientRect();
-    input.popup.style.width = `${Math.max(0, Math.min(input.getPreferredWidth?.() ?? 380, boundaryRect.width - 20))}px`;
+    const maxWidth = Math.max(0, boundaryRect.width - 20);
+    if (input.autoWidth?.()) {
+      input.popup.style.width = "max-content";
+      input.popup.style.maxWidth = `${maxWidth}px`;
+    } else {
+      input.popup.style.width = `${Math.max(0, Math.min(input.getPreferredWidth?.() ?? 380, maxWidth))}px`;
+      input.popup.style.maxWidth = "";
+    }
     input.popup.style.maxHeight = `${Math.max(0, boundaryRect.height - 20)}px`;
     const controlCenter = input.getAnchorControlCenter?.();
     const clientPosition = positionPdfSelectionPopover({

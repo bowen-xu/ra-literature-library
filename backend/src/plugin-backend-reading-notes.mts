@@ -504,11 +504,14 @@ export function createLiteratureReadingNoteHandlers(): Readonly<Record<string, O
 
       if (position !== null) {
         const src = current.row.source;
-        if (current.row.noteType !== 'annotation' || src.quoteExact !== ''
+        const isPosition = current.row.noteType === 'annotation' && src.quoteExact === '';
+        const isArea = (current.row.noteType === 'highlight' || current.row.noteType === 'annotation')
+          && /^区域框选（第 .+ 页）$/u.test(src.quoteExact.trim());
+        if ((!isPosition && !isArea)
           || !Array.isArray(src.rects) || src.rects.length !== 1 || src.state !== 'exact'
           || position.x < 0 || position.y < 0 || position.width <= 0 || position.height <= 0
           || position.x + position.width > 1 || position.y + position.height > 1) {
-          throw new BackendFailure('invalid_input', '只能移动当前附件中有效的位置笔记');
+          throw new BackendFailure('invalid_input', '只能移动当前附件中有效的位置笔记或区域框选');
         }
         const rectsJson = JSON.stringify([position]);
         const nextSelector = src.selector === null ? null : {

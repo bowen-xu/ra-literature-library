@@ -10,3 +10,6 @@ overrides:
   '@research-assistant/data': file:.dependencies/sdk/web/data
   '@research-assistant/writing': file:.dependencies/sdk/web/writing
   '@research-assistant/workbench-sdk': file:.dependencies/sdk/web/workbench-sdk
+
+patchedDependencies:
+  'pdfjs-dist@6.1.200': patches/pdfjs-dist@6.1.200.patch

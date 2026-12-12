@@ -89,7 +89,11 @@ function decodePendingSelection(value: unknown): PdfPendingSelection | undefined
   if (rects.some((rect) => rect === undefined) || popupRect === undefined || segments.some((segment) => segment === undefined)) {
     return undefined;
   }
+  const kind = value.kind === "text" || value.kind === "position" || value.kind === "area"
+    ? value.kind
+    : undefined;
   return {
+    ...(kind === undefined ? {} : { kind }),
     text: value.text,
     prefix: value.prefix,
     suffix: value.suffix,
