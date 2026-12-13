@@ -4,8 +4,8 @@
   max-width:100%;
   padding:1px 6px;
   border-radius:5px;
-  background:#e3ebe2;
-  color:#354e3d;
+  background:var(--diff-add-bg, #e3ebe2);
+  color:var(--diff-add-fg, #354e3d);
   font-family:inherit;
   font-size:inherit;
   line-height:1.65;
@@ -14,8 +14,8 @@
   overflow-wrap:anywhere;
 }
 .nal-variable-term {
-  background:#eee7f5;
-  color:#66517a;
+  background:color-mix(in oklch, oklch(0.62 0.14 300) 16%, var(--card, #fff));
+  color:color-mix(in oklch, oklch(0.55 0.14 300) 70%, var(--foreground, #66517a));
 }
 .nal-paper-term {
   display:inline-flex;
@@ -29,8 +29,8 @@
   max-width:30ch;
   padding:1px 6px;
   border-radius:5px;
-  background:#e4edf6;
-  color:#36546d;
+  background:color-mix(in oklch, oklch(0.60 0.11 240) 16%, var(--card, #fff));
+  color:color-mix(in oklch, oklch(0.54 0.11 240) 70%, var(--foreground, #36546d));
   font:inherit;
   line-height:1.65;
   overflow:hidden;
