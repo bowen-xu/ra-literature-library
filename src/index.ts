@@ -6,8 +6,8 @@ import {registerSystemDocumentPath} from "@research-assistant/core/agent";
 import {isDesktopRuntime} from "@research-assistant/workbench-sdk/environment";
 import type {PluginActivationContext} from "@research-assistant/workbench-sdk/activation";
 import type {AgentDomainExtensionFacets, AgentExtensionRequest} from "@research-assistant/workbench-sdk/agent-extensions";
-import type {LiteratureInteroperability} from "./public/contracts/literatureGateway";
-import type {LiteratureDraft, LiteratureMetadataPatch} from "./domain/literature/literature";
+import type {LiteratureInteroperability, SourceCatalogCapability} from "./public/contracts/literatureGateway";
+import type {LiteratureDraft, LiteratureMetadataPatch, PdfImportCandidate} from "./domain/literature/literature";
 import {LiteratureWorkspace} from "./public/workspace";
 import {ReadingNoteResearchActions} from "./public/research";
 import {ReadingTemplateDialog, requestPortraitDetail, libraryNavigationRestore} from "./public/navigation";
@@ -22,6 +22,7 @@ import {getLiteratureGateway} from "./services/literatureGateway";
 export {LiteratureWorkspace};
 export {literatureLibraryManifest} from "./public/manifest";
 export {literatureConfiguration as configuration} from "./public/configuration";
+export type {LiteratureInteroperability, SourceCatalogCapability} from "./public/contracts/literatureGateway";
 
 function literatureAgentExtensions(): AgentDomainExtensionFacets {
   const result = (request: AgentExtensionRequest, payload: unknown) => ({operation: request.operation, payload});
@@ -60,7 +61,14 @@ export function activate(context: PluginActivationContext): void {
     save: (draft: LiteratureDraft) => getLiteratureGateway().save(draft),
     updateMetadataField: (itemId: string, patch: LiteratureMetadataPatch) => getLiteratureGateway().updateMetadataField(itemId, patch),
   } satisfies LiteratureInteroperability;
-  context.provideCapability({id: "source.citations", version: 1, service: citations});
+  const citationsCapability = context.provideCapability({id: "source.citations", version: 1, service: citations});
+  const catalog = {
+    ...citations,
+    importPdfs: (candidates: readonly PdfImportCandidate[]) => getLiteratureGateway().importPdfs(candidates),
+    getImportJob: (id: string) => getLiteratureGateway().getImportJob(id),
+    attachPdf: (itemId: string, path: string) => getLiteratureGateway().attachPdf(itemId, path),
+  } satisfies SourceCatalogCapability;
+  const catalogCapability = context.provideCapability({id: "source.catalog", version: 1, service: catalog});
   const retrievalCapability = transport.packageKey === undefined
     ? undefined
     : context.provideCapability({id: "source.retrieval", version: 1, service: createRuntimeSourceRetrievalService(transport)});
@@ -83,6 +91,8 @@ export function activate(context: PluginActivationContext): void {
     structuredResourcesCapability?.dispose();
     readingNotesCapability?.dispose();
     retrievalCapability?.dispose();
+    catalogCapability.dispose();
+    citationsCapability.dispose();
     view.dispose();
   });
 }
