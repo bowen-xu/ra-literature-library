@@ -28,10 +28,24 @@ export interface StructuredHbsPort {
 
 export type SourceStructuredResourcesService = StructuredResourceGateway & {
   readonly hbs: StructuredHbsPort;
+  readonly supportsTarget: (target: {readonly resourceId: string; readonly path?: string}) => boolean;
 };
 
 const CAPABILITY = "literature.structured-resources";
 const CHANGE_EVENT = "research-assistant:structured-resource-changed";
+const OWNED_TEXT_RESOURCE_PREFIXES = [
+  "source://library/",
+  "source://agents/skills/edit-structured-resources/assets/reading",
+] as const;
+const CANONICAL_UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+
+function ownsStructuredTarget(target: {readonly resourceId: string; readonly path?: string}): boolean {
+  if (typeof target.path === "string" && target.path.startsWith("source://")) {
+    return OWNED_TEXT_RESOURCE_PREFIXES.some(prefix => target.path === prefix || target.path!.startsWith(prefix));
+  }
+  return CANONICAL_UUID_PATTERN.test(target.resourceId.trim());
+}
 
 function mapBackendResource(raw: unknown): unknown {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
@@ -125,6 +139,7 @@ async function mutateOp<T extends {readonly requestId: string}>(
 /** Literature-owned optional `source.structuredResources` capability backed by the plugin backend. */
 export function createRuntimeStructuredResourcesService(transport: PluginTransport): SourceStructuredResourcesService {
   return {
+    supportsTarget: ownsStructuredTarget,
     hbs: {
       read: (resourceId: string) =>
         callOp(transport, "read_runtime_structured_hbs", {resourceId}),
