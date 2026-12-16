@@ -210,6 +210,15 @@ export function createLiteratureMetadataHandlers(): Readonly<Record<string, Oper
       const row = rows[0];
       if (row === undefined) throw new BackendFailure('not_found', '找不到文献或附件');
       const sha256 = rowText(row, 0, 'attachment-content-sha');
+      try {
+        const opened = await context.callParticipant('core.content-objects', 'openBinaryResult', {sha256});
+        if (isRecord(opened) && typeof opened.__coreBinaryResultToken === 'string') {
+          return opened;
+        }
+      } catch (cause) {
+        const code = cause !== null && typeof cause === 'object' && 'code' in cause ? String(cause.code) : '';
+        if (code !== 'plugin_participant_action_unavailable') throw cause;
+      }
       const read = await context.callParticipant('core.content-objects', 'readBytes', {sha256});
       if (!isRecord(read) || typeof read.bytesBase64 !== 'string') {
         throw new BackendFailure('storage_error', '附件内容对象读取失败');

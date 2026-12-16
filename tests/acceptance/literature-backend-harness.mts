@@ -95,6 +95,9 @@ export async function callOp(
     })),
   );
   if (reply.ok) {
+    if (reply.result.kind === 'bytes') {
+      return {ok: true as const, value: new Uint8Array(reply.result.bytes)};
+    }
     assert.equal(reply.result.kind, 'json');
     return {ok: true as const, value: JSON.parse(Buffer.from(reply.result.bytes).toString('utf8')) as unknown};
   }
