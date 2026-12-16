@@ -1,6 +1,6 @@
 import { ArrowUpRight, FileText, Plus, X } from "lucide-react";
 import { ControlHint } from "@research-assistant/workbench-sdk/overlay";
-import { ActionMenu, ActionMenuItem } from "@research-assistant/workbench-sdk/overlay";
+import { buttonVariants, UiDropdownMenu, UiDropdownMenuItem } from "@research-assistant/workbench-sdk/ui";
 import type { AttachmentSummary } from "../../domain/literature/literature";
 import type { ReactNode } from "react";
 
@@ -30,15 +30,15 @@ export function SourcePdfPicker({ attachments, busy, currentAttachmentId, header
           : <ControlHint content={`跳转到 ${attachment.displayName}`}><button type="button" className="source-pdf-tag-name" aria-label={`跳转到 ${attachment.displayName}`} onClick={() => onOpen(attachment)}><FileText size={13} aria-hidden="true" /><span>{attachment.displayName}</span><ArrowUpRight size={13} aria-hidden="true" /></button></ControlHint>}
         <ControlHint content={`移除来源 ${attachment.displayName}`}><button type="button" disabled={busy} className="source-pdf-tag-remove" aria-label={`移除来源 ${attachment.displayName}`} onClick={() => onSelectionChange(selectedAttachmentIds.filter(id => id !== attachment.id))}><X size={12} aria-hidden="true" /></button></ControlHint>
       </span>)}
-      <ActionMenu label="添加来源 PDF" menuLabel="添加来源 PDF" hint trigger={<Plus size={14} aria-hidden="true" />} className="source-pdf-add-menu"
-        triggerClassName="source-pdf-trigger" contentClassName="source-pdf-popover" portal placement="bottom-end" disabled={busy || attachments.length === 0}>
+      <UiDropdownMenu label="添加来源 PDF" menuLabel="添加来源 PDF" hint trigger={<Plus size={14} aria-hidden="true" />} className="source-pdf-add-menu"
+        triggerClassName={buttonVariants({ variant: "outline", size: "icon-sm", className: "source-pdf-trigger" })} contentClassName="source-pdf-popover" portal placement="bottom-end" disabled={busy || attachments.length === 0}>
         {attachments.map(attachment => <div className="source-pdf-option" key={attachment.id}>
-          <ActionMenuItem className="source-pdf-add-action" aria-label={`添加 ${attachment.displayName}`} disabled={busy || selectedIds.has(attachment.id) || selectedIds.size >= 8} onClick={() => add(attachment.id)}>
+          <UiDropdownMenuItem className="source-pdf-add-action" aria-label={`添加 ${attachment.displayName}`} disabled={busy || selectedIds.has(attachment.id) || selectedIds.size >= 8} onClick={() => add(attachment.id)}>
             <FileText aria-hidden="true" size={15} /><span><strong>{attachment.displayName}</strong><small>{selectedIds.has(attachment.id) ? "已添加" : `PDF · ${(attachment.byteSize / 1024 / 1024).toFixed(1)} MB`}</small></span>
-          </ActionMenuItem>
-          {attachment.id !== currentAttachmentId && <ActionMenuItem aria-label={`跳转到 ${attachment.displayName}`} className="source-pdf-open-action" onClick={() => onOpen(attachment)}><ArrowUpRight aria-hidden="true" size={15} strokeWidth={1.8} /></ActionMenuItem>}
+          </UiDropdownMenuItem>
+          {attachment.id !== currentAttachmentId && <UiDropdownMenuItem aria-label={`跳转到 ${attachment.displayName}`} className="source-pdf-open-action" onClick={() => onOpen(attachment)}><ArrowUpRight aria-hidden="true" size={15} strokeWidth={1.8} /></UiDropdownMenuItem>}
         </div>)}
-      </ActionMenu>
+      </UiDropdownMenu>
       {attachments.length === 0 && <small>没有 PDF 附件</small>}
     </div>
   </div>;

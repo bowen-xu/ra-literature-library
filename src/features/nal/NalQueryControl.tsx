@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { Filter, X } from "lucide-react";
 import { nalQueryVariables } from "../../domain/nal/index";
 import { ControlHint } from "@research-assistant/workbench-sdk/overlay";
+import { Button } from "@research-assistant/workbench-sdk/ui";
 import type { NalController } from "./useNal";
 import { NalQueryEditorContent } from "./NalQueryEditorContent";
 import { newStatementDraft, validQueryConditions } from "./nalQueryBuilderModel";
@@ -17,12 +18,12 @@ export function NalQueryControl({controller}:{readonly controller:NalController}
   const popover=usePopoverStore({placement:"right-start"});
   const open=useStoreState(popover,"open");
   return <div className="nal-query-entry">
-    <ControlHint content="设置文献查询"><PopoverDisclosure store={popover} className="nal-query-trigger" aria-label="设置文献查询" disabled={!controller.ready || controller.busy} onClick={()=>{
+    <ControlHint content="设置文献查询"><PopoverDisclosure store={popover} render={<Button variant={open ? "secondary" : "ghost"} size="icon-sm" type="button" className="nal-query-trigger"/>} aria-label="设置文献查询" disabled={!controller.ready || controller.busy} onClick={()=>{
       if(!open){draft.reset({conditions:controller.query ?? [newStatementDraft()],outputs:controller.outputVariables});setSave(false);setName("");}
-    }}><Filter size={16} aria-hidden="true"/>{controller.query && <span className="nal-query-active-dot"/>}</PopoverDisclosure></ControlHint>
+    }}><Filter size={14} strokeWidth={1.75} aria-hidden="true"/>{controller.query && <span className="nal-query-active-dot"/>}</PopoverDisclosure></ControlHint>
     <Popover store={popover} portal fixed modal={false} unmountOnHide gutter={10} fitViewport overflowPadding={12} initialFocus={form}
       hideOnInteractOutside={!controller.busy} hideOnEscape={!controller.busy} className="nal-query-panel" aria-label="文献查询设置">
-      <header><div><h3>查询文献</h3><p>单击词项或连接符选择；用 + 添加语句或嵌套分组。</p></div><ControlHint content="关闭查询面板"><button type="button" aria-label="关闭查询面板" disabled={controller.busy} onClick={()=>popover.hide()}><X size={17}/></button></ControlHint></header>
+      <header><div><h3>查询文献</h3><p>单击词项或连接符选择；用 + 添加语句或嵌套分组。</p></div><ControlHint content="关闭查询面板"><Button variant="ghost" size="icon-sm" type="button" aria-label="关闭查询面板" disabled={controller.busy} onClick={()=>popover.hide()}><X size={16}/></Button></ControlHint></header>
       <form ref={form} tabIndex={-1} onSubmit={event=>{
         event.preventDefault();
         if(!validQueryConditions(conditions))return;

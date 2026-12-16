@@ -1,9 +1,18 @@
-import { ControlHint } from "@research-assistant/workbench-sdk/overlay";
+import {
+  Button,
+  buttonVariants,
+  SidebarMenu,
+  SidebarMenuBadge,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarMenuSub,
+  UiDropdownMenu,
+  UiDropdownMenuItem,
+} from "@research-assistant/workbench-sdk/ui";
 import { notify } from "@research-assistant/workbench-sdk/feedback";
 import { confirm } from "@research-assistant/workbench-sdk/platform";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
-import { ActionMenu, ActionMenuItem } from "@research-assistant/workbench-sdk/overlay";
 import { nalQueryVariables, nalQueryLeaves, type NalQueryCollection, type NalQueryBlock } from "../../domain/nal/index";
 import type { NalController } from "./useNal";
 import { NalDialog } from "./NalDialog";
@@ -28,27 +37,31 @@ export function NalQueryDirectory({controller}:{readonly controller:NalControlle
   }
   const render=(parentId?:string)=>controller.collections.filter(c=>c.definition.parentId === parentId).map(c=>{
     const d=c.definition,children=controller.collections.some(c=>c.definition.parentId === d.id),closed=collapsed.has(d.id);
-    return <li key={d.id}><div className="nal-query-row" data-selected={controller.selectedCollectionId === d.id}>
-      {children ? <button className="nal-query-disclosure" aria-label={`${closed ? "展开" : "收起"}查询：${d.name}`} aria-expanded={!closed} onClick={()=>setCollapsed(current=>{
-        const next=new Set(current);if(next.has(d.id))next.delete(d.id);else next.add(d.id);return next;
-      })}>{closed ? <ChevronRight size={12}/> : <ChevronDown size={12}/>}</button> : <span className="nal-query-disclosure-space"/>}
-      <ControlHint content={c.conditions.map(q=>describeQueryCondition(q,controller.vocabulary)).join("；且 ")}><button className="nal-query-select" aria-label={d.name} aria-current={controller.selectedCollectionId === d.id ? "page" : undefined} disabled={!!controller.cacheError} onClick={()=>{
+    const active=controller.selectedCollectionId === d.id;
+    return <SidebarMenuItem key={d.id}><div className="nal-query-row" data-selected={active} data-has-children={children || undefined}>
+      <SidebarMenuButton type="button" isActive={active} className="nal-query-select" aria-label={d.name} aria-current={active ? "page" : undefined} disabled={!!controller.cacheError} onClick={()=>{
         controller.selectCollection(d.id);
-      }}><span>{d.name}</span><small>{controller.cacheError ? "—" : c.paperIds.length}</small></button></ControlHint>
-      <ActionMenu className="nal-query-actions" label={`查询操作：${d.name}`} trigger={<MoreHorizontal size={15} aria-hidden="true"/>} triggerClassName="nal-query-more" contentClassName="nal-query-menu" portal placement="bottom-end" disabled={controller.busy || deleting}>
-        <ActionMenuItem aria-label={`添加子查询：${d.name}`} title={nalQueryLeaves(c.conditions).length>=16 ? "此查询已达到 16 个条件" : "添加子查询（与上级条件相与）"} disabled={controller.busy || nalQueryLeaves(c.conditions).length>=16} onClick={()=>setEditor({parent:d})}><Plus size={14}/>添加子查询</ActionMenuItem>
-        <ActionMenuItem aria-label={`编辑查询：${d.name}`} disabled={controller.busy} onClick={()=>setEditor({definition:d})}><Pencil size={14}/>编辑查询</ActionMenuItem>
-        <ActionMenuItem aria-label={`删除查询集合：${d.name}`} className="danger-text" disabled={controller.busy || deleting} onClick={()=>void deleteCollection(d.id,d.name,children)}><Trash2 size={14}/>删除查询集合</ActionMenuItem>
-      </ActionMenu>
-    </div>{children && !closed && <ul>{render(d.id)}</ul>}</li>;
+      }}><span>{d.name}</span></SidebarMenuButton>
+      <span className="nal-query-metric">
+        <SidebarMenuBadge asChild className="nal-query-count"><span>{controller.cacheError ? "—" : c.paperIds.length}</span></SidebarMenuBadge>
+        {children && <Button variant="ghost" size="icon-xs" type="button" className="nal-query-disclosure" aria-label={`${closed ? "展开" : "收起"}查询：${d.name}`} aria-expanded={!closed} onClick={()=>setCollapsed(current=>{
+          const next=new Set(current);if(next.has(d.id))next.delete(d.id);else next.add(d.id);return next;
+        })}>{closed ? <ChevronRight size={13} aria-hidden="true"/> : <ChevronDown size={13} aria-hidden="true"/>}</Button>}
+      </span>
+      <UiDropdownMenu className="nal-query-actions" label={`查询操作：${d.name}`} trigger={<MoreHorizontal size={14} aria-hidden="true"/>} triggerClassName={buttonVariants({ variant: "ghost", size: "icon-xs", className: "nal-query-more" })} portal placement="bottom-end" disabled={controller.busy || deleting}>
+        <UiDropdownMenuItem icon={<Plus size={14}/>} aria-label={`添加子查询：${d.name}`} title={nalQueryLeaves(c.conditions).length>=16 ? "此查询已达到 16 个条件" : "添加子查询（与上级条件相与）"} disabled={controller.busy || nalQueryLeaves(c.conditions).length>=16} onClick={()=>setEditor({parent:d})}>添加子查询</UiDropdownMenuItem>
+        <UiDropdownMenuItem icon={<Pencil size={14}/>} aria-label={`编辑查询：${d.name}`} disabled={controller.busy} onClick={()=>setEditor({definition:d})}>编辑查询</UiDropdownMenuItem>
+        <UiDropdownMenuItem icon={<Trash2 size={14}/>} destructive aria-label={`删除查询集合：${d.name}`} disabled={controller.busy || deleting} onClick={()=>void deleteCollection(d.id,d.name,children)}>删除查询集合</UiDropdownMenuItem>
+      </UiDropdownMenu>
+    </div>{children && !closed && <SidebarMenuSub className="nal-query-sub">{render(d.id)}</SidebarMenuSub>}</SidebarMenuItem>;
   });
+  const allActive = !controller.query;
   return <nav className="nal-query-directory" aria-label="文献视图">
-    <ul><li><div className="nal-query-row" data-selected={!controller.query}>
-      <span className="nal-query-disclosure-space"/>
-      <button type="button" className="nal-query-select" aria-label="全部文献" aria-current={!controller.query ? "page" : undefined} onClick={()=>controller.setQuery(undefined)}><span>全部文献</span><small>{!controller.ready && controller.loading ? "—" : controller.vocabulary.filter(v=>v.atom.kind === "paper").length}</small></button>
+    <SidebarMenu><SidebarMenuItem><div className="nal-query-row" data-selected={allActive}>
+      <SidebarMenuButton type="button" isActive={allActive} className="nal-query-select" aria-label="全部文献" aria-current={allActive ? "page" : undefined} onClick={()=>controller.setQuery(undefined)}><span>全部文献</span><SidebarMenuBadge asChild className="nal-query-count"><span>{!controller.ready && controller.loading ? "—" : controller.vocabulary.filter(v=>v.atom.kind === "paper").length}</span></SidebarMenuBadge></SidebarMenuButton>
       <span className="nal-query-actions-space" aria-hidden="true"/>
-    </div></li>{render()}</ul>
-    {controller.cacheError && <p role="status">查询缓存更新失败：{controller.cacheError}<button onClick={()=>void controller.refresh()}>重试</button></p>}
+    </div></SidebarMenuItem>{render()}</SidebarMenu>
+    {controller.cacheError && <p className="nal-sidebar-status is-alert" role="status"><span>查询缓存更新失败：{controller.cacheError}</span><Button variant="outline" size="xs" type="button" onClick={()=>void controller.refresh()}>重试</Button></p>}
     {editor && <NalQueryEditor controller={controller} {...editor} onClose={()=>setEditor(undefined)}/>}
   </nav>;
 }

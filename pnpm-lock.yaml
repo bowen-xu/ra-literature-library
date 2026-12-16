@@ -6,6 +6,7 @@ settings:
 
 overrides:
   '@research-assistant/agent-api': file:.dependencies/sdk/web/agent-api
+  '@research-assistant/common-components': file:.dependencies/sdk/web/common-components
   '@research-assistant/semantic-engine-api': file:.dependencies/sdk/web/semantic-engine-api
   '@research-assistant/workbench-backend-sdk': file:.dependencies/sdk/web/workbench-backend-sdk
   '@research-assistant/core': file:.dependencies/sdk/web/core
@@ -41,6 +42,9 @@ importers:
       '@research-assistant/agent-api':
         specifier: file:.dependencies/sdk/web/agent-api
         version: file:.dependencies/sdk/web/agent-api
+      '@research-assistant/common-components':
+        specifier: file:.dependencies/sdk/web/common-components
+        version: file:.dependencies/sdk/web/common-components(@types/react@19.2.14)(lucide-react@1.28.0(react@19.2.8))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       '@research-assistant/core':
         specifier: file:.dependencies/sdk/web/core
         version: file:.dependencies/sdk/web/core
@@ -544,6 +548,14 @@ packages:
 
   '@research-assistant/agent-api@file:.dependencies/sdk/web/agent-api':
     resolution: {directory: .dependencies/sdk/web/agent-api, type: directory}
+
+  '@research-assistant/common-components@file:.dependencies/sdk/web/common-components':
+    resolution: {directory: .dependencies/sdk/web/common-components, type: directory}
+    peerDependencies:
+      '@types/react': 19.2.14
+      lucide-react: 1.28.0
+      react: 19.2.8
+      react-dom: 19.2.8
 
   '@research-assistant/core@file:.dependencies/sdk/web/core':
     resolution: {directory: .dependencies/sdk/web/core, type: directory}
@@ -2422,6 +2434,13 @@ snapshots:
     dependencies:
       '@noble/hashes': 2.4.0
       cborg: 7.0.0
+
+  '@research-assistant/common-components@file:.dependencies/sdk/web/common-components(@types/react@19.2.14)(lucide-react@1.28.0(react@19.2.8))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)':
+    dependencies:
+      '@types/react': 19.2.14
+      lucide-react: 1.28.0(react@19.2.8)
+      react: 19.2.8
+      react-dom: 19.2.8(react@19.2.8)
 
   '@research-assistant/core@file:.dependencies/sdk/web/core':
     dependencies:

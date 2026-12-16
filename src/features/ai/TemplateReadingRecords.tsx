@@ -6,7 +6,7 @@ import type { PaperTemplateSnapshot, AiCandidate } from "../../domain/ai";
 import type { StructuredReadingUnit } from "../../domain/knowledge/index";
 import type { ResearchKnowledgeGateway } from "../../services/knowledgeGateway";
 import { researchKnowledgeErrorMessage } from "../../services/knowledgeGateway";
-import { ContentTrustIndicator } from "@research-assistant/workbench-sdk/ui";
+import { Button, ContentTrustIndicator } from "@research-assistant/workbench-sdk/ui";
 import type { AiAssistanceGateway } from "@research-assistant/workbench-sdk/ai-assistance";
 import { resolveLiteratureAiCandidateGateway, type LiteratureAiCandidateGateway } from "../../services/aiCandidateGateway";
 import { OverviewFieldSources } from "./OverviewFieldSources";
@@ -57,7 +57,7 @@ export function ReadingRecord({ unit, gateway, onSaved, candidates, aiGateway, c
   }
   return <article className="structured-reading-field reading-category-card" style={{ "--reading-field-color": readingFieldColor(unit.templateField?.fieldId ?? unit.unitKind, color ?? (payload?.kind === "paper_overview_unit_v1" ? payload.paperTemplate?.fields.find(value => value.id === field?.field)?.color : undefined)) } as CSSProperties} tabIndex={0} onDoubleClick={event => {if (!busy && !(event.target instanceof Element && event.target.closest("button"))) setValue(unit.body);}}
     onKeyDown={event => {if (event.target === event.currentTarget && (event.key === "Enter" || event.key === "F2")) {event.preventDefault(); setValue(unit.body);}}}>
-    <ReadingReviewHeading label={unit.title} candidate={candidate} confirmation={match?.confirmation} gateway={aiGateway} onChanged={() => undefined} onSaved={onSaved} busy={busy}><div><ContentTrustIndicator showHint size="small" status={status} statusLabel={status === "trusted" ? "人工已审核" : status === "reviewable" ? "人工编辑" : "AI 生成，未人工审核"} subjectLabel={unit.title} /><b>{unit.title.replace(/^结构化阅读 · /u, "")}</b></div><div>{status !== "trusted" && <ControlHint content="标为人工已审核"><button type="button" className="reading-icon-action" aria-label={`${unit.title}标为已审核`} disabled={busy || value !== undefined} onClick={() => void review()}><Check size={14} aria-hidden="true" /></button></ControlHint>}</div></ReadingReviewHeading>
+    <ReadingReviewHeading label={unit.title} candidate={candidate} confirmation={match?.confirmation} gateway={aiGateway} onChanged={() => undefined} onSaved={onSaved} busy={busy}><div><ContentTrustIndicator showHint size="small" status={status} statusLabel={status === "trusted" ? "人工已审核" : status === "reviewable" ? "人工编辑" : "AI 生成，未人工审核"} subjectLabel={unit.title} /><b>{unit.title.replace(/^结构化阅读 · /u, "")}</b></div><div>{status !== "trusted" && <ControlHint content="标为人工已审核"><Button type="button" variant="ghost" size="icon-xs" className="reading-icon-action" aria-label={`${unit.title}标为已审核`} disabled={busy || value !== undefined} onClick={() => void review()}><Check size={14} aria-hidden="true" /></Button></ControlHint>}</div></ReadingReviewHeading>
     {value === undefined ? <p>{unit.body}</p> : <textarea autoFocus rows={4} disabled={busy} value={value} onChange={event => setValue(event.target.value)}
       onBlur={() => void save()} onKeyDown={event => {if (event.key === "Escape") setValue(undefined); else if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {event.preventDefault(); void save();}}} />}
     {candidate !== undefined && field !== undefined && <OverviewFieldSources inline candidate={candidate} field={field} gateway={aiGateway} onChanged={() => undefined} />}

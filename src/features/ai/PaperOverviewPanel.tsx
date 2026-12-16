@@ -34,7 +34,7 @@ import {
 } from "../../services/knowledgeGateway";
 import { notify } from "@research-assistant/workbench-sdk/feedback";
 import { ControlHint } from "@research-assistant/workbench-sdk/overlay";
-import { ContentTrustIndicator } from "@research-assistant/workbench-sdk/ui";
+import { Button, ContentTrustIndicator } from "@research-assistant/workbench-sdk/ui";
 import { publishPaperReadingChanged, subscribePaperReadingChanged } from "./readingPanelEvents";
 import { invalidatePaperCandidateRequest, loadPaperCandidates } from "./paperCandidateRequests";
 import { resolveLiteratureAiCandidateGateway, type LiteratureAiCandidateGateway } from "../../services/aiCandidateGateway";
@@ -531,17 +531,17 @@ function ScopedPaperOverviewPanel({
     <header className="structured-reading-header">
       <div><h3>结构化阅读记录{!hasReading && "（待生成）"}</h3></div>
       <div className="structured-reading-header-actions">
-        <ControlHint content="打开阅读指令文档"><button type="button" className="reading-icon-action" aria-label="打开阅读指令文档" onClick={()=>setShowDocuments(true)}><DocumentIcon size={15}/></button></ControlHint>
-        {hasReading && <ControlHint content="清空结构化阅读记录"><button type="button" className="reading-icon-action" aria-label="清空结构化阅读记录" disabled={busy} ref={clearButtonRef} onClick={() => setGenerationDialog("clear")}><Trash2 size={15} aria-hidden="true" /></button></ControlHint>}
-        {activity.phase === "unknown" ? <ControlHint content="提取结果待核对"><button aria-label="提取结果待核对" disabled className="structured-reading-ai-action" type="button"><Sparkles aria-hidden="true" size={15} /></button></ControlHint>
-        : activity.phase !== "idle" ? <ControlHint content={cancelRequested ? "正在取消" : "取消提取"}><button className="reading-icon-action structured-reading-cancel-action" aria-label={cancelRequested ? "正在取消" : "取消提取"} disabled={cancelRequested}
+        <ControlHint content="打开阅读指令文档"><Button type="button" variant="ghost" size="icon-sm" className="reading-icon-action" aria-label="打开阅读指令文档" onClick={() => setShowDocuments(true)}><DocumentIcon size={15} aria-hidden="true" /></Button></ControlHint>
+        {hasReading && <ControlHint content="清空结构化阅读记录"><Button type="button" variant="ghost" size="icon-sm" className="reading-icon-action" aria-label="清空结构化阅读记录" disabled={busy} ref={clearButtonRef} onClick={() => setGenerationDialog("clear")}><Trash2 size={15} aria-hidden="true" /></Button></ControlHint>}
+        {activity.phase === "unknown" ? <ControlHint content="提取结果待核对"><Button aria-label="提取结果待核对" disabled variant="ghost" size="icon-sm" className="reading-icon-action structured-reading-ai-action" type="button"><Sparkles aria-hidden="true" size={15} /></Button></ControlHint>
+        : activity.phase !== "idle" ? <ControlHint content={cancelRequested ? "正在取消" : "取消提取"}><Button variant="ghost" size="icon-sm" className="reading-icon-action structured-reading-cancel-action" aria-label={cancelRequested ? "正在取消" : "取消提取"} disabled={cancelRequested}
           onClick={() => void cancelAnalysis()} type="button">
           <Square aria-hidden="true" size={15} fill="currentColor" />
-        </button></ControlHint> : <ControlHint content={hasReading ? "重新生成结构化阅读" : "提取结构化阅读"}><button aria-label={hasReading ? "重新生成结构化阅读" : "提取结构化阅读"} disabled={mutationBusy || canonicalBlocked} className="structured-reading-ai-action" ref={generationButtonRef}
+        </Button></ControlHint> : <ControlHint content={hasReading ? "重新生成结构化阅读" : "提取结构化阅读"}><Button aria-label={hasReading ? "重新生成结构化阅读" : "提取结构化阅读"} disabled={mutationBusy || canonicalBlocked} variant="ghost" size="icon-sm" className="reading-icon-action structured-reading-ai-action" ref={generationButtonRef}
           onMouseEnter={() => setGenerationHovered(true)} onMouseLeave={() => setGenerationHovered(false)} onFocus={() => setGenerationHovered(true)} onBlur={() => setGenerationHovered(false)}
           onClick={() => hasReading ? setGenerationDialog("regenerate") : void startAiExtraction()} type="button">
           {hasReading && generationHovered ? <RefreshCw aria-hidden="true" size={15} /> : <Sparkles aria-hidden="true" size={15} />}
-        </button></ControlHint>}
+        </Button></ControlHint>}
         <ReadingDisplaySettings textSize={readingTextSize} onTextSizeChanged={setReadingTextSize} highlightsVisible={readingHighlightsVisible} onHighlightsChanged={onReadingHighlightsVisibleChanged} />
       </div>
     </header>

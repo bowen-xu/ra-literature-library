@@ -5,6 +5,10 @@ import type { StoredWordExplanation } from "@research-assistant/core/dictionary"
 import type { SourceRect } from "../../domain/literature/literature";
 import type { ReaderSessionController, ReaderSessionSnapshot } from "./session/ReaderSessionController";
 import type { PdfPendingSelection } from "../knowledge/PdfSelectionActions";
+import {
+  SelectionFloatingToolbar,
+  SelectionToolbarAction,
+} from "@research-assistant/common-components/selection-toolbar";
 import { ControlHint } from "@research-assistant/workbench-sdk/overlay";
 import { PdfSelectionPopover } from "../../components/PdfSelectionPopover";
 import { WordContextExplanation } from "@research-assistant/workbench-sdk/dictionary";
@@ -80,16 +84,16 @@ export function WordExplanationMarkers({ records, reader, controller, boundaryRe
             setOpen({ record, pageIndex: host.pageIndex, point, mode: "explanation" });
           }} />
       ))), host.element))}
-    {open && active && <PdfSelectionPopover active compact={open.mode === "menu"} preferredWidth={open.mode === "menu" ? 94 : 380}
-      centerOnAnchor={open.mode === "menu"} anchorControlCenter={47}
+    {open && active && <PdfSelectionPopover active compact={open.mode === "menu"} preferredWidth={open.mode === "menu" ? 98 : 380}
+      centerOnAnchor={open.mode === "menu"} anchorControlCenter={49}
       anchorElement={reader.pageHosts.find(host => host.pageIndex === open.pageIndex)?.element} boundaryRef={boundaryRef} workspaceRef={workspaceRef}
       getAnchorClientRect={() => controller.clientRectForPageRect(open.pageIndex, open.point)} onRestoreFocus={() => controller.focus()}>
       <div ref={popup} className="word-explanation-popover">
-        {open.mode === "menu" ? <div className="selection-card selection-action-card"><div className="selection-actions-toolbar"><div className="selection-primary-actions">
-          <ControlHint content="删除词义解释"><button type="button" aria-label="删除词义解释" disabled={saving} onClick={() => void remove()}><Trash2 aria-hidden="true" size={18} /></button></ControlHint>
-          <ControlHint content="查看词义解释" shortcut={<MouseLeftShortcut modifier="⌥" />}><button type="button" aria-label="查看词义解释" disabled={saving} onClick={() => setOpen({ ...open, mode: "explanation" })}><ScanText aria-hidden="true" size={18} /></button></ControlHint>
-          <ControlHint content="写笔记"><button type="button" aria-label="写笔记" disabled={saving} onClick={() => void writeNote()}><NotebookPen aria-hidden="true" size={18} /></button></ControlHint>
-        </div></div></div> : <div className="word-explanation-detail">
+        {open.mode === "menu" ? <div className="selection-card selection-action-card"><SelectionFloatingToolbar className="selection-actions-toolbar" ariaLabel="词义解释操作"><div className="selection-primary-actions">
+          <ControlHint content="删除词义解释"><SelectionToolbarAction aria-label="删除词义解释" disabled={saving} onClick={() => void remove()}><Trash2 aria-hidden="true" size={16} /></SelectionToolbarAction></ControlHint>
+          <ControlHint content="查看词义解释" shortcut={<MouseLeftShortcut modifier="⌥" />}><SelectionToolbarAction aria-label="查看词义解释" disabled={saving} onClick={() => setOpen({ ...open, mode: "explanation" })}><ScanText aria-hidden="true" size={16} /></SelectionToolbarAction></ControlHint>
+          <ControlHint content="写笔记"><SelectionToolbarAction aria-label="写笔记" disabled={saving} onClick={() => void writeNote()}><NotebookPen aria-hidden="true" size={16} /></SelectionToolbarAction></ControlHint>
+        </div></SelectionFloatingToolbar></div> : <div className="word-explanation-detail">
           <header><div className="word-explanation-heading"><span>{open.record.context.word}</span><ControlHint content="删除词义解释"><button type="button" aria-label="删除词义解释" disabled={saving} onClick={() => void remove()}><Trash2 aria-hidden="true" size={16} /></button></ControlHint></div><ControlHint content="关闭词义解释" shortcut="Esc"><button type="button" aria-label="关闭词义解释" onClick={() => setOpen(undefined)}><X aria-hidden="true" size={16} /></button></ControlHint></header>
           <WordContextExplanation explanation={open.record.explanation} context={open.record.context} />
         </div>}

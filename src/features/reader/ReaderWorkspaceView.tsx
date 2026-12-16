@@ -2,19 +2,21 @@ import { useAgentCanvasMessage } from "@research-assistant/workbench-sdk/agent-u
 import { prepareSelectionExplanationInput } from "./selection/selectionExplanationMessage";
 import { submitSelectionAnnotation } from "./selection/submitSelectionAnnotation";
 import { getDoclingParserGateway } from "@research-assistant/workbench-sdk/docling";
-import { PdfPageControls } from "@research-assistant/workbench-sdk/pdf";
+import { WorkspaceHeader, type HeaderHint as WorkspaceHeaderHint } from "@research-assistant/common-components/header";
 import { createPortal } from "react-dom";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Popover } from "@research-assistant/workbench-sdk/overlay";
-import { EditorSearchBar } from "@research-assistant/workbench-sdk/ui";
+import { Button, EditorSearchBar, Input, Separator, SidebarMenu, SidebarMenuButton, SidebarMenuItem, Tabs, TabsList, TabsTrigger } from "@research-assistant/workbench-sdk/ui";
 import { usePopoverStore } from "@ariakit/react";
 import type { ReactNode, CSSProperties, PointerEvent as ReactPointerEvent, RefObject } from "react";
 import {
+  Blocks,
   ChevronLeft,
   ChevronRight,
   FileText,
   List,
   ListTree,
+  LoaderCircle,
   Maximize2,
   PanelRight,
   Redo2,
@@ -57,7 +59,11 @@ import { formatAreaSelectionLabel, isAreaSelectionQuote } from "./selection/area
 import type { AreaSelectionPreview } from "./selection/usePdfAreaSelection";
 import { orderedReadingAnnotations } from "./readingAnnotationOrder";
 import { useListFlipAnimation } from "./useListFlipAnimation";
-import { StructuredBlocksToggle } from "./pdf/StructuredBlocksToggle";
+import "./ReaderWorkspaceView.css";
+
+const HeaderHint: WorkspaceHeaderHint = ({ content, children }) => (
+  <ControlHint content={content}>{children}</ControlHint>
+);
 
 interface ReaderWorkspaceViewProps {
   readonly readingPanel?: ReactNode;
@@ -230,73 +236,308 @@ export function ReaderWorkspaceView({
       } as CSSProperties}
     >
       <div aria-atomic="true" aria-live="polite" className="reader-screen-reader-announcement">{announcement}</div>
-      <header className="reader-toolbar" data-reader-focus-group="toolbar">
-        <div className="reader-toolbar-group">
-          <ControlHint content="切换导航侧栏"><button aria-label={sidebarOpen ? "隐藏导航侧栏" : "显示导航侧栏"} className={sidebarOpen ? "active" : ""} onClick={() => executeReaderCommand("reader.sidebar.toggleNavigation")} type="button"><ListTree aria-hidden="true" /></button></ControlHint>
-          <span className="reader-toolbar-separator" />
-          <ControlHint content="返回上一阅读位置" shortcut="Cmd/Ctrl+["><button aria-label="返回上一阅读位置" disabled={!reader.canNavigateBack} onClick={() => executeReaderCommand("reader.history.back")} type="button"><ChevronLeft aria-hidden="true" /></button></ControlHint>
-          <ControlHint content="前进到下一阅读位置" shortcut="Cmd/Ctrl+]"><button aria-label="前进到下一阅读位置" disabled={!reader.canNavigateForward} onClick={() => executeReaderCommand("reader.history.forward")} type="button"><ChevronRight aria-hidden="true" /></button></ControlHint>
-          <span className="reader-toolbar-separator" />
-          <ControlHint content="撤销批注更改" shortcut="Cmd/Ctrl+Z"><button aria-label="撤销批注更改" disabled={annotationState.readOnly || !annotationState.canUndo} onClick={() => executeReaderCommand("annotation.undo")} type="button"><Undo2 /></button></ControlHint>
-          <ControlHint content="重做批注更改" shortcut="Cmd/Ctrl+Shift+Z"><button aria-label="重做批注更改" disabled={annotationState.readOnly || !annotationState.canRedo} onClick={() => executeReaderCommand("annotation.redo")} type="button"><Redo2 /></button></ControlHint>
-          <span className="reader-toolbar-separator" />
-          <ControlHint content="缩小 PDF" shortcut="Cmd/Ctrl+Shift+−"><button aria-label="缩小" onClick={() => executeReaderCommand("reader.zoom.out")} type="button"><ZoomOut /></button></ControlHint>
-          <ControlHint content="放大 PDF" shortcut="Cmd/Ctrl+Shift++"><button aria-label="放大" onClick={() => executeReaderCommand("reader.zoom.in")} type="button"><ZoomIn /></button></ControlHint>
-          <ControlHint content="PDF 适合宽度" shortcut="Cmd/Ctrl+Shift+0"><button aria-label="适合宽度" onClick={() => executeReaderCommand("reader.zoom.fitWidth")} type="button"><Maximize2 /></button></ControlHint>
-          <span className="reader-zoom-label">{reader.scalePercent}%</span>
-          {onToggleAreaTool !== undefined && <>
-            <span className="reader-toolbar-separator" />
-            <ControlHint content="框选区域" shortcut="Esc 退出"><button aria-label="框选区域" aria-pressed={tool === "area"} className={tool === "area" ? "active" : ""} onClick={onToggleAreaTool} type="button"><SquareDashed aria-hidden="true" /></button></ControlHint>
-          </>}
-        </div>
-        <div className="reader-page-control">
-          <PdfPageControls horizontal label="页码" inputRef={pageInputRef} pageIndex={pageNumber - 1} pageCount={pageCount}
-            value={pageInput} onChange={setPageInput} onCommit={commitPageInput}
-            onPrevious={() => executeReaderCommand("reader.page.previous")} onNext={() => executeReaderCommand("reader.page.next")} />
-        </div>
-        <div className="reader-toolbar-group reader-toolbar-end">
-          <StructuredBlocksToggle enabled={structuredOverlayEnabled} preparing={structuredOverlayPreparing} onToggle={onToggleStructuredOverlay} />
-          <ControlHint content={reader.status}><span aria-live="polite" className="reader-status">{reader.status}</span></ControlHint>
-          <div className="reader-find-control">
-            <ControlHint content="查找（⌘F）"><button ref={searchTrigger} aria-controls="reader-find-popover" aria-expanded={searchVisible} aria-label="在文档中查找" className={searchVisible ? "active" : ""} onClick={() => executeReaderCommand(searchOpen ? "reader.find.close" : "reader.find.open")} type="button"><Search /></button></ControlHint>
-            {searchVisible && <Popover store={searchPopover} fixed modal={false} hideOnInteractOutside={false} hideOnEscape={false} autoFocusOnHide={false}
-              initialFocus={searchInputRef} getAnchorRect={() => searchTrigger.current?.getBoundingClientRect() ?? null} gutter={8}
-              onKeyDown={event => {
-                if (event.nativeEvent.isComposing || !(event.metaKey || event.ctrlKey)) return;
-                const key = event.key.toLowerCase();
-                if (key !== "g" && key !== "f") return;
-                event.preventDefault(); event.stopPropagation();
-                if (key === "f") searchInputRef.current?.focus(); else runFind(event.shiftKey);
-              }} data-reader-focus-group="popup" aria-label="文档查找" className="reader-search-popover" id="reader-find-popover" role="search">
-              <EditorSearchBar
-                replaceMode="hidden"
-                query={search}
-                onQueryChange={setSearch}
-                searchInputRef={searchInputRef}
-                searchPlaceholder="在文档中查找"
-                searchInputAriaLabel="在文档中查找"
-                caseSensitive={{ active: searchCaseSensitive, onToggle: () => setSearchCaseSensitive(!searchCaseSensitive) }}
-                wholeWord={{ active: searchEntireWord, onToggle: () => setSearchEntireWord(!searchEntireWord) }}
-                statusText={searchStatusText}
-                statusEmpty={searchStatusEmpty}
-                canNavigate={hasSearchQuery}
-                onFindPrevious={() => executeReaderCommand("reader.find.previous")}
-                onFindNext={() => executeReaderCommand("reader.find.next")}
-                onClose={() => executeReaderCommand("reader.find.close")}
+      <div className="reader-header-host" data-reader-focus-group="toolbar">
+        <WorkspaceHeader
+          actionsLabel="PDF 阅读器操作"
+          center={
+            <div aria-label="页码导航" className="reader-page-controls" role="group">
+              <ControlHint content="上一页">
+                <Button
+                  aria-label="上一页"
+                  className="reader-header-btn"
+                  disabled={pageNumber <= 1}
+                  onClick={() => executeReaderCommand("reader.page.previous")}
+                  size="icon-sm"
+                  type="button"
+                  variant="ghost"
+                >
+                  <ChevronLeft aria-hidden="true" />
+                </Button>
+              </ControlHint>
+              <Input
+                aria-label="页码"
+                className="reader-page-input"
+                inputMode="numeric"
+                onBlur={commitPageInput}
+                onChange={(event) => setPageInput(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.nativeEvent.isComposing) commitPageInput();
+                }}
+                ref={pageInputRef}
+                value={pageInput}
               />
-            </Popover>}
-          </div>
-          <ControlHint content="切换笔记侧栏"><button aria-label={notesOpen ? "隐藏笔记侧栏" : "显示笔记侧栏"} className={notesOpen ? "active" : ""} onClick={() => executeReaderCommand("reader.sidebar.toggleNotes")} type="button"><PanelRight /></button></ControlHint>
-        </div>
-      </header>
+              <span className="reader-page-count">/ {pageCount || "…"}</span>
+              <ControlHint content="下一页">
+                <Button
+                  aria-label="下一页"
+                  className="reader-header-btn"
+                  disabled={!pageCount || pageNumber >= pageCount}
+                  onClick={() => executeReaderCommand("reader.page.next")}
+                  size="icon-sm"
+                  type="button"
+                  variant="ghost"
+                >
+                  <ChevronRight aria-hidden="true" />
+                </Button>
+              </ControlHint>
+            </div>
+          }
+          className="reader-header"
+          extraActions={
+            <>
+              <ControlHint content={structuredOverlayPreparing ? "正在解析 PDF…" : structuredOverlayEnabled ? "隐藏结构化块" : "显示结构化块"}>
+                <Button
+                  aria-busy={structuredOverlayPreparing}
+                  aria-label={structuredOverlayPreparing ? "正在解析 PDF 结构化块" : structuredOverlayEnabled ? "隐藏 Docling 结构化块" : "显示 Docling 结构化块"}
+                  aria-pressed={structuredOverlayEnabled}
+                  className={structuredOverlayEnabled ? "reader-header-btn reader-structured-toggle active" : "reader-header-btn reader-structured-toggle"}
+                  disabled={structuredOverlayPreparing}
+                  onClick={onToggleStructuredOverlay}
+                  size="icon-sm"
+                  type="button"
+                  variant={structuredOverlayEnabled ? "secondary" : "ghost"}
+                >
+                  {structuredOverlayPreparing ? <LoaderCircle aria-hidden="true" className="spinning" /> : <Blocks aria-hidden="true" />}
+                </Button>
+              </ControlHint>
+              <div className="reader-find-control">
+                <ControlHint content="查找（⌘F）">
+                  <Button
+                    aria-controls="reader-find-popover"
+                    aria-expanded={searchVisible}
+                    aria-label="在文档中查找"
+                    className={searchVisible ? "reader-header-btn active" : "reader-header-btn"}
+                    onClick={() => executeReaderCommand(searchOpen ? "reader.find.close" : "reader.find.open")}
+                    ref={searchTrigger}
+                    size="icon-sm"
+                    type="button"
+                    variant={searchVisible ? "secondary" : "ghost"}
+                  >
+                    <Search aria-hidden="true" />
+                  </Button>
+                </ControlHint>
+                {searchVisible && <Popover store={searchPopover} fixed modal={false} hideOnInteractOutside={false} hideOnEscape={false} autoFocusOnHide={false}
+                  initialFocus={searchInputRef} getAnchorRect={() => searchTrigger.current?.getBoundingClientRect() ?? null} gutter={8}
+                  onKeyDown={event => {
+                    if (event.nativeEvent.isComposing || !(event.metaKey || event.ctrlKey)) return;
+                    const key = event.key.toLowerCase();
+                    if (key !== "g" && key !== "f") return;
+                    event.preventDefault(); event.stopPropagation();
+                    if (key === "f") searchInputRef.current?.focus(); else runFind(event.shiftKey);
+                  }} data-reader-focus-group="popup" aria-label="文档查找" className="reader-search-popover" id="reader-find-popover" role="search">
+                  <EditorSearchBar
+                    replaceMode="hidden"
+                    query={search}
+                    onQueryChange={setSearch}
+                    searchInputRef={searchInputRef}
+                    searchPlaceholder="在文档中查找"
+                    searchInputAriaLabel="在文档中查找"
+                    caseSensitive={{ active: searchCaseSensitive, onToggle: () => setSearchCaseSensitive(!searchCaseSensitive) }}
+                    wholeWord={{ active: searchEntireWord, onToggle: () => setSearchEntireWord(!searchEntireWord) }}
+                    statusText={searchStatusText}
+                    statusEmpty={searchStatusEmpty}
+                    canNavigate={hasSearchQuery}
+                    onFindPrevious={() => executeReaderCommand("reader.find.previous")}
+                    onFindNext={() => executeReaderCommand("reader.find.next")}
+                    onClose={() => executeReaderCommand("reader.find.close")}
+                  />
+                </Popover>}
+              </div>
+            </>
+          }
+          hint={HeaderHint}
+          leading={
+            <>
+              <ControlHint content="切换导航侧栏">
+                <Button
+                  aria-label={sidebarOpen ? "隐藏导航侧栏" : "显示导航侧栏"}
+                  aria-pressed={sidebarOpen}
+                  className={sidebarOpen ? "reader-header-btn active" : "reader-header-btn"}
+                  onClick={() => executeReaderCommand("reader.sidebar.toggleNavigation")}
+                  size="icon-sm"
+                  type="button"
+                  variant={sidebarOpen ? "secondary" : "ghost"}
+                >
+                  <ListTree aria-hidden="true" />
+                </Button>
+              </ControlHint>
+              <Separator className="reader-toolbar-divider" orientation="vertical" />
+              <ControlHint content="返回上一阅读位置" shortcut="Cmd/Ctrl+[">
+                <Button
+                  aria-label="返回上一阅读位置"
+                  className="reader-header-btn"
+                  disabled={!reader.canNavigateBack}
+                  onClick={() => executeReaderCommand("reader.history.back")}
+                  size="icon-sm"
+                  type="button"
+                  variant="ghost"
+                >
+                  <ChevronLeft aria-hidden="true" />
+                </Button>
+              </ControlHint>
+              <ControlHint content="前进到下一阅读位置" shortcut="Cmd/Ctrl+]">
+                <Button
+                  aria-label="前进到下一阅读位置"
+                  className="reader-header-btn"
+                  disabled={!reader.canNavigateForward}
+                  onClick={() => executeReaderCommand("reader.history.forward")}
+                  size="icon-sm"
+                  type="button"
+                  variant="ghost"
+                >
+                  <ChevronRight aria-hidden="true" />
+                </Button>
+              </ControlHint>
+              <Separator className="reader-toolbar-divider" orientation="vertical" />
+              <ControlHint content="撤销批注更改" shortcut="Cmd/Ctrl+Z">
+                <Button
+                  aria-label="撤销批注更改"
+                  className="reader-header-btn"
+                  disabled={annotationState.readOnly || !annotationState.canUndo}
+                  onClick={() => executeReaderCommand("annotation.undo")}
+                  size="icon-sm"
+                  type="button"
+                  variant="ghost"
+                >
+                  <Undo2 aria-hidden="true" />
+                </Button>
+              </ControlHint>
+              <ControlHint content="重做批注更改" shortcut="Cmd/Ctrl+Shift+Z">
+                <Button
+                  aria-label="重做批注更改"
+                  className="reader-header-btn"
+                  disabled={annotationState.readOnly || !annotationState.canRedo}
+                  onClick={() => executeReaderCommand("annotation.redo")}
+                  size="icon-sm"
+                  type="button"
+                  variant="ghost"
+                >
+                  <Redo2 aria-hidden="true" />
+                </Button>
+              </ControlHint>
+              <Separator className="reader-toolbar-divider" orientation="vertical" />
+              <ControlHint content="缩小 PDF" shortcut="Cmd/Ctrl+Shift+−">
+                <Button
+                  aria-label="缩小"
+                  className="reader-header-btn"
+                  onClick={() => executeReaderCommand("reader.zoom.out")}
+                  size="icon-sm"
+                  type="button"
+                  variant="ghost"
+                >
+                  <ZoomOut aria-hidden="true" />
+                </Button>
+              </ControlHint>
+              <ControlHint content="放大 PDF" shortcut="Cmd/Ctrl+Shift++">
+                <Button
+                  aria-label="放大"
+                  className="reader-header-btn"
+                  onClick={() => executeReaderCommand("reader.zoom.in")}
+                  size="icon-sm"
+                  type="button"
+                  variant="ghost"
+                >
+                  <ZoomIn aria-hidden="true" />
+                </Button>
+              </ControlHint>
+              <ControlHint content="PDF 适合宽度" shortcut="Cmd/Ctrl+Shift+0">
+                <Button
+                  aria-label="适合宽度"
+                  className="reader-header-btn"
+                  onClick={() => executeReaderCommand("reader.zoom.fitWidth")}
+                  size="icon-sm"
+                  type="button"
+                  variant="ghost"
+                >
+                  <Maximize2 aria-hidden="true" />
+                </Button>
+              </ControlHint>
+              <span className="reader-zoom-label">{reader.scalePercent}%</span>
+              {onToggleAreaTool !== undefined && (
+                <>
+                  <Separator className="reader-toolbar-divider" orientation="vertical" />
+                  <ControlHint content="框选区域" shortcut="Esc 退出">
+                    <Button
+                      aria-label="框选区域"
+                      aria-pressed={tool === "area"}
+                      className={tool === "area" ? "reader-header-btn active" : "reader-header-btn"}
+                      onClick={onToggleAreaTool}
+                      size="icon-sm"
+                      type="button"
+                      variant={tool === "area" ? "secondary" : "ghost"}
+                    >
+                      <SquareDashed aria-hidden="true" />
+                    </Button>
+                  </ControlHint>
+                </>
+              )}
+            </>
+          }
+          leadingActions={
+            <ControlHint content={reader.status}>
+              <span aria-live="polite" className="reader-status">{reader.status}</span>
+            </ControlHint>
+          }
+          trailingActions={
+            <>
+              <Separator className="reader-toolbar-divider" orientation="vertical" />
+              <ControlHint content="切换笔记侧栏">
+                <Button
+                  aria-label={notesOpen ? "隐藏笔记侧栏" : "显示笔记侧栏"}
+                  aria-pressed={notesOpen}
+                  className={notesOpen ? "reader-header-btn active" : "reader-header-btn"}
+                  onClick={() => executeReaderCommand("reader.sidebar.toggleNotes")}
+                  size="icon-sm"
+                  type="button"
+                  variant={notesOpen ? "secondary" : "ghost"}
+                >
+                  <PanelRight aria-hidden="true" />
+                </Button>
+              </ControlHint>
+            </>
+          }
+        />
+      </div>
       <div className={`reader-body${sidebarOpen ? " with-navigation" : ""}${notesOpen ? " with-notes" : ""}`}>
         {sidebarOpen && <aside className="reader-navigation" data-reader-focus-group="navigation-sidebar">
           <div aria-label="调整导航侧栏宽度" aria-orientation="vertical" className="reader-sidebar-resizer end" onPointerDown={(event) => startSidebarResize("navigation", event)} role="separator" tabIndex={0} />
-          <div className="reader-sidebar-tabs" role="tablist" aria-label="文档导航">
-            <ControlHint content="缩略图"><button aria-label="缩略图" aria-selected={sidebarView === "thumbnails"} onClick={() => executeReaderCommand("reader.sidebar.showThumbnails")} role="tab" type="button"><FileText /></button></ControlHint>
-            <ControlHint content="目录"><button aria-label="目录" aria-selected={sidebarView === "outline"} disabled={reader.outline.length === 0} onClick={() => executeReaderCommand("reader.sidebar.showOutline")} role="tab" type="button"><List /></button></ControlHint>
+          <div className="reader-nav-header">
+            <Tabs
+              className="reader-nav-tabs-root"
+              onValueChange={(value) => {
+                if (value === "thumbnails") executeReaderCommand("reader.sidebar.showThumbnails");
+                else if (value === "outline" && reader.outline.length > 0) executeReaderCommand("reader.sidebar.showOutline");
+              }}
+              value={sidebarView}
+            >
+              <TabsList aria-label="文档导航" className="reader-nav-tabs">
+                <ControlHint content="缩略图">
+                  <TabsTrigger
+                    aria-label="缩略图"
+                    className="reader-nav-tab"
+                    onClick={() => executeReaderCommand("reader.sidebar.showThumbnails")}
+                    value="thumbnails"
+                  >
+                    <FileText aria-hidden="true" size={14} />
+                    <span>缩略图</span>
+                  </TabsTrigger>
+                </ControlHint>
+                <ControlHint content="目录">
+                  <TabsTrigger
+                    aria-label="目录"
+                    className="reader-nav-tab"
+                    disabled={reader.outline.length === 0}
+                    onClick={() => executeReaderCommand("reader.sidebar.showOutline")}
+                    value="outline"
+                  >
+                    <List aria-hidden="true" size={14} />
+                    <span>目录</span>
+                  </TabsTrigger>
+                </ControlHint>
+              </TabsList>
+            </Tabs>
           </div>
-          {sidebarView === "outline" && <nav aria-label="PDF 目录">{reader.outline.map((entry, index) => <button key={`${entry.pageNumber}-${index}`} onClick={() => executeReaderCommand("reader.navigate", { pageIndex: entry.pageNumber - 1 })} type="button">{entry.title}</button>)}</nav>}
+          {sidebarView === "outline" && <nav aria-label="PDF 目录"><SidebarMenu>{reader.outline.map((entry, index) => <SidebarMenuItem key={`${entry.pageNumber}-${index}`}><SidebarMenuButton aria-current={entry.pageNumber === pageNumber ? "page" : undefined} isActive={entry.pageNumber === pageNumber} onClick={() => executeReaderCommand("reader.navigate", { pageIndex: entry.pageNumber - 1 })} size="sm" type="button"><span>{entry.title}</span></SidebarMenuButton></SidebarMenuItem>)}</SidebarMenu></nav>}
           {sidebarView === "thumbnails" && reader.pageCount > 0 && <PdfThumbnailList currentPageNumber={pageNumber} onSelectPage={handleSelectThumbnailPage} renderingEnabled={active} revisionForPage={revisionForThumbnailPage} source={controller} />}
         </aside>}
         <main className="pdf-stage" onPointerDownCapture={(event) => {

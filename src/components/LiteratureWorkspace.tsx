@@ -1,5 +1,6 @@
 import { navigateManualImportFields } from "./literatureImportKeyboard";
 import { ControlHint } from "@research-assistant/workbench-sdk/overlay";
+import { Button, Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle, InputGroup, InputGroupAddon, InputGroupInput } from "@research-assistant/workbench-sdk/ui";
 import { OverlayPortal } from "@research-assistant/workbench-sdk/overlay";
 import { confirm } from "@research-assistant/workbench-sdk/platform";
 import { getAppStorage } from "@research-assistant/workbench-sdk/storage";
@@ -79,7 +80,13 @@ import {
   updateLiteratureCreatorInput,
   type LiteratureCreatorInput,
 } from "./literatureCreatorInput";
-import { formatLiteratureTrashConfirmation, trashRetentionLabel } from "./literatureDeletion";
+import { GalleryTrashBanner } from "@research-assistant/common-components/gallery";
+import {
+  formatLiteratureTrashConfirmation,
+  readLiteratureTrashRetentionDays,
+  trashRetentionLabel,
+  writeLiteratureTrashRetentionDays,
+} from "./literatureDeletion";
 import { LiteratureMetadataDialog } from "./LiteratureMetadataDialog";
 import { LiteratureSummary } from "./LiteratureSummary";
 import { firstPendingMetadataField } from "./literatureDetailModel";
@@ -230,6 +237,7 @@ export function LiteratureWorkspace({ active = true, navigationTabId, onNavigate
   const [attachmentAction, setAttachmentAction] = useState<{readonly mode: "rename" | "remove"; readonly itemId: string; readonly attachment: AttachmentSummary}>();
   const [mergeHistory, setMergeHistory] = useState<readonly MergeOperation[]>([]);
   const [trashingId, setTrashingId] = useState<string>();
+  const [trashRetentionDays, setTrashRetentionDays] = useState<number>(() => readLiteratureTrashRetentionDays());
   const [isBasicFieldPickerOpen, setIsBasicFieldPickerOpen] = useState(false);
   const [metadataDialog, setMetadataDialog] = useState<{
     readonly itemId: string;
@@ -379,7 +387,7 @@ export function LiteratureWorkspace({ active = true, navigationTabId, onNavigate
         setReaderRegistry((current) => itemIds.reduce((registry, id) => registry.closeForItem(id), current));
         setItems((current) => current.filter((item) => !deleted.has(item.id)));
         setSelectedId(undefined); setBatchIds(new Set());
-        setNotice(`已将 ${itemIds.length} 篇文献移入回收站；14 天内可恢复`);
+        setNotice(`已将 ${itemIds.length} 篇文献移入回收站；${trashRetentionDays} 天内可恢复`);
         await Promise.all([refresh(query), refreshDuplicates(), refreshMergeHistory()]);
       } finally { setTrashingId(undefined); }
     },
@@ -773,7 +781,7 @@ export function LiteratureWorkspace({ active = true, navigationTabId, onNavigate
   async function trashSelected(): Promise<void> {
     if (selected === undefined || trashingId !== undefined || filter === "trash") return;
     const item = selected;
-    if (!await confirm(formatLiteratureTrashConfirmation(item.title))) return;
+    if (!await confirm(formatLiteratureTrashConfirmation(item.title, trashRetentionDays))) return;
 
     setTrashingId(item.id);
     try {
@@ -785,7 +793,7 @@ export function LiteratureWorkspace({ active = true, navigationTabId, onNavigate
         next.delete(item.id);
         return next;
       });
-      setNotice(`已将“${item.title}”移入回收站；14 天内可恢复`);
+      setNotice(`已将“${item.title}”移入回收站；${trashRetentionDays} 天内可恢复`);
       await Promise.all([refresh(query), refreshDuplicates(), refreshMergeHistory()]);
     } finally {
       setTrashingId(undefined);
@@ -963,12 +971,12 @@ export function LiteratureWorkspace({ active = true, navigationTabId, onNavigate
     .filter((attachment): attachment is AttachmentSummary => attachment !== undefined);
 
   function renderLiteratureCell(item: LiteratureItem, key: LiteratureColumnKey): React.JSX.Element {
-    if (key === "title") return <><ControlHint content={typeLabel(item.itemType)}><span aria-label={typeLabel(item.itemType)} className="row-type-icon"><LiteratureTypeIcon type={item.itemType} /></span></ControlHint><ControlHint content={item.title}><strong>{item.title}</strong></ControlHint></>;
-    if (key === "creator") return <ControlHint content={creatorLabel(item)}><span className="row-creator">{creatorLabel(item)}</span></ControlHint>;
-    if (key === "itemType") return <ControlHint content={typeLabel(item.itemType)}><span className="row-item-type">{typeLabel(item.itemType)}</span></ControlHint>;
+    if (key === "title") return <><span aria-label={typeLabel(item.itemType)} className="row-type-icon"><LiteratureTypeIcon type={item.itemType} /></span><strong>{item.title}</strong></>;
+    if (key === "creator") return <span className="row-creator">{creatorLabel(item)}</span>;
+    if (key === "itemType") return <span className="row-item-type">{typeLabel(item.itemType)}</span>;
     if (key === "year") return <span className="row-year">{item.issuedYear ?? "—"}</span>;
     const attachmentLabel = item.attachments.length > 0 ? `${item.attachments.length} 个附件` : "无附件";
-    return <ControlHint content={attachmentLabel}><span aria-label={attachmentLabel} className="attachment-status" role="img">{item.attachments.length > 0 && <AttachmentFileIcon />}</span></ControlHint>;
+    return <span aria-label={attachmentLabel} className="attachment-status" role="img">{item.attachments.length > 0 && <AttachmentFileIcon />}</span>;
   }
 
   const sharedTabs = usePublishWorkspaceTabs("library", [
@@ -1010,17 +1018,20 @@ export function LiteratureWorkspace({ active = true, navigationTabId, onNavigate
 
       <div className="library-surface" hidden={activeTabId !== LIBRARY_TAB_ID}>
       <div className="library-toolbar">
-        <ControlHint content="切换关系栏"><button className="library-tool-button" type="button" aria-label="切换关系栏" aria-expanded={relationSidebarOpen} onClick={() => { const next = !relationSidebarOpen; setRelationSidebarOpen(next); getAppStorage().setItem("research-assistant:relation-sidebar", next ? "open" : "closed"); }}><PanelLeft size={17} /></button></ControlHint>
-        <ControlHint content="管理文献关系"><button className="library-tool-button" type="button" aria-label="管理文献关系" disabled={!relations.ready || relations.busy || filter === "trash" || batchIds.size === 0} onClick={() => setRelationItems([...batchIds])}><GitCompareArrows size={17}/></button></ControlHint>
-        <ControlHint content={filter === "trash" ? "返回文献库" : "回收站"}><button className="library-tool-button" type="button" aria-label={filter === "trash" ? "返回文献库" : "回收站"} onClick={() => setFilter(filter === "trash" ? "all" : "trash")}>{filter === "trash" ? <ArrowLeft size={17} /> : <Trash2 size={17} />}</button></ControlHint>
+        <ControlHint content="切换关系栏"><Button variant={relationSidebarOpen ? "secondary" : "ghost"} size="icon" className="library-tool-button" type="button" aria-label="切换关系栏" aria-expanded={relationSidebarOpen} onClick={() => { const next = !relationSidebarOpen; setRelationSidebarOpen(next); getAppStorage().setItem("research-assistant:relation-sidebar", next ? "open" : "closed"); }}><PanelLeft size={15} strokeWidth={1.75} aria-hidden="true" /></Button></ControlHint>
+        <ControlHint content="管理文献关系"><Button variant="ghost" size="icon" className="library-tool-button" type="button" aria-label="管理文献关系" disabled={!relations.ready || relations.busy || filter === "trash" || batchIds.size === 0} onClick={() => setRelationItems([...batchIds])}><GitCompareArrows size={15} strokeWidth={1.75} aria-hidden="true" /></Button></ControlHint>
+        <ControlHint content={filter === "trash" ? "返回文献库" : "回收站"}><Button variant={filter === "trash" ? "secondary" : "ghost"} size="icon" className="library-tool-button" type="button" aria-label={filter === "trash" ? "返回文献库" : "回收站"} onClick={() => setFilter(filter === "trash" ? "all" : "trash")}>{filter === "trash" ? <ArrowLeft size={15} strokeWidth={1.75} aria-hidden="true" /> : <Trash2 size={15} strokeWidth={1.75} aria-hidden="true" />}</Button></ControlHint>
         <div aria-label="文献库工具栏" className="import-actions" role="group">
-          <ControlHint content="为选中文献添加 PDF 附件"><button className="library-tool-button" aria-label="为选中文献添加 PDF 附件" type="button" disabled={selected === undefined || batchIds.size !== 1 || filter === "trash"} onClick={() => void attachPdf().then(() => { if (selected !== undefined) setExpandedAttachmentIds(current => new Set([...current, selected.id])); }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)))}><Paperclip size={18} aria-hidden="true" /></button></ControlHint>
-          <ControlHint content="从 PDF 添加文献"><button aria-label="从 PDF 添加文献" className="library-tool-button" onClick={(event) => { importTriggerRef.current = event.currentTarget; void choosePdfs().catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason))); }} type="button"><FileUp aria-hidden="true" size={20} strokeWidth={1.7} /></button></ControlHint>
-          <ControlHint content="通过 DOI 添加"><button aria-label="通过 DOI 添加" aria-controls="literature-import-popover" aria-expanded={panel === "doi"} aria-haspopup="dialog" className={panel === "doi" ? "library-tool-button active" : "library-tool-button"} onClick={(event) => toggleImportPanel("doi", event.currentTarget)} type="button"><WandSparkles aria-hidden="true" size={20} strokeWidth={1.7} /></button></ControlHint>
-          <ControlHint content="从 BibTeX 添加"><button aria-label="从 BibTeX 添加" aria-controls="literature-import-popover" aria-expanded={panel === "bibtex"} aria-haspopup="dialog" className={panel === "bibtex" ? "library-tool-button active" : "library-tool-button"} onClick={(event) => toggleImportPanel("bibtex", event.currentTarget)} type="button"><FileText aria-hidden="true" size={20} strokeWidth={1.7} /></button></ControlHint>
-          <ControlHint content="手动添加文献"><button aria-label="手动添加文献" aria-controls="literature-import-popover" aria-expanded={panel === "manual"} aria-haspopup="dialog" className={panel === "manual" ? "library-tool-button active" : "library-tool-button"} onClick={(event) => toggleImportPanel("manual", event.currentTarget)} type="button"><SquarePen aria-hidden="true" size={20} strokeWidth={1.7} /></button></ControlHint>
+          <ControlHint content="为选中文献添加 PDF 附件"><Button variant="ghost" size="icon" className="library-tool-button" aria-label="为选中文献添加 PDF 附件" type="button" disabled={selected === undefined || batchIds.size !== 1 || filter === "trash"} onClick={() => void attachPdf().then(() => { if (selected !== undefined) setExpandedAttachmentIds(current => new Set([...current, selected.id])); }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)))}><Paperclip size={15} strokeWidth={1.75} aria-hidden="true" /></Button></ControlHint>
+          <ControlHint content="从 PDF 添加文献"><Button variant="ghost" size="icon" aria-label="从 PDF 添加文献" className="library-tool-button" onClick={(event) => { importTriggerRef.current = event.currentTarget; void choosePdfs().catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason))); }} type="button"><FileUp aria-hidden="true" size={15} strokeWidth={1.75} /></Button></ControlHint>
+          <ControlHint content="通过 DOI 添加"><Button variant={panel === "doi" ? "secondary" : "ghost"} size="icon" aria-label="通过 DOI 添加" aria-controls="literature-import-popover" aria-expanded={panel === "doi"} aria-haspopup="dialog" className={panel === "doi" ? "library-tool-button active" : "library-tool-button"} onClick={(event) => toggleImportPanel("doi", event.currentTarget)} type="button"><WandSparkles aria-hidden="true" size={15} strokeWidth={1.75} /></Button></ControlHint>
+          <ControlHint content="从 BibTeX 添加"><Button variant={panel === "bibtex" ? "secondary" : "ghost"} size="icon" aria-label="从 BibTeX 添加" aria-controls="literature-import-popover" aria-expanded={panel === "bibtex"} aria-haspopup="dialog" className={panel === "bibtex" ? "library-tool-button active" : "library-tool-button"} onClick={(event) => toggleImportPanel("bibtex", event.currentTarget)} type="button"><FileText aria-hidden="true" size={15} strokeWidth={1.75} /></Button></ControlHint>
+          <ControlHint content="手动添加文献"><Button variant={panel === "manual" ? "secondary" : "ghost"} size="icon" aria-label="手动添加文献" aria-controls="literature-import-popover" aria-expanded={panel === "manual"} aria-haspopup="dialog" className={panel === "manual" ? "library-tool-button active" : "library-tool-button"} onClick={(event) => toggleImportPanel("manual", event.currentTarget)} type="button"><SquarePen aria-hidden="true" size={15} strokeWidth={1.75} /></Button></ControlHint>
         </div>
-        <div className="library-search" data-focus-shell><Search aria-hidden="true" size={18} strokeWidth={1.7} /><input aria-label="搜索文献" onChange={(event) => setQuery(event.target.value)} placeholder="标题、作者或年份" ref={searchInputRef} value={query} /></div>
+        <InputGroup className="library-search" data-focus-shell>
+          <InputGroupAddon align="inline-start"><Search aria-hidden="true" size={14} strokeWidth={1.75} /></InputGroupAddon>
+          <InputGroupInput aria-label="搜索文献" onChange={(event) => setQuery(event.target.value)} placeholder="标题、作者或年份" ref={searchInputRef} value={query} />
+        </InputGroup>
       </div>
 
       {panel !== undefined && <OverlayPortal><form aria-busy={importSubmitting || doiLoading} aria-label={panel === "pdf" ? "检查 PDF 元数据" : panel === "bibtex" ? "从 BibTeX 添加文献" : panel === "doi" ? "通过 DOI 添加文献" : "手动添加文献"} aria-modal="false" className={`import-panel ${panel}`} id="literature-import-popover" onKeyDown={panel === "manual" ? navigateManualImportFields : undefined} onSubmit={(event) => { event.preventDefault(); submitImportPanel(); }} ref={importPopoverRef} role="dialog" style={{ left: importPopoverPosition?.left ?? 8, top: importPopoverPosition?.top ?? 50, visibility: importPopoverPosition === undefined ? "hidden" : "visible", width: importPopoverPosition?.width ?? 560 }}>
@@ -1066,8 +1077,21 @@ export function LiteratureWorkspace({ active = true, navigationTabId, onNavigate
       {relationSidebarOpen && filter !== "trash" && <NalSidebarPane><NalSidebar controller={relations} onAnnotate={target=>void openAnnotation(target)} /></NalSidebarPane>}
       <div className="library-grid" ref={detailLayout.gridRef} style={detailLayout.gridStyle} data-file-drop-target={fileDrop.target?.kind === "standalone" || undefined}>
         <div className="literature-list" data-literature-drop-zone="list" aria-busy={loading || trashingId !== undefined} onKeyDown={handleLiteratureDeleteKey}>
+          {filter === "trash" && (
+            <div style={{padding: "10px 12px 0"}}>
+              <GalleryTrashBanner
+                itemLabel="文献"
+                retentionDays={trashRetentionDays}
+                onRetentionDaysChange={(days) => {
+                  const saved = writeLiteratureTrashRetentionDays(days);
+                  setTrashRetentionDays(saved);
+                  void refresh(query);
+                }}
+              />
+            </div>
+          )}
           <div className={`literature-table-scroll${loading || visibleItems.length === 0 ? " is-empty" : ""}`} ref={tableLayout.scrollRef} style={{ "--literature-row-columns": tableLayout.gridTemplate, "--literature-table-width": `${tableLayout.tableWidth}px` } as React.CSSProperties}>
-            <ControlHint content="右键选择显示的列"><div
+            <div
               className="literature-columns"
               onContextMenu={(event) => {
                 event.preventDefault();
@@ -1082,18 +1106,18 @@ export function LiteratureWorkspace({ active = true, navigationTabId, onNavigate
               {visibleColumns.map((column, index) => {
                 const activeSort = sort.key === column.key;
                 return <div aria-sort={activeSort ? sort.direction : "none"} className={`literature-column ${column.key}`} key={column.key} role="columnheader">
-                  <ControlHint content={`按${column.label}排序`}><button aria-label={`按${column.label}排序`} onClick={() => toggleColumnSort(column.key)} type="button">{column.key === "attachment" ? <Paperclip aria-hidden="true" size={17} strokeWidth={1.8} /> : <span>{column.label}</span>}{activeSort && (sort.direction === "ascending" ? <ArrowUp aria-hidden="true" size={12} /> : <ArrowDown aria-hidden="true" size={12} />)}</button></ControlHint>
+                  <button aria-label={`按${column.label}排序`} onClick={() => toggleColumnSort(column.key)} type="button">{column.key === "attachment" ? <Paperclip aria-hidden="true" size={17} strokeWidth={1.8} /> : <span>{column.label}</span>}{activeSort && (sort.direction === "ascending" ? <ArrowUp aria-hidden="true" size={12} /> : <ArrowDown aria-hidden="true" size={12} />)}</button>
                   {index < visibleColumns.length - 1 && <span aria-label={`调整${column.label}列宽`} aria-orientation="vertical" className="column-resizer" onKeyDown={(event) => { if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return; event.preventDefault(); setColumns((current) => resizeLiteratureColumn(current, column.key, column.width + (event.key === "ArrowRight" ? 10 : -10))); }} onPointerDown={(event) => startColumnResize(event, column.key)} role="separator" tabIndex={0} />}
                 </div>;
               })}
-            </div></ControlHint>
+            </div>
             {visibleItems.map((item, index) => (
               <LiteratureAttachmentRows key={item.id} item={item} expanded={expandedAttachmentIds.has(item.id)}
                 isFileDropTarget={fileDrop.target?.kind === "item" && fileDrop.target.area === "row" && fileDrop.target.item.id === item.id}
                 onExpandedChange={expanded => setExpandedAttachmentIds(current => { const next = new Set(current); if (expanded) next.add(item.id); else next.delete(item.id); return next; })}
                 onOpen={attachment => openReader({ item, attachment })}
                 onContextMenu={(event, attachment) => openAttachmentContextMenu(event, item.id, attachment.id)}>
-              <ControlHint content="单击选择；Cmd/Ctrl 或 Shift 单击多选；双击打开第一个 PDF 附件" key={item.id}><button
+              <button
                 aria-label={`${item.title}，${typeLabel(item.itemType)}，${creatorLabel(item)}，${item.issuedYear ?? "年份未知"}`}
                 aria-selected={batchIds.has(item.id)}
                 className={`literature-row ${index % 2 === 0 ? "even" : "odd"}${batchIds.has(item.id) ? " selected" : ""}${item.id === selectedId ? " current" : ""}`}
@@ -1105,11 +1129,23 @@ export function LiteratureWorkspace({ active = true, navigationTabId, onNavigate
                 type="button"
               >
                 {visibleColumns.map((column) => <span className={`literature-cell ${column.key}`} key={column.key} role="cell">{renderLiteratureCell(item, column.key)}</span>)}
-              </button></ControlHint>
+              </button>
               </LiteratureAttachmentRows>
             ))}
           {loading && <div className="library-empty">正在读取本地文献库…</div>}
-          {!loading && visibleItems.length === 0 && <div className="library-empty"><strong>{filter === "trash" ? "回收站是空的" : relations.query ? "当前关系查询中没有匹配文献" : "文献库还是空的"}</strong><p>{filter === "trash" ? "移入回收站的文献会在这里保留 14 天。" : relations.query ? "可以清除查询，或为文献添加符合条件的关系语句。" : "从 PDF、DOI 或 BibTeX 开始；原始文件会复制到内容寻址的本地存储。"}</p></div>}
+          {!loading && visibleItems.length === 0 && (
+            <Empty>
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  {filter === "trash" ? <Trash2 aria-hidden="true" /> : relations.query ? <Search aria-hidden="true" /> : <BookOpen aria-hidden="true" />}
+                </EmptyMedia>
+                <EmptyTitle>{filter === "trash" ? "回收站是空的" : relations.query ? "当前关系查询中没有匹配文献" : "文献库还是空的"}</EmptyTitle>
+                <EmptyDescription>
+                  {filter === "trash" ? `移入回收站的文献会在这里保留 ${trashRetentionDays} 天。` : relations.query ? "可以清除查询，或为文献添加符合条件的关系语句。" : "从 PDF、DOI 或 BibTeX 开始；原始文件会复制到内容寻址的本地存储。"}
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          )}
           </div>
         </div>
 
@@ -1142,7 +1178,7 @@ export function LiteratureWorkspace({ active = true, navigationTabId, onNavigate
                 onToggleBasicField={detailLayout.toggleBasicField}
                 onToggleFieldPicker={() => setIsBasicFieldPickerOpen((current) => !current)}
               />
-              {filter === "trash" && <div className="trash-retention"><strong>{trashRetentionLabel(selected.trashedAt)}</strong><span>PDF、批注、笔记和项目关联仍完整保留；到期后自动永久清理。</span></div>}
+              {filter === "trash" && <div className="trash-retention"><strong>{trashRetentionLabel(selected.trashedAt, Date.now(), trashRetentionDays)}</strong><span>PDF、批注、笔记和项目关联仍完整保留；到期后自动永久清理。</span></div>}
               {filter !== "trash" && <PaperOverviewPanel item={selected} onInitialLoadSettled={onReady} onOpenAttachment={(attachment) => openReader({ item: selected, attachment })} onPaperReviewChanged={async () => { await refresh(query); }} {...(project === undefined ? {} : { project })} />}
               <LiteratureCitationActions style={style} onStyleChange={setStyle} onCopy={copyCitation} onExport={exportSelected} />
               {filter === "trash" && (

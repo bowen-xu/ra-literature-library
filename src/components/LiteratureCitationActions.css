@@ -1,19 +1,125 @@
-.literature-citation-actions { display: flex; align-items: center; gap: 6px; margin-top: 12px; border-top: 1px solid var(--border, #d4d9d1); padding-top: 12px; color: var(--muted-foreground, #68746c); font-size: var(--ui-font-meta); }
-.literature-citation-heading { margin-right: auto; white-space: nowrap; color: var(--muted-foreground, #68746c); font-size: var(--ui-font-meta); font-weight: 500; }
-.citation-style-select { display: inline-flex; flex: none; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; height: 28px; border: 1px solid var(--input, #e4e4e6); border-radius: 11px; padding: 3px 8px; background: var(--card, #fff); color: var(--foreground, #425247); font: inherit; font-size: var(--ui-font-meta); cursor: pointer; outline: none; }
-.citation-style-select > svg { color: var(--muted-foreground, #838689); flex: none; }
-.citation-style-select:is(:hover, [aria-expanded="true"]) { background: var(--accent, #f3f4f4); border-color: var(--border, #dedfe1); color: var(--accent-foreground, #425247); }
-.citation-style-select:focus-visible { border-color: var(--ring, #aeb7ad); box-shadow: 0 0 0 2px color-mix(in oklch, var(--ring, #728777) 20%, transparent); }
-.citation-style-options { z-index: 60; min-width: 156px; max-width: calc(100vw - 24px); max-height: min(480px, var(--popover-available-height)); overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--border, #dfdfe1); border-radius: 20px; padding: 6px; background: var(--popover, #fff); color: var(--popover-foreground, #425247); box-shadow: var(--canvas-dock-shadow, 0 8px 22px #0000000d); outline: none; }
-.citation-style-options[hidden] { display: none; }
-.citation-style-option { display: flex; align-items: center; gap: 12px; min-height: 34px; border: 0; border-radius: 13px; padding: 7px 12px; color: var(--popover-foreground, #425247); font-size: var(--ui-font-body); line-height: 1.35; cursor: pointer; outline: none; }
-.citation-style-option > span { flex: 1; }
-.citation-style-option > svg { flex: none; }
-.citation-style-option:is(:hover, [data-active-item]) { background: var(--accent, #f4f4f4); color: var(--accent-foreground, #425247); }
-.literature-citation-menu { display: flex; flex: none; }
-.literature-citation-trigger { display: flex; align-items: center; justify-content: center; gap: 2px; width: 34px; height: 28px; border: 0; border-radius: 5px; padding: 0; background: transparent; color: var(--muted-foreground, #68746c); cursor: pointer; }
-.literature-citation-trigger:is(:hover, [aria-expanded="true"]) { background: var(--accent, #e5ebe5); color: var(--accent-foreground, #38503e); }
-.action-menu.literature-citation-popup { z-index: 60; min-width: 156px; max-width: calc(100vw - 24px); border: 1px solid var(--border, #d4d9d1); border-radius: 7px; padding: 4px; background: var(--popover, #fbfaf6); color: var(--popover-foreground, #425247); box-shadow: var(--canvas-dock-shadow, 0 5px 18px #233a2920); outline: none; }
-.literature-citation-popup[hidden] { display: none; }
-.literature-citation-popup button { display: block; width: 100%; border: 0; border-radius: 4px; padding: 6px 10px; background: transparent; color: var(--popover-foreground, #425247); font: inherit; font-size: var(--ui-font-meta); text-align: left; cursor: pointer; }
-.action-menu.literature-citation-popup button:is(:hover, [data-active-item]) { outline: none; background: var(--accent, #e5ebe5); color: var(--accent-foreground, #38503e); }
+.literature-citation-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  border-top: 1px solid var(--border, #d4d9d1);
+  padding-top: 12px;
+  color: var(--muted-foreground, #68746c);
+  font-size: var(--ui-font-meta);
+}
+
+.literature-citation-heading {
+  margin-right: auto;
+  white-space: nowrap;
+  color: var(--muted-foreground, #68746c);
+  font-size: var(--ui-font-meta);
+  font-weight: 500;
+}
+
+.literature-citation-menu {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+.citation-style-select {
+  min-width: 96px;
+  height: 28px;
+  outline: none;
+}
+
+.citation-style-select[aria-expanded="true"] {
+  background: color-mix(in oklch, var(--accent, #e5ebe5) 60%, transparent);
+}
+
+.citation-style-select svg {
+  transition: color 150ms ease;
+}
+
+.citation-style-select:is(:hover, [aria-expanded="true"]) svg {
+  color: var(--foreground, #222a25);
+}
+
+.literature-citation-trigger {
+  width: auto;
+  height: 28px;
+  border-color: var(--input, var(--border, #d4d9d1));
+  padding: 0 9px;
+  gap: 4px;
+  color: var(--muted-foreground, #68746c);
+  cursor: pointer;
+  outline: none;
+}
+
+.literature-citation-trigger:is(:hover, [aria-expanded="true"]) {
+  color: var(--foreground, #222a25);
+}
+
+.literature-citation-trigger:focus,
+.literature-citation-trigger:focus-visible,
+.citation-style-select:focus,
+.citation-style-select:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.literature-citation-trigger .literature-citation-icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.literature-citation-trigger .literature-citation-chevron {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  opacity: 0.78;
+  transition: opacity 150ms ease;
+}
+
+.literature-citation-trigger:is(:hover, [aria-expanded="true"]) .literature-citation-chevron {
+  opacity: 1;
+}
+
+.action-menu.literature-citation-popup {
+  z-index: 60;
+  min-width: 168px;
+  max-width: calc(100vw - 24px);
+  border: 1px solid var(--border, #d4d9d1);
+  border-radius: var(--radius-2xl, calc(var(--radius, 0.625rem) + 8px));
+  padding: 4px;
+  background: var(--popover, #fbfaf6);
+  color: var(--popover-foreground, #425247);
+  box-shadow: var(--shadow-md, 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1));
+  outline: none;
+}
+
+.literature-citation-popup[hidden] {
+  display: none;
+}
+
+.literature-citation-popup button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  border-radius: var(--radius-xl, calc(var(--radius, 0.625rem) + 4px));
+  padding: 6px 10px;
+  background: transparent;
+  color: var(--popover-foreground, #425247);
+  font: inherit;
+  font-size: var(--ui-font-label);
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.action-menu.literature-citation-popup button:is(:hover, [data-active-item]) {
+  outline: none;
+  background: var(--accent, #e5ebe5);
+  color: var(--accent-foreground, #38503e);
+}

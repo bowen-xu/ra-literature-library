@@ -15,6 +15,7 @@ export default defineConfig({...preview,
     })),
   ]},
   test: {
+  server: {deps: {inline: [/@research-assistant\/common-components/]}},
   include: ["tests/**/*.test.{ts,tsx}"],
   setupFiles: ["browser-test-setup", "markdown-test-setup"].map(name =>
     fileURLToPath(import.meta.resolve("@research-assistant/workbench-preview/" + name))),

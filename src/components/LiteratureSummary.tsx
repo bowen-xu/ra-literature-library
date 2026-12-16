@@ -3,8 +3,7 @@ import { FileSearch2, Settings2 } from "lucide-react";
 import type { LiteratureItem, LiteratureType } from "../domain/literature/literature";
 
 import { LiteratureBasicFieldPicker } from "./LiteratureBasicFieldPicker";
-import { ActionMenu } from "@research-assistant/workbench-sdk/overlay";
-import { ContentTrustIndicator } from "@research-assistant/workbench-sdk/ui";
+import { Badge, Button, buttonVariants, ContentTrustIndicator, UiDropdownMenu } from "@research-assistant/workbench-sdk/ui";
 import {
   LITERATURE_BASIC_FIELDS,
   basicFieldLabel,
@@ -79,26 +78,28 @@ export function LiteratureSummary({
       <p className="detail-authors">{creatorNames(item)}</p>
       <div className="literature-summary-metadata">
         <div className="literature-summary-controls">
-          <ControlHint content="查看详情"><button
+          <ControlHint content="查看详情"><Button
+            variant="ghost"
+            size="icon-sm"
             aria-label="查看文献详情"
             className="summary-icon-action summary-hover-action"
             onClick={onOpenDetails}
             type="button"
           >
-            <FileSearch2 aria-hidden="true" size={16} strokeWidth={1.8} />
-          </button></ControlHint>
-          <ActionMenu label="配置基本信息字段" menuLabel="基本信息显示字段" hint
-            className="basic-field-picker-anchor summary-hover-action" triggerClassName="summary-icon-action"
+            <FileSearch2 aria-hidden="true" size={15} strokeWidth={1.8} />
+          </Button></ControlHint>
+          <UiDropdownMenu label="配置基本信息字段" menuLabel="基本信息显示字段" hint
+            className="basic-field-picker-anchor summary-hover-action" triggerClassName={buttonVariants({ variant: "ghost", size: "icon-sm", className: "summary-icon-action" })}
             contentClassName="basic-field-picker" placement="bottom-end" open={isFieldPickerOpen}
-            setOpen={next => { if (next && !isFieldPickerOpen) onToggleFieldPicker(); else if (!next && isFieldPickerOpen) onCloseFieldPicker(); }}
-            trigger={<Settings2 aria-hidden="true" size={16} strokeWidth={1.8} />}>
+            onOpenChange={next => { if (next && !isFieldPickerOpen) onToggleFieldPicker(); else if (!next && isFieldPickerOpen) onCloseFieldPicker(); }}
+            trigger={<Settings2 aria-hidden="true" size={15} strokeWidth={1.8} />}>
               <LiteratureBasicFieldPicker
                 onReset={() => onResetBasicFields(item.itemType)}
                 onToggle={onToggleBasicField}
                 selectedFields={basicFields}
                 itemType={item.itemType}
               />
-          </ActionMenu>
+          </UiDropdownMenu>
           <ContentTrustIndicator
             onActivate={onOpenPendingDetails}
             status={reviewStatus}
@@ -109,7 +110,11 @@ export function LiteratureSummary({
           {visibleDefinitions.map((field) => (
             <div key={field.key}>
               <dt>{basicFieldLabel(field.key, item.itemType)}</dt>
-              <dd>{basicFieldValue(item, field.key)}</dd>
+              <dd>{field.key === "tags" && item.tags.length > 0 ? (
+                <span className="literature-tag-badges">
+                  {item.tags.map((tag) => <Badge key={tag} variant="secondary">{tag}</Badge>)}
+                </span>
+              ) : basicFieldValue(item, field.key)}</dd>
             </div>
           ))}
         </dl>

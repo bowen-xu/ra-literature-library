@@ -223,6 +223,13 @@ describe("PDF selection reference draft", () => {
       .map((button) => button.getAttribute("aria-label"));
 
     expect(primaryActions).toEqual(["高亮", "写笔记", "离线查词", "添加概念", "记录参考文献"]);
+    const toolbar = container.querySelector<HTMLElement>(".selection-actions-toolbar");
+    expect(toolbar?.getAttribute("role")).toBe("toolbar");
+    expect(toolbar?.classList.contains("workbench-selection-toolbar")).toBe(true);
+    expect(toolbar?.querySelector('[role="separator"].workbench-selection-toolbar__divider')).not.toBeNull();
+    const mouseDown = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+    toolbar?.dispatchEvent(mouseDown);
+    expect(mouseDown.defaultPrevented).toBe(true);
     expect(container.querySelector("blockquote")).toBeNull();
     expect(container.querySelector('[aria-label="关闭选区操作"]')).toBeNull();
     expect(container.textContent).not.toContain("Original reference");

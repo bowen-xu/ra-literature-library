@@ -1,0 +1,75 @@
+/* Right PDF reader sidebar tab header & panels — shadcn/ui radix-rhea + Olive */
+
+.reader-sidebar-pages {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  gap: 0;
+  overflow: hidden;
+}
+
+.reader-sidebar-tabs-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  height: 42px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--sidebar-border, var(--border, #dfe2da));
+  background: var(--sidebar, #f4f5f2);
+}
+
+.reader-sidebar-tabs-list[data-slot="tabs-list"] {
+  height: 28px;
+  padding: 2px;
+  border-radius: calc(var(--radius, 0.625rem) + 8px);
+  background: var(--muted, color-mix(in oklch, var(--sidebar-accent, #e7eae4) 72%, var(--sidebar, #f4f5f2)));
+}
+
+.reader-sidebar-tab-trigger[data-slot="tabs-trigger"] {
+  min-width: 34px;
+  height: 24px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: calc(var(--radius, 0.625rem) + 6px);
+  background: transparent;
+  color: var(--muted-foreground, #737a74);
+  cursor: pointer;
+  outline: none;
+  box-shadow: none;
+}
+
+.reader-sidebar-tab-trigger[data-slot="tabs-trigger"]::after {
+  display: none;
+}
+
+.reader-sidebar-tab-trigger[data-slot="tabs-trigger"]:hover:not(:disabled) {
+  color: var(--sidebar-foreground, #222a25);
+}
+
+.reader-sidebar-tab-trigger[data-slot="tabs-trigger"][data-state="active"] {
+  background: var(--card, #fff);
+  color: var(--foreground, #222a25);
+  box-shadow: 0 1px 2px color-mix(in oklch, var(--foreground, #222a25) 6%, transparent);
+}
+
+.reader-sidebar-tab-trigger[data-slot="tabs-trigger"]:focus,
+.reader-sidebar-tab-trigger[data-slot="tabs-trigger"]:focus-visible {
+  outline: none;
+}
+
+.reader-sidebar-tab-trigger[data-slot="tabs-trigger"] svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.8;
+}
+
+.reader-sidebar-pages > .reader-sidebar-page {
+  outline: none;
+}
+
+.reader-sidebar-pages > .reader-sidebar-page[hidden] {
+  display: none;
+}

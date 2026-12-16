@@ -30,12 +30,12 @@ function PdfSelectionColorControl({ disabled, onApply, initialColor, label, acti
   const [selected, setSelected] = useState<{ readonly label: string; readonly color: string }>(() => colors.find(option => option.color === initialColor) ?? { label: "当前颜色", color: initialColor });
   return <div className="selection-highlight-control">
     <ControlHint content={actionLabel}>
-      <button aria-label={actionLabel} data-popup-anchor={anchorAction ? "true" : undefined} className="selection-highlight-apply" disabled={disabled} onClick={() => onApply(selected.color)} type="button">
+      <button aria-label={actionLabel} data-popup-anchor={anchorAction ? "true" : undefined} className="selection-highlight-apply workbench-selection-toolbar__btn" disabled={disabled} onMouseDown={event => event.preventDefault()} onClick={() => onApply(selected.color)} type="button">
         {icon}<span aria-hidden="true" className="selection-color-swatch" style={{ background: selected.color }} />
       </button>
     </ControlHint>
     <ActionMenu label={`选择${label}颜色`} menuLabel={`${label}预设颜色`} hint disabled={disabled} className="selection-highlight-picker"
-      triggerClassName="selection-highlight-options" contentClassName="selection-highlight-color-menu" trigger={<ChevronDown aria-hidden="true" size={12} />}>
+      triggerClassName="selection-highlight-options workbench-selection-toolbar__btn" contentClassName="selection-highlight-color-menu" trigger={<ChevronDown aria-hidden="true" size={12} />}>
       {colors.map(option => <ControlHint key={option.color} content={`${option.label}${label}`}>
         <ActionMenuItem role="menuitemradio" aria-label={`${option.label}${label}`} aria-checked={selected.color === option.color} onClick={() => setSelected(option)}>
           <span aria-hidden="true" className="selection-color-swatch" style={{ background: option.color }} />

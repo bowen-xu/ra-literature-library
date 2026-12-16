@@ -6,6 +6,7 @@ import { getAppStorage } from "@research-assistant/workbench-sdk/storage";
 import { purgeBrowserCollections } from "./browserCollectionStorage";
 import { purgeBrowserNal } from "./browserNalStorage";
 import { trashBrowserLiterature } from "./browserLiteratureTrash";
+import { readLiteratureTrashRetentionDays } from "../components/literatureDeletion";
 import type {LiteratureItem} from "../domain/literature/literature";
 import {
   decodeReaderViewStateV2,
@@ -17,7 +18,7 @@ const BROWSER_ANNOTATION_KEY = "research-assistant.annotations.v1";
 const BROWSER_ARCHIVE_KEY = "research-assistant.literature-archive.v1";
 const BROWSER_TRASH_KEY = "research-assistant.literature-trash.v1";
 const BROWSER_READING_STATE_KEY = "research-assistant.reader-view-state.v2";
-const TRASH_RETENTION_MS = 14 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 function readBrowserItems(): readonly LiteratureItem[] {
   const raw = getAppStorage().getItem(BROWSER_STORAGE_KEY);
@@ -84,9 +85,10 @@ function readBrowserTrash(): readonly LiteratureItem[] {
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
     const items = parsed as LiteratureItem[];
+    const retentionMs = readLiteratureTrashRetentionDays() * DAY_MS;
     const retained = items.filter((item) => {
       const trashedAt = item.trashedAt === undefined ? Number.NaN : Date.parse(item.trashedAt);
-      return Number.isFinite(trashedAt) && Date.now() - trashedAt < TRASH_RETENTION_MS;
+      return Number.isFinite(trashedAt) && Date.now() - trashedAt < retentionMs;
     });
     if (retained.length !== items.length) {
       const retainedIds = new Set(retained.map((item) => item.id));

@@ -9,6 +9,11 @@ import type { SourceRect } from "../../domain/literature/literature";
 import type { PdfSelectionKind } from "../reader/selection/areaSelection";
 import type { PdfSelectionTextLocation } from "@research-assistant/core/pdf-view";
 import type { AiRun } from "@research-assistant/core/ai";
+import {
+  SelectionFloatingToolbar,
+  SelectionToolbarAction,
+  SelectionToolbarDivider,
+} from "@research-assistant/common-components/selection-toolbar";
 import { ControlHint } from "@research-assistant/workbench-sdk/overlay";
 import { MouseLeftShortcut } from "@research-assistant/workbench-sdk/ui";
 import { PdfSelectionHighlightControl, PdfSelectionNoteControl } from "./PdfSelectionHighlightControl";
@@ -330,24 +335,27 @@ export function PdfSelectionActions({
   return (
     <div className="selection-card selection-action-card">
 
-      <div className="selection-actions-toolbar" aria-label={isAreaOnly ? "区域框选操作" : "选区操作"}>
-      <div className="selection-primary-actions">
-        {!isPositionOnly && <PdfSelectionHighlightControl key={`${pending.pageIndex}:${pending.text || `${pending.popupRect.x}:${pending.popupRect.y}:${pending.popupRect.width}:${pending.popupRect.height}`}`} {...(highlightColor === undefined ? {} : { initialColor: highlightColor })} disabled={saving} onHighlight={(color) => void run(() => onHighlight(color))} />}
-        {isPositionOnly && editingNote ? <ControlHint content="删除便签"><button aria-label="删除便签" disabled={saving || onDeleteNote === undefined} onClick={() => { if (onDeleteNote) void run(onDeleteNote); }} type="button"><Trash2 aria-hidden="true" size={18} /></button></ControlHint>
-          : isPositionOnly ? <PdfSelectionNoteControl key={`${pending.pageIndex}:${pending.popupRect.x}:${pending.popupRect.y}`} disabled={saving} {...(highlightColor === undefined ? {} : { initialColor: highlightColor })} onWriteNote={color => void run(() => onWriteNote(color))} />
-          : <ControlHint content={editingNote ? "编辑笔记" : "写笔记"} {...(editingNote ? { shortcut: <MouseLeftShortcut modifier="⌘" /> } : {})}><button aria-label={editingNote ? "编辑笔记" : "写笔记"} disabled={saving} onClick={() => void run(() => onWriteNote())} type="button"><NotebookPen aria-hidden="true" size={18} /></button></ControlHint>}
-        {isTextSelection && <ControlHint content="离线查词"><button aria-label="离线查词" aria-expanded={mode === "dictionary"} disabled={saving} onClick={() => setMode(mode === "dictionary" ? "actions" : "dictionary")} type="button"><BookA aria-hidden="true" size={18} /></button></ControlHint>}
-        {!isPositionOnly && <ControlHint content="添加概念"><button aria-label="添加概念" disabled={saving} onClick={() => setMode("concept")} type="button"><Network aria-hidden="true" size={18} /></button></ControlHint>}
-        {isAreaOnly && onCaptureScreenshot !== undefined && <ControlHint content="复制区域截图" shortcut={/Mac|iPhone|iPad/u.test(globalThis.navigator?.platform ?? "") ? "⌘C" : "Ctrl+C"}><button aria-label="截图" disabled={saving} onClick={() => void run(onCaptureScreenshot)} type="button"><Camera aria-hidden="true" size={18} /></button></ControlHint>}
-        {isTextSelection && <ControlHint content="记录参考文献"><button aria-label="记录参考文献" disabled={saving} onClick={() => setMode("reference")} type="button"><BookMarked aria-hidden="true" size={18} /></button></ControlHint>}
-      </div>
-      {(isTextSelection || onAnnotate) && <div className="selection-secondary-actions">
-        {onAnnotate && <SelectionAskAiButton disabled={saving} onClick={() => setMode("annotation")} />}
-        {isTextSelection && (mode === "dictionary"
-          ? <ControlHint content="AI 语境释义：使用阅读模型解释这个词在原文中的含义"><button aria-label="AI 语境释义" disabled={saving || wordExplaining} onClick={() => void explainWord()} type="button"><ScanText aria-hidden="true" size={18} /></button></ControlHint>
-          : <ControlHint content="AI 解释：将所选原文引用到聊天草稿"><button aria-label="AI 解释" disabled={saving} onClick={() => void explain()} type="button"><Sparkles aria-hidden="true" size={18} /></button></ControlHint>)}
-      </div>}
-      </div>
+      <SelectionFloatingToolbar className="selection-actions-toolbar" ariaLabel={isAreaOnly ? "区域框选操作" : "选区操作"}>
+        <div className="selection-primary-actions">
+          {!isPositionOnly && <PdfSelectionHighlightControl key={`${pending.pageIndex}:${pending.text || `${pending.popupRect.x}:${pending.popupRect.y}:${pending.popupRect.width}:${pending.popupRect.height}`}`} {...(highlightColor === undefined ? {} : { initialColor: highlightColor })} disabled={saving} onHighlight={(color) => void run(() => onHighlight(color))} />}
+          {isPositionOnly && editingNote ? <ControlHint content="删除便签"><SelectionToolbarAction aria-label="删除便签" disabled={saving || onDeleteNote === undefined} onClick={() => { if (onDeleteNote) void run(onDeleteNote); }}><Trash2 aria-hidden="true" size={16} /></SelectionToolbarAction></ControlHint>
+            : isPositionOnly ? <PdfSelectionNoteControl key={`${pending.pageIndex}:${pending.popupRect.x}:${pending.popupRect.y}`} disabled={saving} {...(highlightColor === undefined ? {} : { initialColor: highlightColor })} onWriteNote={color => void run(() => onWriteNote(color))} />
+            : <ControlHint content={editingNote ? "编辑笔记" : "写笔记"} {...(editingNote ? { shortcut: <MouseLeftShortcut modifier="⌘" /> } : {})}><SelectionToolbarAction aria-label={editingNote ? "编辑笔记" : "写笔记"} disabled={saving} onClick={() => void run(() => onWriteNote())}><NotebookPen aria-hidden="true" size={16} /></SelectionToolbarAction></ControlHint>}
+          {isTextSelection && <ControlHint content="离线查词"><SelectionToolbarAction aria-label="离线查词" aria-expanded={mode === "dictionary"} className={mode === "dictionary" ? "workbench-selection-toolbar__btn--active" : undefined} disabled={saving} onClick={() => setMode(mode === "dictionary" ? "actions" : "dictionary")}><BookA aria-hidden="true" size={16} /></SelectionToolbarAction></ControlHint>}
+          {!isPositionOnly && <ControlHint content="添加概念"><SelectionToolbarAction aria-label="添加概念" disabled={saving} onClick={() => setMode("concept")}><Network aria-hidden="true" size={16} /></SelectionToolbarAction></ControlHint>}
+          {isAreaOnly && onCaptureScreenshot !== undefined && <ControlHint content="复制区域截图" shortcut={/Mac|iPhone|iPad/u.test(globalThis.navigator?.platform ?? "") ? "⌘C" : "Ctrl+C"}><SelectionToolbarAction aria-label="截图" disabled={saving} onClick={() => void run(onCaptureScreenshot)}><Camera aria-hidden="true" size={16} /></SelectionToolbarAction></ControlHint>}
+          {isTextSelection && <ControlHint content="记录参考文献"><SelectionToolbarAction aria-label="记录参考文献" disabled={saving} onClick={() => setMode("reference")}><BookMarked aria-hidden="true" size={16} /></SelectionToolbarAction></ControlHint>}
+        </div>
+        {(isTextSelection || onAnnotate) && <>
+          <SelectionToolbarDivider />
+          <div className="selection-secondary-actions">
+            {onAnnotate && <SelectionAskAiButton className="workbench-selection-toolbar__btn" disabled={saving} onClick={() => setMode("annotation")} />}
+            {isTextSelection && (mode === "dictionary"
+              ? <ControlHint content="AI 语境释义：使用阅读模型解释这个词在原文中的含义"><SelectionToolbarAction aria-label="AI 语境释义" disabled={saving || wordExplaining} onClick={() => void explainWord()}><ScanText aria-hidden="true" size={16} /></SelectionToolbarAction></ControlHint>
+              : <ControlHint content="AI 解释：将所选原文引用到聊天草稿"><SelectionToolbarAction aria-label="AI 解释" disabled={saving} onClick={() => void explain()}><Sparkles aria-hidden="true" size={16} /></SelectionToolbarAction></ControlHint>)}
+          </div>
+        </>}
+      </SelectionFloatingToolbar>
       {isTextSelection && mode === "dictionary" && <DictionaryLookup gateway={localDictionary} text={pending.text} explaining={wordExplaining}
         deleteDisabled={wordSaving || wordExplaining}
         onDeleteExplanation={async () => { await onDeleteWordExplanation?.(); setWordExplanation(undefined); setWordSaveFailed(false); }}

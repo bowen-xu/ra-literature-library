@@ -4,6 +4,7 @@ packages:
 storeDir: .cache/pnpm-store
 overrides:
   '@research-assistant/agent-api': file:.dependencies/sdk/web/agent-api
+  '@research-assistant/common-components': file:.dependencies/sdk/web/common-components
   '@research-assistant/semantic-engine-api': file:.dependencies/sdk/web/semantic-engine-api
   '@research-assistant/workbench-backend-sdk': file:.dependencies/sdk/web/workbench-backend-sdk
   '@research-assistant/core': file:.dependencies/sdk/web/core

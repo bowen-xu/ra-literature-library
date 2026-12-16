@@ -1,6 +1,7 @@
 import { useRef,type KeyboardEvent } from "react";
 import { notify } from "@research-assistant/workbench-sdk/feedback";
 import { confirm } from "@research-assistant/workbench-sdk/platform";
+import { readLiteratureTrashRetentionDays } from "../../components/literatureDeletion";
 /** A query is a view: Delete acts on selected papers, never on inferred facts. */
 export function useNalDeleteKeys(options:{readonly enabled:boolean;readonly busy:boolean;readonly selectedIds:ReadonlySet<string>;readonly visibleItemIds:readonly string[];readonly onTrash:(ids:readonly string[])=>Promise<void>}){
   const locked=useRef(false);
@@ -14,7 +15,8 @@ export function useNalDeleteKeys(options:{readonly enabled:boolean;readonly busy
     locked.current=true;
     void (async()=>{
       try {
-        if(!await confirm(`将 ${ids.length} 篇文献移入回收站？关系、PDF 和笔记保留，14 天内可恢复。`))return;
+        const days = readLiteratureTrashRetentionDays();
+        if(!await confirm(`将 ${ids.length} 篇文献移入回收站？关系、PDF 和笔记保留，${days} 天内可恢复。`))return;
         await options.onTrash(ids);
       } catch(e){notify.error(e instanceof Error ? e.message : "文献删除失败");}
       finally{locked.current=false;}

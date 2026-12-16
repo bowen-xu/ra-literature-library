@@ -1,12 +1,33 @@
-const TRASH_RETENTION_DAYS = 14;
+import {
+  DEFAULT_TRASH_RETENTION_DAYS,
+  formatTrashRetentionLabel,
+  normalizeTrashRetentionDays,
+  readTrashRetentionDays,
+  writeTrashRetentionDays,
+} from "@research-assistant/common-components/gallery";
 
-export function formatLiteratureTrashConfirmation(title: string): string {
-  return `将“${title}”移入回收站？\n\nPDF、批注、笔记和项目关联会完整保留，可在 14 天内恢复。超过 14 天后将自动永久清理。`;
+export const LITERATURE_TRASH_RETENTION_STORAGE_KEY = "research-assistant:trash-retention-days:literature-library";
+
+export function readLiteratureTrashRetentionDays(): number {
+  return readTrashRetentionDays(LITERATURE_TRASH_RETENTION_STORAGE_KEY, DEFAULT_TRASH_RETENTION_DAYS);
 }
 
-export function trashRetentionLabel(trashedAt: string | undefined, now = Date.now()): string {
-  if (trashedAt === undefined) return "将在 14 天后自动清理";
-  const elapsedDays = Math.max(0, (now - Date.parse(trashedAt)) / (24 * 60 * 60 * 1000));
-  const remainingDays = Math.max(0, Math.ceil(TRASH_RETENTION_DAYS - elapsedDays));
-  return remainingDays === 0 ? "即将自动清理" : `还可保留 ${remainingDays} 天`;
+export function writeLiteratureTrashRetentionDays(days: number): number {
+  return writeTrashRetentionDays(LITERATURE_TRASH_RETENTION_STORAGE_KEY, days);
+}
+
+export function formatLiteratureTrashConfirmation(
+  title: string,
+  retentionDays: number = readLiteratureTrashRetentionDays(),
+): string {
+  const days = normalizeTrashRetentionDays(retentionDays);
+  return `将“${title}”移入回收站？\n\nPDF、批注、笔记和项目关联会完整保留，可在 ${days} 天内恢复。超过 ${days} 天后将自动永久清理。`;
+}
+
+export function trashRetentionLabel(
+  trashedAt: string | undefined,
+  now = Date.now(),
+  retentionDays: number = readLiteratureTrashRetentionDays(),
+): string {
+  return formatTrashRetentionLabel(trashedAt, retentionDays, now);
 }
